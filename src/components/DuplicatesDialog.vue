@@ -292,7 +292,7 @@ async function mergeAll() {
       await Promise.all(
         selected
           .filter((c) => c.uid !== merged.uid && c.href)
-          .map((c) => deleteContactEntry(c.href!))
+          .map((c) => deleteContactEntry(c.href!, c.etag))
       )
       localGroups.value = localGroups.value.filter((g) => g.key !== group.key)
     }
@@ -323,7 +323,7 @@ async function onConfirm() {
     await Promise.all(
       toDelete
         .filter((c) => c.href)
-        .map((c) => deleteContactEntry(c.href!))
+        .map((c) => deleteContactEntry(c.href!, c.etag))
     )
 
     // Remove the merged group from the local list

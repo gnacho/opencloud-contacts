@@ -186,7 +186,9 @@ async function save() {
   saving.value = true
   saveError.value = ''
 
-  const uid = crypto.randomUUID()
+  // newUid, not crypto.randomUUID: the latter only exists in a secure
+  // context, so creating a contact threw on a plain-http LAN deployment.
+  const uid = newUid()
 
   // Same display name fallback logic as EditContactDialog
   const displayName =
