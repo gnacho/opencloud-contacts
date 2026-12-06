@@ -2,6 +2,7 @@ import { ref, readonly } from 'vue'
 import { useAuthStore, useUserStore } from '@opencloud-eu/web-pkg'
 import { parseVCard, parseCardDAVReport, parseAddressBookPropfind } from '../utils/vcard-parser'
 import { dedupeContacts } from '../utils/contact-dedup'
+import { contactHref, isSafeCardDAVPath } from '../utils/carddav-url'
 import { useContactStore } from './useContactStore'
 import type { Contact } from '../types/contact'
 
@@ -256,7 +257,7 @@ export function useCardDAV() {
     if (url.origin !== window.location.origin) {
       throw new Error(`Rejected CardDAV URL with unexpected origin: ${url.origin}`)
     }
-    if (!url.pathname.startsWith('/carddav/')) {
+    if (!isSafeCardDAVPath(url.pathname)) {
       throw new Error(`Rejected CardDAV URL outside /carddav/ path: ${url.pathname}`)
     }
     return resolved
@@ -350,12 +351,14 @@ export function useCardDAV() {
     }
   }
 
-  /** Delete a single contact by its full URL */
-  async function deleteContact(url: string, appToken: string): Promise<void> {
-    const response = await fetch(url, {
-      method: 'DELETE',
-      headers: { Authorization: basicAuthHeader(appToken) }
-    })
+  /** Delete a single contact by its full URL. With an ETag the delete is
+   *  conditional: a contact changed on another device since it was loaded
+   *  answers 412 (ContactConflictError) instead of being removed. */
+  async function deleteContact(url: string, appToken: string, etag?: string): Promise<void> {
+    const headers: Record<string, string> = { Authorization: basicAuthHeader(appToken) }
+    if (etag) headers['If-Match'] = etag
+    const response = await fetch(url, { method: 'DELETE', headers })
+    if (response.status === 412) throw new ContactConflictError(url)
     if (!response.ok && response.status !== 404) {
       evictTokenOnAuthFailure(response.status)
       throw new Error(`DELETE failed for ${url}: ${response.status} ${response.statusText}`)
@@ -423,7 +426,7 @@ export function useCardDAV() {
     if (!addressBooks.length) throw new Error('No address book found')
 
     const bookUrl = addressBooks[0]
-    const url = bookUrl.endsWith('/') ? `${bookUrl}${uid}.vcf` : `${bookUrl}/${uid}.vcf`
+    const url = contactHref(bookUrl, uid)
 
     const response = await fetch(url, {
       method: 'PUT',
@@ -467,7 +470,7 @@ export function useCardDAV() {
     const workers = Array.from({ length: CONCURRENCY }, async () => {
       while (queue.length > 0) {
         const { uid, vcard, index } = queue.shift()!
-        const url = bookUrl.endsWith('/') ? `${bookUrl}${uid}.vcf` : `${bookUrl}/${uid}.vcf`
+        const url = contactHref(bookUrl, uid)
         try {
           const response = await fetch(url, {
             method: 'PUT',
@@ -562,10 +565,10 @@ export function useCardDAV() {
     return response.headers.get('ETag') ?? undefined
   }
 
-  /** Delete a single contact by its CardDAV href */
-  async function deleteContactEntry(href: string): Promise<void> {
+  /** Delete a single contact by its CardDAV href (conditional when the ETag is known) */
+  async function deleteContactEntry(href: string, etag?: string): Promise<void> {
     const appToken = await getAppToken()
-    await deleteContact(href, appToken)
+    await deleteContact(href, appToken, etag)
   }
 
   /**

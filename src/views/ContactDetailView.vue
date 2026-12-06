@@ -243,7 +243,7 @@ async function confirmDelete() {
   deleting.value = true
   try {
     if (!c.href) throw new Error('No CardDAV URL')
-    await deleteContactEntry(c.href)
+    await deleteContactEntry(c.href, c.etag)
     // Remove from both stores so prev/next navigation stays consistent
     setContacts(contacts.value.filter((x) => x.uid !== c.uid))
     setNavigationList(navigationList.value.filter((x) => x.uid !== c.uid))
