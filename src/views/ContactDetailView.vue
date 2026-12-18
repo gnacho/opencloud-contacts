@@ -110,7 +110,7 @@
       <!-- Relationship state served by the optional ocapps prm module. It
            renders nothing when the module is absent, so the view stays a
            plain contact card on an instance without it. -->
-      <prm-panel :uid="contact.uid" :href="contact.href" :birthday="contact.birthday" />
+      <PRMPanel :uid="contact.uid" :href="contact.href" :birthday="contact.birthday" />
 
       <!-- Edit dialog -->
       <edit-contact-dialog
