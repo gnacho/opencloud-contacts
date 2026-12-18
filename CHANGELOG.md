@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Relationship panel in the contact detail view: notes, important dates with
+  their reminders, logged interactions, tasks and a merged timeline, in the
+  spirit of a personal CRM. The state lives in the optional `prm` module of
+  ocapps, keyed by the address book and the vCard UID, so no vCard is rewritten
+  and contacts keep syncing with every other CardDAV client. The module ships
+  disabled and answers `404` until an administrator enables it; while it is
+  absent the panel renders nothing and the app stays a plain address book.
+  Birthdays already on a card are offered as a date to track instead of being
+  retyped. Spanish translations included
+
 ### Security
 - Deploys no longer log in as root. The dev-deploy workflow and `deploy.sh`
   now use a `deploy-contacts` user whose keys are bound to a forced command

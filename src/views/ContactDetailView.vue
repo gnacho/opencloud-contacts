@@ -107,6 +107,11 @@
 
       </div>
 
+      <!-- Relationship state served by the optional ocapps prm module. It
+           renders nothing when the module is absent, so the view stays a
+           plain contact card on an instance without it. -->
+      <prm-panel :uid="contact.uid" :href="contact.href" :birthday="contact.birthday" />
+
       <!-- Edit dialog -->
       <edit-contact-dialog
         v-if="showEdit"
@@ -134,6 +139,7 @@ import { useCardDAV } from '../composables/useCardDAV'
 import { contactToVCard } from '../utils/vcard-builder'
 import { mailtoHref, telHref } from '../utils/links'
 import EditContactDialog from '../components/EditContactDialog.vue'
+import PRMPanel from '../components/PRMPanel.vue'
 import type { Contact } from '../types/contact'
 import { APP_ID } from '../config'
 

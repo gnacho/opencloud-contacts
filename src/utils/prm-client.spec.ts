@@ -1,0 +1,227 @@
+import { describe, it, expect } from 'vitest'
+import {
+  bookFromHref,
+  createPRMClient,
+  cursorParams,
+  PRMRequestError,
+  PRMUnavailableError,
+  scopeQuery
+} from './prm-client'
+
+interface Call {
+  url: string
+  method: string
+  headers: Record<string, string>
+  body?: string
+}
+
+/** fetch double that records the calls and replays canned responses. */
+function fakeFetch(responses: Array<{ status: number; body?: unknown; text?: string }>) {
+  const calls: Call[] = []
+  const impl = ((url: string, init: RequestInit = {}) => {
+    calls.push({
+      url,
+      method: init.method ?? 'GET',
+      headers: (init.headers ?? {}) as Record<string, string>,
+      body: init.body as string | undefined
+    })
+    const next = responses.shift() ?? { status: 200, body: {} }
+    const payload = next.text ?? (next.body === undefined ? '' : JSON.stringify(next.body))
+    return Promise.resolve({
+      ok: next.status >= 200 && next.status < 300,
+      status: next.status,
+      json: () => Promise.resolve(JSON.parse(payload)),
+      text: () => Promise.resolve(payload)
+    } as Response)
+  }) as unknown as typeof fetch
+  return { impl, calls }
+}
+
+function client(responses: Array<{ status: number; body?: unknown; text?: string }>, token: string | null = 'tok') {
+  const { impl, calls } = fakeFetch(responses)
+  return {
+    calls,
+    prm: createPRMClient({ origin: 'https://cloud.example.com', getToken: () => token, fetchImpl: impl })
+  }
+}
+
+describe('bookFromHref', () => {
+  it('takes the collection part of an absolute href', () => {
+    expect(bookFromHref('https://cloud.example.com/carddav/u-1/contacts/abc.vcf'))
+      .toBe('/carddav/u-1/contacts/')
+  })
+
+  it('takes the collection part of a path href', () => {
+    expect(bookFromHref('/carddav/u-1/contacts/abc.vcf')).toBe('/carddav/u-1/contacts/')
+  })
+
+  it('has no book for a contact that was never stored', () => {
+    expect(bookFromHref(undefined)).toBe('')
+    expect(bookFromHref('')).toBe('')
+  })
+
+  it('has no book when the href is a bare name or unparseable', () => {
+    expect(bookFromHref('abc.vcf')).toBe('')
+    expect(bookFromHref('/abc.vcf')).toBe('')
+    expect(bookFromHref('http://[bad')).toBe('')
+  })
+})
+
+describe('scopeQuery', () => {
+  it('always sends the book and sends the contact when there is one', () => {
+    expect(scopeQuery('/carddav/u-1/contacts/')).toBe('book=%2Fcarddav%2Fu-1%2Fcontacts%2F')
+    expect(scopeQuery('b', 'uid-1')).toBe('book=b&contact=uid-1')
+  })
+
+  it('drops empty extras so a default is not overridden with nothing', () => {
+    expect(scopeQuery('b', undefined, { limit: undefined, from: '', until: 10 }))
+      .toBe('book=b&until=10')
+  })
+
+  it('encodes a uid that holds url characters', () => {
+    expect(scopeQuery('b', 'a/b?c#d')).toBe('book=b&contact=a%2Fb%3Fc%23d')
+  })
+})
+
+describe('cursorParams', () => {
+  it('is empty without a cursor', () => {
+    expect(cursorParams(null)).toEqual({})
+  })
+
+  it('expands the keyset cursor into its three parameters', () => {
+    expect(cursorParams({ at: 10, kind: 'note', id: 3 }))
+      .toEqual({ cursor_at: 10, cursor_kind: 'note', cursor_id: 3 })
+  })
+})
+
+describe('createPRMClient', () => {
+  it('lists notes scoped to the book and the contact, with the bearer token', async () => {
+    const { prm, calls } = client([{ status: 200, body: [{ id: 1, title: 'x' }] }])
+    const notes = await prm.listNotes('/carddav/u-1/contacts/', 'uid-1')
+
+    expect(notes).toHaveLength(1)
+    expect(calls[0].method).toBe('GET')
+    expect(calls[0].url).toBe(
+      'https://cloud.example.com/index.php/apps/prm/api/v1/notes' +
+      '?book=%2Fcarddav%2Fu-1%2Fcontacts%2F&contact=uid-1'
+    )
+    expect(calls[0].headers.Authorization).toBe('Bearer tok')
+    expect(calls[0].headers['Content-Type']).toBeUndefined()
+  })
+
+  it('sends a create as JSON', async () => {
+    const { prm, calls } = client([{ status: 201, body: { id: 7 } }])
+    await prm.createNote('b', 'uid-1', { body: 'hello', pinned: true })
+
+    expect(calls[0].method).toBe('POST')
+    expect(calls[0].headers['Content-Type']).toBe('application/json')
+    expect(JSON.parse(calls[0].body!)).toEqual({ body: 'hello', pinned: true })
+  })
+
+  it('addresses an update and a delete by id, without the scope', async () => {
+    const { prm, calls } = client([{ status: 200, body: { id: 7 } }, { status: 204 }])
+    await prm.updateNote(7, { body: 'edited' })
+    await prm.deleteNote(7)
+
+    expect(calls[0].url).toBe('https://cloud.example.com/index.php/apps/prm/api/v1/notes/7')
+    expect(calls[1].method).toBe('DELETE')
+    expect(calls[1].url).toBe('https://cloud.example.com/index.php/apps/prm/api/v1/notes/7')
+  })
+
+  it('returns nothing for a 204 instead of trying to parse a body', async () => {
+    const { prm } = client([{ status: 204 }])
+    await expect(prm.deleteTask(1)).resolves.toBeUndefined()
+  })
+
+  it('posts a dismiss to the reminder subroute', async () => {
+    const { prm, calls } = client([{ status: 200, body: { id: 3 } }])
+    await prm.dismissReminder(3)
+
+    expect(calls[0].method).toBe('POST')
+    expect(calls[0].url).toBe('https://cloud.example.com/index.php/apps/prm/api/v1/reminders/3/dismiss')
+  })
+
+  it('sends the upcoming window and skips the parameters left out', async () => {
+    const { prm, calls } = client([{ status: 200, body: [] }])
+    await prm.upcomingReminders('b', { until: 99 })
+
+    expect(calls[0].url).toBe(
+      'https://cloud.example.com/index.php/apps/prm/api/v1/reminders/upcoming?book=b&until=99'
+    )
+  })
+
+  it('pages the timeline with the keyset cursor', async () => {
+    const { prm, calls } = client([{ status: 200, body: { entries: [], next: null } }])
+    await prm.timeline('b', 'uid-1', { at: 10, kind: 'note', id: 3 }, 50)
+
+    expect(calls[0].url).toBe(
+      'https://cloud.example.com/index.php/apps/prm/api/v1/timeline' +
+      '?book=b&contact=uid-1&cursor_at=10&cursor_kind=note&cursor_id=3&limit=50'
+    )
+  })
+
+  it('unwraps the contacts envelope', async () => {
+    const { prm } = client([{ status: 200, body: { contacts: ['a', 'b'] } }])
+    expect(await prm.contacts('b')).toEqual(['a', 'b'])
+  })
+
+  it('answers an empty list when the contacts envelope has no array', async () => {
+    const { prm } = client([{ status: 200, body: {} }])
+    expect(await prm.contacts('b')).toEqual([])
+  })
+
+  it('picks one contact out of the book summary', async () => {
+    const { prm } = client([{ status: 200, body: { book: 'b', contacts: { 'uid-1': { contact: 'uid-1', open_tasks: 2 } } } }])
+    expect(await prm.contactSummary('b', 'uid-1')).toMatchObject({ open_tasks: 2 })
+  })
+
+  it('answers null for a contact with no state yet', async () => {
+    const { prm } = client([{ status: 200, body: { book: 'b', contacts: {} } }])
+    expect(await prm.contactSummary('b', 'uid-1')).toBeNull()
+  })
+
+  // Degradation: an instance with the module disabled answers 404 to the whole
+  // namespace, and that must never reach the user as an error.
+  it('treats a 404 as "the module is not here"', async () => {
+    const { prm } = client([{ status: 404, text: 'not found' }])
+    await expect(prm.listNotes('b', 'uid-1')).rejects.toBeInstanceOf(PRMUnavailableError)
+  })
+
+  it('treats a gateway failure as "not here", not as a rejected request', async () => {
+    const { prm } = client([{ status: 502, text: 'bad gateway' }])
+    await expect(prm.listNotes('b', 'uid-1')).rejects.toBeInstanceOf(PRMUnavailableError)
+  })
+
+  it('treats a network failure as "not here"', async () => {
+    const impl = (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch
+    const prm = createPRMClient({ origin: 'https://cloud.example.com', getToken: () => 'tok', fetchImpl: impl })
+    await expect(prm.listNotes('b', 'uid-1')).rejects.toThrow(/offline/)
+  })
+
+  it('does not even try without an access token', async () => {
+    const { prm, calls } = client([{ status: 200, body: [] }], null)
+    await expect(prm.listNotes('b', 'uid-1')).rejects.toBeInstanceOf(PRMUnavailableError)
+    expect(calls).toHaveLength(0)
+  })
+
+  // A rejected request is a different thing: the module answered, the input was
+  // wrong, and the message belongs on screen.
+  it('surfaces the error message of a rejected request', async () => {
+    const { prm } = client([{ status: 400, body: { error: '2023-02 has no day 29' } }])
+    await expect(prm.createDate('b', 'uid-1', { label: 'x', month: 2, day: 29, year: 2023 }))
+      .rejects.toThrow('2023-02 has no day 29')
+  })
+
+  it('keeps the status of a rejected request', async () => {
+    const { prm } = client([{ status: 403, text: 'forbidden' }])
+    const err = await prm.listNotes('b', 'uid-1').catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(PRMRequestError)
+    expect((err as PRMRequestError).status).toBe(403)
+    expect((err as PRMRequestError).message).toBe('forbidden')
+  })
+
+  it('falls back to the status when the error body is empty', async () => {
+    const { prm } = client([{ status: 400, text: '' }])
+    await expect(prm.listNotes('b', 'uid-1')).rejects.toThrow('HTTP 400')
+  })
+})
