@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- The relationship panel is actually rendered. It was used as `<prm-panel>`
+  while the import was called `PRMPanel`, and Vue resolves a kebab-case tag by
+  camelising it, so it looked for `PrmPanel`, found nothing and rendered
+  nothing. The unused import was then stripped by the bundler, so no part of
+  the panel reached the build at all. A new test walks every single-file
+  component and fails when a tag does not match the name it was imported
+  under, or when a component is imported and never used
+
 ### Added
 - Relationship panel in the contact detail view: notes, important dates with
   their reminders, logged interactions, tasks and a merged timeline, in the
