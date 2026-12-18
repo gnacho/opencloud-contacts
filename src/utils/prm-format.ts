@@ -1,0 +1,163 @@
+/**
+ * Formatting helpers for the personal relationship state.
+ *
+ * Two kinds of date live here and they must not be mixed up:
+ *
+ *  - instants (an activity, a note's creation), unix seconds, shown in the
+ *    viewer's local time;
+ *  - civil dates (a birthday, a reminder), year/month/day with no instant and
+ *    an optional year. They are rendered from their parts and never pushed
+ *    through a timezone, which is what makes a birthday jump a day.
+ */
+
+/** An instant as a local date, e.g. "14 Mar 2025". */
+export function formatInstant(seconds: number | null | undefined, locale: string): string {
+  if (seconds === null || seconds === undefined) return ''
+  return new Date(seconds * 1000).toLocaleDateString(locale, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric'
+  })
+}
+
+/** An instant as a local date and time, for a tooltip. */
+export function formatInstantLong(seconds: number | null | undefined, locale: string): string {
+  if (seconds === null || seconds === undefined) return ''
+  return new Date(seconds * 1000).toLocaleString(locale, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+}
+
+/**
+ * A civil date. Without a year it renders as day and month only, because
+ * inventing one would show a wrong age next to it.
+ */
+export function formatCivilDate(
+  year: number | null | undefined,
+  month: number,
+  day: number,
+  locale: string
+): string {
+  // Midday UTC keeps the parts intact in every timezone the viewer may be in.
+  const sample = new Date(Date.UTC(year ?? 2000, month - 1, day, 12))
+  const opts: Intl.DateTimeFormatOptions = year
+    ? { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }
+    : { month: 'long', day: 'numeric', timeZone: 'UTC' }
+  return sample.toLocaleDateString(locale, opts)
+}
+
+/**
+ * Whole days from `from` to `at`, both unix seconds, counted between civil
+ * days in UTC: the module stores an occurrence at midnight UTC of its day, so
+ * comparing instants would make "tomorrow" turn into "in 0 days" for anyone
+ * east of Greenwich.
+ */
+export function daysUntil(at: number, from: number): number {
+  const day = 86400
+  return Math.round(Math.floor(at / day) - Math.floor(from / day))
+}
+
+/**
+ * Next time a month/day comes round, as midnight UTC of that civil day, which
+ * is how the module stores an occurrence. Today counts as the next one: a
+ * birthday is not "in 365 days" while it is still being celebrated.
+ *
+ * A 29 February is clamped to the last day of the month in a common year, the
+ * same rule the backend applies, so the countdown shown here agrees with the
+ * reminder that will actually fire.
+ */
+export function nextOccurrence(month: number, day: number, from: number): number {
+  const start = new Date(from * 1000)
+  const year = start.getUTCFullYear()
+  const todayUTC = Date.UTC(year, start.getUTCMonth(), start.getUTCDate()) / 1000
+
+  const thisYear = clampedUTC(year, month, day)
+  if (thisYear >= todayUTC) return thisYear
+  return clampedUTC(year + 1, month, day)
+}
+
+/** Midnight UTC of a civil day, with the day clamped to the month's length. */
+function clampedUTC(year: number, month: number, day: number): number {
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  return Date.UTC(year, month - 1, Math.min(day, last)) / 1000
+}
+
+/** The age a person turns on a civil date, or null when the year is unknown. */
+export function ageOn(year: number | null | undefined, month: number, day: number, at: Date): number | null {
+  if (!year) return null
+  let age = at.getFullYear() - year
+  const beforeBirthday =
+    at.getMonth() + 1 < month || (at.getMonth() + 1 === month && at.getDate() < day)
+  if (beforeBirthday) age -= 1
+  return age < 0 ? null : age
+}
+
+/**
+ * Local midnight of a `YYYY-MM-DD` value from a date input, as unix seconds.
+ * An empty or malformed value is null, which the API reads as "no due date".
+ */
+export function dateInputToUnix(value: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
+  const [y, m, d] = value.split('-').map(Number)
+  const local = new Date(y, m - 1, d)
+  if (local.getFullYear() !== y || local.getMonth() !== m - 1 || local.getDate() !== d) return null
+  return Math.floor(local.getTime() / 1000)
+}
+
+/** Unix seconds back into the `YYYY-MM-DD` a date input expects. */
+export function unixToDateInput(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined) return ''
+  const d = new Date(seconds * 1000)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/**
+ * Civil parts of a `YYYY-MM-DD` value, keeping the year optional: `--03-14`
+ * (the vCard shape for a birthday without a year) and `0000-03-14` both mean
+ * "14 March, year unknown".
+ */
+export function parseCivilInput(value: string): { year: number | null; month: number; day: number } | null {
+  const withYear = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (withYear) {
+    const year = Number(withYear[1])
+    const month = Number(withYear[2])
+    const day = Number(withYear[3])
+    if (!isCivilDate(month, day)) return null
+    return { year: year === 0 ? null : year, month, day }
+  }
+  const noYear = /^--(\d{2})-(\d{2})$/.exec(value)
+  if (noYear) {
+    const month = Number(noYear[1])
+    const day = Number(noYear[2])
+    if (!isCivilDate(month, day)) return null
+    return { year: null, month, day }
+  }
+  return null
+}
+
+/** Whether a month/day pair exists in some year (29 February included). */
+function isCivilDate(month: number, day: number): boolean {
+  if (month < 1 || month > 12 || day < 1) return false
+  const lengths = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+  return day <= lengths[month - 1]
+}
+
+/**
+ * The vCard BDAY of a contact as civil parts, so an existing birthday can be
+ * offered as the important date instead of asking for it again. Accepts
+ * `YYYYMMDD`, `YYYY-MM-DD` and the yearless `--MMDD` / `--MM-DD`.
+ */
+export function civilFromVCardDate(value: string | undefined): { year: number | null; month: number; day: number } | null {
+  if (!value) return null
+  const raw = value.trim()
+  const compact = /^(\d{4})(\d{2})(\d{2})$/.exec(raw)
+  if (compact) return parseCivilInput(`${compact[1]}-${compact[2]}-${compact[3]}`)
+  const yearless = /^--(\d{2})-?(\d{2})$/.exec(raw)
+  if (yearless) return parseCivilInput(`--${yearless[1]}-${yearless[2]}`)
+  return parseCivilInput(raw)
+}

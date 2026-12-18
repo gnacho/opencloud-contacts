@@ -16,6 +16,7 @@ A CardDAV contacts web application for [OpenCloud](https://opencloud.eu) 8.x, bu
 - Find and merge duplicate contacts (single group or all at once)
 - Import contacts from Thunderbird CSV export
 - Fully integrated into the OpenCloud UI (left sidebar, app menu)
+- Optional relationship features: notes, important dates, reminders, logged interactions, tasks and a per-contact timeline (see below)
 
 ## Tech Stack
 
@@ -84,6 +85,48 @@ OpenCloud uses Bearer tokens (OAuth2/OIDC via Keycloak). Radicale only accepts H
 
 The app token is cached in `localStorage` and refreshed automatically on auth errors.
 
+## Relationship features (optional)
+
+A contact card answers "how do I reach this person". It says nothing about the
+relationship: when you last spoke, what you talked about, whose anniversary is
+next week, what you promised to do for them. The detail view grows a
+**Relationship** panel that keeps all of that, in the spirit of a personal CRM
+such as [Monica](https://www.monicahq.com/).
+
+That state does not fit in a vCard, so it is not stored in one. It lives in the
+`prm` module of [ocapps](https://github.com/gnacho/ocapps), which keys every row
+by the address book and the vCard UID the contact already has. CardDAV stays the
+only owner of the contact's identity: nothing here rewrites a vCard, and the
+contacts keep syncing with every other client untouched.
+
+The panel covers:
+
+| Tab | What it holds |
+| --- | --- |
+| Overview | Last interaction, next reminder, open tasks and the latest events |
+| Timeline | Every note, interaction, date and task merged in one thread |
+| Notes | Free text, with an optional mood tag and pinning |
+| Interactions | Calls, meetings, messages, emails and letters, with a date |
+| Dates | Birthdays and anniversaries, with the year optional, plus their reminders |
+| Tasks | Things to do for this person, with a due date |
+
+### Enabling it
+
+The module ships **disabled**. Until an administrator turns it on, the whole API
+namespace answers `404`, the panel renders nothing and the app is a plain
+address book. On the ocapps side:
+
+```bash
+OCAPPS_PRM_ENABLED=true
+```
+
+and the reverse proxy has to forward `/index.php/apps/prm/` to ocapps, the same
+way the other modules are forwarded (see the ocapps `deploy/` directory).
+
+Nothing else is needed on this side: the app talks to the module with the
+OpenCloud Bearer token of the session, so there is no second login and no
+separate app token.
+
 ## CSV Import
 
 Supports Thunderbird address book exports (CSV, German column headers). To import:
@@ -99,21 +142,33 @@ Supports Thunderbird address book exports (CSV, German column headers). To impor
 src/
 ├── config.ts                   # App-ID constant (APP_ID)
 ├── index.ts                    # App entry point (defineWebApplication)
-├── types/contact.ts            # TypeScript interfaces
+├── types/
+│   ├── contact.ts              # TypeScript interfaces
+│   └── prm.ts                  # Relationship state (ocapps prm module)
 ├── views/
 │   ├── ContactsView.vue        # List view
 │   └── ContactDetailView.vue   # Detail view
 ├── components/
 │   ├── ImportDialog.vue        # CSV import dialog
 │   ├── NewContactDialog.vue    # Create contact dialog
-│   └── EditContactDialog.vue   # Edit contact dialog
+│   ├── EditContactDialog.vue   # Edit contact dialog
+│   ├── PRMPanel.vue            # Relationship panel (tabs)
+│   ├── PRMNotes.vue            # Notes tab
+│   ├── PRMActivities.vue       # Logged interactions tab
+│   ├── PRMDates.vue            # Important dates
+│   ├── PRMReminders.vue        # Reminders of those dates
+│   ├── PRMTasks.vue            # Tasks tab
+│   └── PRMTimeline.vue         # Merged timeline
 ├── composables/
 │   ├── useCardDAV.ts           # CardDAV communication
-│   └── useContactStore.ts      # Shared reactive state
+│   ├── useContactStore.ts      # Shared reactive state
+│   └── usePRM.ts               # Relationship state of one contact
 └── utils/
     ├── vcard-parser.ts         # vCard 3/4 → Contact
     ├── vcard-builder.ts        # Contact → vCard 3.0
-    └── csv-importer.ts         # Thunderbird CSV → vCard
+    ├── csv-importer.ts         # Thunderbird CSV → vCard
+    ├── prm-client.ts           # prm API client (degrades when absent)
+    └── prm-format.ts           # Civil dates vs instants, countdowns
 ```
 
 ## Documentation
