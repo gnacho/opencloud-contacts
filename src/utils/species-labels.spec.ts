@@ -36,7 +36,7 @@ describe('speciesLabel', () => {
   })
 
   it('has a Spanish translation for every species it can show', () => {
-    const es = (translations as Record<string, Record<string, string>>).es
+    const es = (translations as Record<string, Record<string, string | string[]>>).es
     const missing = CATALOGUE.map((slug) => speciesLabel(slug, id)).filter((label) => !es[label])
     expect(missing, 'English labels with no Spanish translation').toEqual([])
   })

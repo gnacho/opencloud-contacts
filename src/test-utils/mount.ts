@@ -47,7 +47,22 @@ const stubs: Record<string, Component> = {
   // Mounting a view that contains any of these used to log
   // "Failed to resolve component" and render nothing in its place, which hides
   // whatever the component was meant to show from every assertion.
-  'oc-search-bar': passthrough('input', 'oc-search-bar'),
+  // The real oc-search-bar is a v-model input; a plain passthrough would drop
+  // the two-way binding, so a test cannot type into it and the view never sees
+  // a filter change.
+  'oc-search-bar': defineComponent({
+    name: 'oc-search-bar',
+    props: { modelValue: { type: String, default: '' } },
+    emits: ['update:modelValue'],
+    setup(props, { emit }) {
+      return () =>
+        h('input', {
+          class: 'oc-search-bar',
+          value: props.modelValue,
+          onInput: (e: Event) => emit('update:modelValue', (e.target as HTMLInputElement).value)
+        })
+    }
+  }),
   'oc-info-drop': passthrough('div', 'oc-info-drop'),
   'oc-modal': ocModalStub()
 }

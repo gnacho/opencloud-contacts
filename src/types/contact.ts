@@ -98,4 +98,18 @@ export interface Contact {
   note?: string
   /** Contact groups / categories (CATEGORIES field) */
   categories?: string[]
+  /**
+   * vCard KIND (RFC 6350 §6.1.4), lowercased. Only `group` is modelled: a
+   * group card names a set of people, not a person, so it is rendered apart
+   * from the contact list. Any other KIND (individual, org, location) is left
+   * in `unrecognized` and round-tripped verbatim.
+   */
+  kind?: string
+  /**
+   * Member UIDs of a group (RFC 6350 §6.6.5). Values are kept raw as the
+   * `MEMBER` property wrote them (`urn:uuid:…` for Apple's vCard 3.0
+   * spelling), so saving writes them back exactly; resolution strips the
+   * `urn:uuid:` prefix to match against `uid`.
+   */
+  members?: string[]
 }

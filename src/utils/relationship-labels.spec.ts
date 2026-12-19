@@ -62,7 +62,7 @@ describe('relationshipLabel', () => {
   })
 
   it('has a Spanish translation for every label it can show', () => {
-    const es = (translations as Record<string, Record<string, string>>).es
+    const es = (translations as Record<string, Record<string, string | string[]>>).es
     const missing = CATALOGUE.map((slug) => relationshipLabel(slug, en)).filter(
       (label) => !es[label]
     )
@@ -70,7 +70,7 @@ describe('relationshipLabel', () => {
   })
 
   it('has a Spanish translation for every group label', () => {
-    const es = (translations as Record<string, Record<string, string>>).es
+    const es = (translations as Record<string, Record<string, string | string[]>>).es
     const missing = RELATIONSHIP_GROUPS.map((group) => relationshipGroupLabel(group, en)).filter(
       (label) => !es[label]
     )

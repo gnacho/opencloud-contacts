@@ -437,6 +437,33 @@ export function parseVCard(raw: string, uid: string): Contact {
         contact.custom4 = unescapeVCard(decoded).trim() || undefined
         break
 
+      case 'KIND':
+      case 'X-ADDRESSBOOKSERVER-KIND': {
+        // KIND is a vCard 4.0 property (RFC 6350 §6.1.4); Apple's 3.0 export
+        // spells it X-ADDRESSBOOKSERVER-KIND. Only `group` is modelled, because
+        // it is the one value that changes how a card is shown. Any other KIND
+        // (individual, org, location) falls through to `unrecognized`, so a
+        // save writes back what it never understood instead of rewriting it.
+        const kind = unescapeVCard(decoded).trim().toLowerCase()
+        if (kind === 'group') {
+          contact.kind = 'group'
+        } else {
+          contact.unrecognized = [...(contact.unrecognized ?? []), line]
+        }
+        break
+      }
+
+      case 'MEMBER':
+      case 'X-ADDRESSBOOKSERVER-MEMBER': {
+        // MEMBER (RFC 6350 §6.6.5) names one member of a group by URI; the 3.0
+        // spelling is X-ADDRESSBOOKSERVER-MEMBER. The value is stored raw so
+        // the builder writes it back exactly; resolution to a contact strips
+        // the urn:uuid: prefix on the way in.
+        const member = unescapeVCard(decoded).trim()
+        if (member) contact.members = [...(contact.members ?? []), member]
+        break
+      }
+
       default: {
         // Keep what we do not model instead of dropping it: the builder
         // writes these lines back verbatim, so saving cannot silently erase

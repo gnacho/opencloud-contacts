@@ -755,6 +755,47 @@ export function useCardDAV() {
   }
 
   /**
+   * Delete a set of contacts, reporting each failure instead of stopping at
+   * the first error: one dead href must not abort the rest of a selection.
+   * A 412 marks the item as a conflict (changed elsewhere), mirroring the
+   * single delete; every other failure carries its message.
+   */
+  async function deleteContactsBatch(
+    items: { href: string; etag?: string }[],
+    onProgress?: (done: number, total: number) => void
+  ): Promise<{ href: string; error?: string; conflict?: boolean }[]> {
+    const appToken = await getAppToken()
+    const results: { href: string; error?: string; conflict?: boolean }[] = new Array(items.length)
+    let completed = 0
+
+    const CONCURRENCY = 20
+    const queue = items.map((item, index) => ({ ...item, index }))
+    const workers = Array.from({ length: CONCURRENCY }, async () => {
+      while (queue.length > 0) {
+        const { href, etag, index } = queue.shift()!
+        try {
+          await deleteContact(href, appToken, etag)
+          results[index] = { href }
+        } catch (err) {
+          // A conflict (412) is its own signal, not an error message: the item
+          // changed elsewhere and must be reloaded, not reported as broken.
+          if (err instanceof ContactConflictError) {
+            results[index] = { href, conflict: true }
+          } else {
+            results[index] = {
+              href,
+              error: err instanceof Error ? err.message : String(err)
+            }
+          }
+        }
+        onProgress?.(++completed, items.length)
+      }
+    })
+    await Promise.all(workers)
+    return results
+  }
+
+  /**
    * Drop all cached app tokens (logout / user switch). Revocation is attempted
    * with the current bearer token if one is still available; the server rejects
    * tokens of other users, so failures are ignored.
@@ -782,6 +823,7 @@ export function useCardDAV() {
     updateContactsBatch,
     updateContact,
     deleteContactEntry,
+    deleteContactsBatch,
     deleteAllContacts,
     createAddressBook,
     renameAddressBook,

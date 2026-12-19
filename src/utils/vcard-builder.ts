@@ -168,6 +168,18 @@ export function contactToVCard(contact: Contact): string {
     push(`CATEGORIES:${contact.categories.map(esc).join(',')}`)
   }
 
+  // KIND is a vCard 4.0 property (RFC 6350 §6.1.4); this builder emits 3.0
+  // (VERSION:3.0 above), whose spelling is X-ADDRESSBOOKSERVER-KIND. A group
+  // is written in the language of the version the app emits, so the clients
+  // that produced it (iOS/macOS) keep reading it as a group.
+  if (contact.kind === 'group') {
+    push('X-ADDRESSBOOKSERVER-KIND:group')
+  }
+
+  for (const member of contact.members ?? []) {
+    push(`X-ADDRESSBOOKSERVER-MEMBER:${esc(member)}`)
+  }
+
   if (contact.custom1) push(`X-CUSTOM1:${esc(contact.custom1)}`)
   if (contact.custom2) push(`X-CUSTOM2:${esc(contact.custom2)}`)
   if (contact.custom3) push(`X-CUSTOM3:${esc(contact.custom3)}`)
