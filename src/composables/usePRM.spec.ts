@@ -9,6 +9,7 @@ vi.mock('@opencloud-eu/web-pkg', () => ({
 let token: string | null = 'tok'
 
 const { usePRM } = await import('./usePRM')
+const { PRMRequestError } = await import('../utils/prm-client')
 
 const HREF = 'https://cloud.example.com/carddav/u-1/contacts/abc.vcf'
 const BOOK = '/carddav/u-1/contacts/'
@@ -143,7 +144,12 @@ describe('usePRM', () => {
     const ok = await prm.addNote({ body: '' })
 
     expect(ok).toBe(false)
-    expect(prm.error.value).toBe('body is required')
+    // The error itself, not a sentence: the view decides the wording, in the
+    // language it is rendering in.
+    expect(prm.error.value).toBeInstanceOf(PRMRequestError)
+    expect((prm.error.value as InstanceType<typeof PRMRequestError>).detail).toBe(
+      'body is required'
+    )
     // The module answered, so the section stays on screen with the message.
     expect(prm.available.value).toBe(true)
   })
@@ -729,6 +735,6 @@ describe('usePRM life events', () => {
     // An empty list would be read as "it was only on this contact", which is a
     // different fact from "it did not happen".
     expect(hit).toBeNull()
-    expect(prm.error.value).toBe('boom')
+    expect((prm.error.value as InstanceType<typeof PRMRequestError>).detail).toBe('boom')
   })
 })

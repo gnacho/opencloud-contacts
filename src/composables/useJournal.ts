@@ -40,7 +40,8 @@ export function useJournal() {
   // view must not flash an empty journal before the first answer arrives.
   const available = ref<boolean | null>(null)
   const loading = ref(false)
-  const error = ref<string | null>(null)
+  // Stored as thrown; `prmMessage` turns it into a sentence at display time.
+  const error = ref<unknown>(null)
 
   const entries = ref<PRMJournalEntry[]>([])
   const periods = ref<JournalPeriod[]>([])
@@ -68,7 +69,7 @@ export function useJournal() {
         periods.value = []
         return undefined
       }
-      error.value = err instanceof Error ? err.message : String(err)
+      error.value = err
       return undefined
     }
   }

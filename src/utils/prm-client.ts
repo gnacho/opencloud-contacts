@@ -64,14 +64,28 @@ export class PRMUnavailableError extends Error {
   }
 }
 
-/** The request reached the module and was rejected. The message is shown. */
+/**
+ * The request reached the module and was rejected.
+ *
+ * Carries the facts and nothing a user should read: the status, and the
+ * backend's own explanation when it sent one. The wording is decided at
+ * display time by `prmMessage`, in the language the app is running in.
+ *
+ * `detail` is undefined when the response had no body, which used to be
+ * flattened into the literal string `HTTP 400` and shown as if the server had
+ * said it.
+ */
 export class PRMRequestError extends Error {
   readonly status: number
+  readonly detail?: string
 
-  constructor(status: number, message: string) {
-    super(message)
+  constructor(status: number, detail?: string) {
+    // An English developer sentence on purpose: this is what lands in the
+    // console and in a bug report. Nothing renders it.
+    super(`PRM request failed: ${status}${detail ? ` - ${detail}` : ''}`)
     this.name = 'PRMRequestError'
     this.status = status
+    this.detail = detail
   }
 }
 
@@ -328,17 +342,23 @@ export function createPRMClient(options: PRMClientOptions): PRMClient {
       throw new PRMUnavailableError(`HTTP ${response.status}`)
     }
     if (!response.ok) {
-      throw new PRMRequestError(response.status, await errorMessage(response))
+      throw new PRMRequestError(response.status, await errorDetail(response))
     }
     if (response.status === 204) return undefined as T
     return (await response.json()) as T
   }
 
-  /** Error text of a rejected request, falling back to the status line. */
-  async function errorMessage(response: Response): Promise<string> {
+  /**
+   * What the backend said about a rejection, if anything.
+   *
+   * Undefined rather than a synthesised `HTTP 400`: the caller already has the
+   * status, and inventing a sentence here is what made "HTTP 400" reach the
+   * screen as though the server had written it.
+   */
+  async function errorDetail(response: Response): Promise<string | undefined> {
     try {
       const text = await response.text()
-      if (!text) return `HTTP ${response.status}`
+      if (!text) return undefined
       try {
         const parsed = JSON.parse(text) as { error?: string; message?: string }
         return parsed.error || parsed.message || text
@@ -346,7 +366,7 @@ export function createPRMClient(options: PRMClientOptions): PRMClient {
         return text
       }
     } catch {
-      return `HTTP ${response.status}`
+      return undefined
     }
   }
 

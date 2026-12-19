@@ -31,6 +31,7 @@ const state = vi.hoisted(() => ({ prm: null as unknown as Record<string, unknown
 vi.mock('../composables/usePRM', () => ({ usePRM: () => state.prm }))
 
 const PRMPanel = (await import('./PRMPanel.vue')).default
+const { PRMRequestError } = await import('../utils/prm-client')
 
 const gift = (over: Partial<PRMGift> = {}): PRMGift => ({
   id: 1,
@@ -370,12 +371,14 @@ describe('PRMPanel', () => {
   })
 
   it('offers a retry that loads again when something failed', async () => {
-    const prm = fakePRM({ error: ref('The module is not answering') })
+    // The error as thrown, not a sentence: #95 moved the wording to the view,
+    // so what the panel stores is the rejection itself.
+    const prm = fakePRM({ error: ref(new PRMRequestError(500)) })
     state.prm = prm
     const wrapper = mountPanel()
 
     const alert = wrapper.find('[role="alert"]')
-    expect(alert.text()).toContain('The module is not answering')
+    expect(alert.text()).toContain('The server failed to answer')
     await alert.find('button').trigger('click')
     expect(prm.load).toHaveBeenCalledTimes(2)
   })

@@ -71,7 +71,9 @@ export function usePRM() {
   // section must not flash an empty state before the first answer arrives.
   const available = ref<boolean | null>(null)
   const loading = ref(false)
-  const error = ref<string | null>(null)
+  // The error itself, not a sentence: which sentence depends on the language
+  // the app is in when it is rendered, so the decision belongs to the view.
+  const error = ref<unknown>(null)
 
   const notes = ref<PRMNote[]>([])
   const dates = ref<PRMDate[]>([])
@@ -165,7 +167,7 @@ export function usePRM() {
         reset()
         return undefined
       }
-      error.value = err instanceof Error ? err.message : String(err)
+      error.value = err
       return undefined
     }
   }

@@ -140,6 +140,40 @@ describe('SettingsView', () => {
     expect(field(wrapper).attributes('aria-invalid')).toBe('true')
   })
 
+  it('marks the field invalid only for a topic this app refused', async () => {
+    // #95: both cases used to be `error.value` holding a string, and the view
+    // told them apart by comparing against the literal 'invalid-topic'. A 403
+    // pointing aria-invalid at the field blames the user for the server.
+    const { wrapper } = await open([
+      { status: 200, body: { ntfy_topic: '' } },
+      { status: 403, text: 'forbidden' }
+    ])
+
+    await field(wrapper).setValue('prm-abc')
+    await buttonNamed(wrapper, 'Save').trigger('click')
+    await flush(wrapper)
+
+    expect(wrapper.find('[role="alert"]').text()).toContain('do not have permission')
+    expect(field(wrapper).attributes('aria-invalid')).toBeUndefined()
+  })
+
+  it('says a sentence rather than a status when the rejection has no body', async () => {
+    const { wrapper } = await open([
+      { status: 200, body: { ntfy_topic: '' } },
+      { status: 400, text: '' }
+    ])
+
+    await field(wrapper).setValue('prm-abc')
+    await buttonNamed(wrapper, 'Save').trigger('click')
+    await flush(wrapper)
+
+    // It used to read the literal `HTTP 400`, synthesised by the client and
+    // shown as though the server had written it.
+    const alert = wrapper.find('[role="alert"]').text()
+    expect(alert).toBe('The server rejected the change.')
+    expect(alert).not.toContain('HTTP')
+  })
+
   it('keeps what the user wrote when the server rejects it', async () => {
     const { wrapper } = await open([
       { status: 200, body: { ntfy_topic: 'prm-old' } },

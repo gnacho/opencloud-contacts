@@ -11,7 +11,7 @@
     </header>
 
     <p v-if="prm.error.value" class="prm-panel-error" role="alert">
-      {{ prm.error.value }}
+      {{ errorMessage }}
       <oc-button appearance="raw" @click="reload">{{ $gettext('Retry') }}</oc-button>
     </p>
 
@@ -182,6 +182,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useGettext } from 'vue3-gettext'
+import { prmMessage } from '../utils/prm-error'
 import { usePRM } from '../composables/usePRM'
 import { formatInstant } from '../utils/prm-format'
 import PRMActivities from './PRMActivities.vue'
@@ -224,6 +225,10 @@ const emit = defineEmits<{
 const contacts = computed(() => props.contacts)
 
 const { $gettext, $ngettext, current: locale } = useGettext()
+
+// Computed, not stored: switching language has to change the sentence, which
+// it cannot do if the composable wrote one when the request failed.
+const errorMessage = computed(() => prmMessage(prm.error.value, $gettext))
 const prm = usePRM()
 
 type TabId =

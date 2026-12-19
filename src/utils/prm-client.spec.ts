@@ -269,17 +269,22 @@ describe('createPRMClient', () => {
     ).rejects.toThrow('2023-02 has no day 29')
   })
 
-  it('keeps the status of a rejected request', async () => {
+  it('keeps the status and the explanation of a rejected request', async () => {
     const { prm } = client([{ status: 403, text: 'forbidden' }])
     const err = await prm.listNotes('b', 'uid-1').catch((e: unknown) => e)
     expect(err).toBeInstanceOf(PRMRequestError)
     expect((err as PRMRequestError).status).toBe(403)
-    expect((err as PRMRequestError).message).toBe('forbidden')
+    expect((err as PRMRequestError).detail).toBe('forbidden')
   })
 
-  it('falls back to the status when the error body is empty', async () => {
+  it('invents no explanation when the error body is empty', async () => {
     const { prm } = client([{ status: 400, text: '' }])
-    await expect(prm.listNotes('b', 'uid-1')).rejects.toThrow('HTTP 400')
+    const err = await prm.listNotes('b', 'uid-1').catch((e: unknown) => e)
+
+    // It used to synthesise the string `HTTP 400` here, which views then showed
+    // as though the server had written it. The caller already has the status.
+    expect((err as PRMRequestError).detail).toBeUndefined()
+    expect((err as PRMRequestError).status).toBe(400)
   })
 })
 
