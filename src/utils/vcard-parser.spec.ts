@@ -555,6 +555,55 @@ END:VCARD</cr:address-data>
       }
     ])
   })
+
+  it('decodes an escaped ampersand in the href', () => {
+    // The href is XML text like everything else, so a collection path with an
+    // ampersand in it arrives escaped. An undecoded "&amp;" in the path would
+    // be sent back verbatim on the next PUT and would not resolve.
+    const xml = `
+      <d:multistatus xmlns:d="DAV:" xmlns:cr="urn:ietf:params:xml:ns:carddav">
+        <d:response>
+          <d:href>/carddav/u-1/work%20&amp;%20home/jane.vcf</d:href>
+          <d:propstat>
+            <d:prop>
+              <cr:address-data>BEGIN:VCARD
+VERSION:3.0
+FN:Jane Doe
+END:VCARD</cr:address-data>
+            </d:prop>
+          </d:propstat>
+        </d:response>
+      </d:multistatus>
+    `
+
+    expect(parseCardDAVReport(xml)[0].href).toBe('/carddav/u-1/work%20&%20home/jane.vcf')
+  })
+
+  it('does not decode an entity twice', () => {
+    // A NOTE whose literal content is "&lt;b&gt;" is escaped once more on the
+    // wire, as "&amp;lt;b&amp;gt;". Decoding "&amp;" before the others turns it
+    // into "&lt;b&gt;" and then into "<b>", which is not what the user typed
+    // and which smuggles markup into a field that had none. Unescaping has to
+    // run from the most specific entity down to the ampersand itself.
+    const xml = `
+      <d:multistatus xmlns:d="DAV:" xmlns:cr="urn:ietf:params:xml:ns:carddav">
+        <d:response>
+          <d:href>/carddav/book/jane.vcf</d:href>
+          <d:propstat>
+            <d:prop>
+              <cr:address-data>BEGIN:VCARD
+VERSION:3.0
+FN:Jane Doe
+NOTE:&amp;lt;b&amp;gt;
+END:VCARD</cr:address-data>
+            </d:prop>
+          </d:propstat>
+        </d:response>
+      </d:multistatus>
+    `
+
+    expect(parseCardDAVReport(xml)[0].vcardRaw).toContain('NOTE:&lt;b&gt;')
+  })
 })
 
 describe('parseAddressBookPropfind', () => {

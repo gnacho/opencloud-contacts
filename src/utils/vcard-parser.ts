@@ -1,4 +1,9 @@
-import type { Contact, ContactEmail, ContactPhone, ContactAddress } from '../types/contact'
+import type {
+  Contact,
+  ContactEmail,
+  ContactPhone,
+  ContactAddress
+} from '../types/contact'
 
 /**
  * Unfolds vCard lines: continuation lines start with a space or tab.
@@ -478,11 +483,15 @@ function decodeXmlEntities(text: string): string {
     .replace(/&#10;/g, '\n')
     .replace(/&#xD;/gi, '\r')
     .replace(/&#xA;/gi, '\n')
-    .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
+    // &amp; goes last, not first. Decoding it first turns the escaped text
+    // "&amp;lt;" into "&lt;" and then into "<", so a note whose literal
+    // content is "&lt;b&gt;" came back as "<b>". Unescaping runs from the
+    // most specific entity down to the ampersand itself.
+    .replace(/&amp;/g, '&')
 }
 
 /**
@@ -501,7 +510,9 @@ export function parseCardDAVReport(
     const block = responseMatch[1]
 
     const hrefMatch = /<[^:>]*:?href[^>]*>([\s\S]*?)<\/[^:>]*:?href>/i.exec(block)
-    const href = hrefMatch ? hrefMatch[1].trim() : ''
+    // The href is XML text as well, so a path containing an ampersand
+    // arrives escaped and an undecoded one would not resolve.
+    const href = hrefMatch ? decodeXmlEntities(hrefMatch[1].trim()) : ''
 
     const addrMatch = /<[^:>]*:?address-data[^>]*>([\s\S]*?)<\/[^:>]*:?address-data>/i.exec(block)
     const vcardRaw = addrMatch ? decodeXmlEntities(addrMatch[1].trim()) : ''
@@ -522,9 +533,10 @@ export function parseCardDAVReport(
 }
 
 /**
- * Parses a PROPFIND XML response and returns href paths of address books.
- * Uses regex (same approach as parseCardDAVReport) to handle namespace prefixes
- * like <d:response>, <d:href>, <card:addressbook> reliably.
+ * Parses a PROPFIND XML response and returns the address book collections it
+ * describes, with their display names. Uses regex (same approach as
+ * parseCardDAVReport) to handle namespace prefixes like <d:response>,
+ * <d:href>, <card:addressbook> reliably.
  */
 /**
  * An address book as a PROPFIND describes it: where it lives and what it is
@@ -550,14 +562,16 @@ export function parseAddressBookPropfind(xmlText: string): AddressBookEntry[] {
     if (!/<[^:>]*:?addressbook[\s/>]/i.test(block)) continue
 
     const hrefMatch = /<[^:>]*:?href[^>]*>([\s\S]*?)<\/[^:>]*:?href>/i.exec(block)
-    const href = hrefMatch ? hrefMatch[1].trim() : ''
+    // The href is XML text as well, so a path containing an ampersand
+    // arrives escaped and an undecoded one would not resolve.
+    const href = hrefMatch ? decodeXmlEntities(hrefMatch[1].trim()) : ''
     if (!href) continue
 
     // The PROPFIND has always asked for displayname; it used to be parsed and
     // dropped. It is the only thing that follows a rename, since a DAV rename
     // is a PROPPATCH of displayname and leaves the collection path alone.
     const nameMatch = /<[^:>]*:?displayname[^>]*>([\s\S]*?)<\/[^:>]*:?displayname>/i.exec(block)
-    const displayName = nameMatch ? unescapeXml(nameMatch[1].trim()) : ''
+    const displayName = nameMatch ? decodeXmlEntities(nameMatch[1].trim()) : ''
 
     books.push(displayName ? { href, displayName } : { href })
   }
@@ -565,16 +579,3 @@ export function parseAddressBookPropfind(xmlText: string): AddressBookEntry[] {
   return books
 }
 
-/**
- * The five entities an XML document can carry without a DTD. A display name
- * with an ampersand in it arrives escaped, and putting the raw text on screen
- * would show the user "Family &amp; friends".
- */
-function unescapeXml(text: string): string {
-  return text
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&')
-}
