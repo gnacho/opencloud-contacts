@@ -35,7 +35,13 @@ const stubs: Record<string, Component> = {
   'oc-button': passthrough('button', 'oc-button'),
   'oc-icon': passthrough('span', 'oc-icon'),
   'oc-spinner': passthrough('span', 'oc-spinner'),
-  'oc-text-input': passthrough('input', 'oc-text-input')
+  'oc-text-input': passthrough('input', 'oc-text-input'),
+  // Mounting a view that contains any of these used to log
+  // "Failed to resolve component" and render nothing in its place, which hides
+  // whatever the component was meant to show from every assertion.
+  'oc-search-bar': passthrough('input', 'oc-search-bar'),
+  'oc-info-drop': passthrough('div', 'oc-info-drop'),
+  'oc-modal': passthrough('div', 'oc-modal')
 }
 
 export type Language = 'en' | 'es'
