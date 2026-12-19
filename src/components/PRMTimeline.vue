@@ -59,6 +59,13 @@ function iconFor(kind: string): string {
       return 'calendar-event'
     case 'reminder':
       return 'alarm'
+    case 'life_event':
+      // A life event is a place in a history, which is also why the module
+      // lets it carry a `place`. Both icons here are already used elsewhere in
+      // this app, so neither can render as a blank square.
+      return 'map-pin'
+    case 'journal':
+      return 'book-2'
     default:
       return 'circle'
   }
@@ -76,6 +83,10 @@ function kindLabel(kind: string): string {
       return $gettext('Date')
     case 'reminder':
       return $gettext('Reminder')
+    case 'life_event':
+      return $gettext('Life event')
+    case 'journal':
+      return $gettext('Journal')
     default:
       return kind
   }
