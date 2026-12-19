@@ -92,6 +92,39 @@ describe('ImportDialog', () => {
     expect(items[0].vcard).toContain('BEGIN:VCARD')
   })
 
+  it('says so when the file it was given has nobody in it', async () => {
+    const wrapper = mountWithGettext(ImportDialog)
+    const file = new File(['not a contact list'], 'notes.txt', { type: 'text/plain' })
+    const input = wrapper.find('input[type="file"]')
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+
+    await input.trigger('change')
+    await vi.waitUntil(() => wrapper.find('.import-errors').exists(), { timeout: 2000 })
+
+    // There is no preview to show, and the errors used to be rendered inside
+    // the preview, so the dialog went back to the drop zone saying nothing:
+    // indistinguishable from the click not having registered.
+    expect(wrapper.find('.import-errors').text()).toContain('No contacts found')
+    expect(wrapper.find('.oc-modal-body-actions-confirm').attributes('disabled')).toBeDefined()
+    expect(putContactsBatch).not.toHaveBeenCalled()
+  })
+
+  it('lets the right file be picked after the wrong one', async () => {
+    const wrapper = mountWithGettext(ImportDialog)
+    const bad = new File(['not a contact list'], 'notes.txt', { type: 'text/plain' })
+    const input = wrapper.find('input[type="file"]')
+    Object.defineProperty(input.element, 'files', { value: [bad], configurable: true })
+    await input.trigger('change')
+    await vi.waitUntil(() => wrapper.find('.import-errors').exists(), { timeout: 2000 })
+
+    await pickFile(wrapper, CSV)
+
+    // The picker stays on screen after a bad file, which is the only way back
+    // from one, and the complaint does not outlive the file it was about.
+    expect(wrapper.find('.import-preview').text()).toContain('Ana Pérez')
+    expect(wrapper.find('.import-errors').exists()).toBe(false)
+  })
+
   it('closes when the dialog is cancelled', async () => {
     const wrapper = mountWithGettext(ImportDialog)
 

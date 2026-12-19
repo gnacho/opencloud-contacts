@@ -34,6 +34,16 @@
         </select>
       </div>
 
+      <!-- Errors. Outside the preview on purpose: a file that could not be
+           read or parsed leaves nothing to preview, so an error rendered only
+           beside a preview is an error nobody ever sees. -->
+      <div v-if="errors.length" class="import-errors">
+        <p class="import-errors-title">{{ $gettext('Errors:') }}</p>
+        <ul>
+          <li v-for="(e, i) in errors" :key="i">{{ e }}</li>
+        </ul>
+      </div>
+
       <!-- File picker -->
       <div v-if="!total" class="import-drop" @dragover.prevent @drop.prevent="onDrop">
         <oc-icon name="upload" size="xlarge" color="var(--oc-color-text-muted)" />
@@ -68,14 +78,6 @@
             <div class="progress-fill" :style="{ width: progressPercent + '%' }" />
           </div>
           <p class="progress-label">{{ doneCount }} / {{ total }}</p>
-        </div>
-
-        <!-- Errors -->
-        <div v-if="errors.length" class="import-errors">
-          <p class="import-errors-title">{{ $gettext('Errors:') }}</p>
-          <ul>
-            <li v-for="(e, i) in errors" :key="i">{{ e }}</li>
-          </ul>
         </div>
 
         <!-- Preview table -->
@@ -218,7 +220,12 @@ function loadFile(file: File) {
       parsed.value = null
       return
     }
-    errors.value = []
+    // A file the parser understood but found nobody in is not a success: it
+    // is usually the wrong file, or a CSV export without its header row.
+    // Saying nothing leaves the dialog looking as if the click never landed.
+    errors.value = parsed.value?.contacts.length
+      ? []
+      : [$gettext('No contacts found in that file.')]
     done.value = false
     doneCount.value = 0
   }
