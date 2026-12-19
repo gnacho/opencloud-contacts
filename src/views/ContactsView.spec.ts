@@ -86,51 +86,110 @@ beforeEach(() => {
   loadContacts.mockClear()
 })
 
-describe.each([['cards', '.contact-card'] as const, ['list', '.contact-row'] as const])(
-  'ContactsView %s rows',
-  (viewMode, selector) => {
-    it('is announced as a button and is in the tab order', async () => {
-      const wrapper = await mountWithContacts(viewMode)
-      const rows = wrapper.findAll(selector)
-      expect(rows.length).toBe(CONTACTS.length)
-      for (const row of rows) {
-        expect(row.attributes('role')).toBe('button')
-        // Without tabindex the role is a lie: a screen reader announces a button
-        // the keyboard can never reach.
-        expect(row.attributes('tabindex')).toBe('0')
-      }
-    })
+describe('ContactsView cards', () => {
+  // An `article role="button"` is allowed by ARIA in HTML, so the card keeps
+  // the role and has to carry the keyboard contract that comes with it.
+  it('is announced as a button and is in the tab order', async () => {
+    const wrapper = await mountWithContacts('cards')
+    const rows = wrapper.findAll('.contact-card')
+    expect(rows.length).toBe(CONTACTS.length)
+    for (const row of rows) {
+      expect(row.attributes('role')).toBe('button')
+      // Without tabindex the role is a lie: a screen reader announces a button
+      // the keyboard can never reach.
+      expect(row.attributes('tabindex')).toBe('0')
+    }
+  })
 
-    it('opens the contact on click', async () => {
-      const wrapper = await mountWithContacts(viewMode)
-      await wrapper.findAll(selector)[0].trigger('click')
-      expect(push).toHaveBeenCalledTimes(1)
-      expect(push.mock.calls[0][0]).toContain(encodeURIComponent('u-1'))
-    })
+  it('opens the contact on click', async () => {
+    const wrapper = await mountWithContacts('cards')
+    await wrapper.findAll('.contact-card')[0].trigger('click')
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(push.mock.calls[0][0]).toContain(encodeURIComponent('u-1'))
+  })
 
-    it('opens the contact on Enter', async () => {
-      const wrapper = await mountWithContacts(viewMode)
-      await wrapper.findAll(selector)[1].trigger('keyup', { key: 'Enter' })
-      expect(push).toHaveBeenCalledTimes(1)
-      expect(push.mock.calls[0][0]).toContain(encodeURIComponent('u-2'))
-    })
+  it('opens the contact on Enter', async () => {
+    const wrapper = await mountWithContacts('cards')
+    await wrapper.findAll('.contact-card')[1].trigger('keyup', { key: 'Enter' })
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(push.mock.calls[0][0]).toContain(encodeURIComponent('u-2'))
+  })
 
-    it('opens the contact on Space', async () => {
-      // Space is what a screen reader user presses on anything role="button";
-      // left unhandled it scrolls the page instead.
-      const wrapper = await mountWithContacts(viewMode)
-      await wrapper.findAll(selector)[0].trigger('keyup', { key: ' ' })
-      expect(push).toHaveBeenCalledTimes(1)
-    })
+  it('opens the contact on Space', async () => {
+    // Space is what a screen reader user presses on anything role="button";
+    // left unhandled it scrolls the page instead.
+    const wrapper = await mountWithContacts('cards')
+    await wrapper.findAll('.contact-card')[0].trigger('keyup', { key: ' ' })
+    expect(push).toHaveBeenCalledTimes(1)
+  })
 
-    it('ignores a key that is not an activation key', async () => {
-      const wrapper = await mountWithContacts(viewMode)
-      await wrapper.findAll(selector)[0].trigger('keyup', { key: 'a' })
-      await wrapper.findAll(selector)[0].trigger('keyup', { key: 'Tab' })
-      expect(push).not.toHaveBeenCalled()
-    })
-  }
-)
+  it('ignores a key that is not an activation key', async () => {
+    const wrapper = await mountWithContacts('cards')
+    await wrapper.findAll('.contact-card')[0].trigger('keyup', { key: 'a' })
+    await wrapper.findAll('.contact-card')[0].trigger('keyup', { key: 'Tab' })
+    expect(push).not.toHaveBeenCalled()
+  })
+})
+
+describe('ContactsView table rows', () => {
+  it('leaves the row as a row, because a tr may not take another role', async () => {
+    // ARIA in HTML, tr: "role=row. If the ancestor table element has
+    // role=table, grid, or treegrid, no role other than row". The table keeps
+    // its implicit role here, so nothing else is permitted. A row announced as
+    // a button also takes its name from its own contents - the organisation,
+    // the email, the phone read out digit by digit - and makes <tbody> own no
+    // rows at all, which costs the table its structure in the accessibility
+    // tree.
+    const wrapper = await mountWithContacts('list')
+    expect(wrapper.find('table.contacts-table').attributes('role')).toBeUndefined()
+    const rows = wrapper.findAll('.contact-row')
+    expect(rows.length).toBe(CONTACTS.length)
+    for (const row of rows) {
+      expect(row.attributes('role')).toBeUndefined()
+      // Nor is it a tab stop: a focusable row announced as nothing is the
+      // other half of the same mistake.
+      expect(row.attributes('tabindex')).toBeUndefined()
+    }
+  })
+
+  it('puts a real button in the name cell, named after the contact alone', async () => {
+    const wrapper = await mountWithContacts('list')
+    const names = wrapper.findAll('.col-name button.contact-name')
+    expect(names.length).toBe(CONTACTS.length)
+    // A native button needs no role, no tabindex and no key handlers: the
+    // platform activates it on Enter and on Space. Its accessible name comes
+    // from its contents, which is why the contents are the name and nothing
+    // else.
+    expect(names[0].element.tagName).toBe('BUTTON')
+    expect(names[0].attributes('role')).toBeUndefined()
+    expect(names[0].attributes('tabindex')).toBeUndefined()
+    expect(names[0].text()).toBe('Ada Lovelace')
+  })
+
+  it('opens the contact from the name button', async () => {
+    const wrapper = await mountWithContacts('list')
+    await wrapper.findAll('.col-name button.contact-name')[1].trigger('click')
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(push.mock.calls[0][0]).toContain(encodeURIComponent('u-2'))
+  })
+
+  it('still opens the contact when the row itself is clicked', async () => {
+    // The whole-row click stays as a mouse affordance. It carries no role, so
+    // it promises nothing to a screen reader and costs the table nothing.
+    const wrapper = await mountWithContacts('list')
+    await wrapper.findAll('.contact-row')[0].trigger('click')
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(push.mock.calls[0][0]).toContain(encodeURIComponent('u-1'))
+  })
+
+  it('opens the contact once when the name button is clicked, not twice', async () => {
+    // The button sits inside the row that also handles click, so without
+    // stopping propagation one press would route twice.
+    const wrapper = await mountWithContacts('list')
+    await wrapper.findAll('.col-name button.contact-name')[0].trigger('click')
+    expect(push).toHaveBeenCalledTimes(1)
+  })
+})
 
 describe('ContactsView accessible names', () => {
   it('names the card grid in the current language rather than hard-coding German', async () => {

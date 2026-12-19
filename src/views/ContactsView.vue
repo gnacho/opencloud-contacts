@@ -449,11 +449,7 @@
               v-for="contact in filteredPeople"
               :key="contact.uid"
               class="contact-row"
-              role="button"
-              tabindex="0"
               @click="openContact(contact)"
-              @keyup.enter="openContact(contact)"
-              @keyup.space.prevent="openContact(contact)"
             >
               <!-- Select -->
               <td class="col-select">
@@ -479,7 +475,9 @@
 
               <!-- Name -->
               <td class="col-name">
-                <span class="contact-name">{{ contact.displayName }}</span>
+                <button type="button" class="contact-name" @click.stop="openContact(contact)">
+                  {{ contact.displayName }}
+                </button>
                 <span v-if="contact.title" class="contact-title">{{ contact.title }}</span>
               </td>
 
@@ -1206,6 +1204,24 @@ watch(
   display: block;
   font-weight: 600;
   color: var(--oc-color-text-default);
+}
+
+/* In the table the name is a real button, so the keyboard and the screen
+   reader get one control per row with the contact's name as its whole
+   accessible name. It is styled down to look like the text it replaced, but
+   it keeps a focus ring, since it is now the row's tab stop. */
+button.contact-name {
+  padding: 0;
+  text-align: left;
+  background: none;
+  border: none;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+button.contact-name:focus-visible {
+  outline: 2px solid var(--oc-color-swatch-primary-default);
+  outline-offset: 2px;
 }
 
 .contact-title {
