@@ -112,9 +112,10 @@ function parseLine(line: string): { name: string; params: Record<string, string>
 /**
  * Resolve type string from params.
  * Handles both TYPE=WORK and bare flags (EMAIL;WORK;INTERNET:...).
- * Non-type param keys (ENCODING, CHARSET, VALUE, LANGUAGE) are excluded.
+ * Non-type param keys (ENCODING, CHARSET, VALUE, LANGUAGE, LABEL, ...) are
+ * excluded: only known type tokens win, so an unknown parameter never leaks
+ * into the visible type (issue #49).
  */
-const PARAM_META_KEYS = new Set(['ENCODING', 'CHARSET', 'VALUE', 'LANGUAGE'])
 // PREF marks the preferred entry (RFC 6350 §5.4); it is a hint, not a type.
 // It must not win over the real type, so it is filtered out of the result.
 const PREF_KEY = 'PREF'
@@ -132,6 +133,35 @@ function isPreferred(params: Record<string, string>): boolean {
   return Object.keys(params).some((k) => k.toUpperCase() === PREF_KEY)
 }
 
+// Bare-flag type tokens we recognize (EMAIL;INTERNET;WORK, TEL;CELL, ADR;HOME).
+// Any other parameter key (LABEL=, MEDIATYPE=, ALTID=, SORT-AS=, PID=, ...) is
+// metadata or an unknown parameter and must not be shown as the value type.
+const KNOWN_TYPES = new Set([
+  'HOME',
+  'WORK',
+  'CELL',
+  'VOICE',
+  'FAX',
+  'VIDEO',
+  'PAGER',
+  'TEXT',
+  'TEXTPHONE',
+  'MSG',
+  'BBS',
+  'MODEM',
+  'CAR',
+  'ISDN',
+  'PCS',
+  'MAIN',
+  'OTHER',
+  'INTERNET',
+  'X400',
+  'DOM',
+  'INTL',
+  'POSTAL',
+  'PARCEL'
+])
+
 function resolveType(params: Record<string, string>): string | undefined {
   // "TYPE=CELL,pref" (single list) and "type=CELL;type=pref" (now merged into a
   // list by parseLine) both surface here; drop PREF and keep the meaningful part.
@@ -140,7 +170,7 @@ function resolveType(params: Record<string, string>): string | undefined {
     : []
   if (fromType.length) return fromType.join(',')
   const bareFlags = Object.keys(params).filter(
-    (k) => k !== 'TYPE' && k.toUpperCase() !== PREF_KEY && !PARAM_META_KEYS.has(k)
+    (k) => k !== 'TYPE' && k.toUpperCase() !== PREF_KEY && KNOWN_TYPES.has(k.toUpperCase())
   )
   return bareFlags.length ? bareFlags.join(',') : undefined
 }
