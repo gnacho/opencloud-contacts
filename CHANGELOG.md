@@ -2,6 +2,39 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- A **Belongings** tab holding gifts, debts and pets as three sections. One tab
+  rather than three: the panel already had seven, and ten wrap onto three rows
+  in a side panel, pushing the content down on every contact including the ones
+  with nothing recorded. The cost is accepted, reaching the pets means scrolling
+  past the first two sections
+- **Gifts**, where an idea and a present given are the same row at different
+  stages, and something received is the third. The direction lives in the
+  status because there is no such thing as an idea for a gift somebody else
+  will give you
+- **Debts in either direction, with a balance per currency and no grand total.**
+  There are no exchange rates in this app, so a figure adding euros to pounds
+  would look authoritative and be wrong. A balance keeps "they owe" and "I owe"
+  apart as well as their difference, since a net of zero means either a settled
+  account or two open debts that cancel out, and those are not the same
+  conversation
+- **Pets**, with the species taken from the catalogue the backend serves and the
+  exact animal written in the free text breed, so an axolotl is "other" plus its
+  name. Birth and death are civil dates with an optional year, because an
+  adopted animal often has no known birth year and a date pushed through a
+  timezone is how a birthday ends up a day early
+- `money.ts`: amounts are whole units of the currency's smallest denomination
+  from end to end, and the scale is asked of `Intl` rather than assumed to be a
+  hundred, which is wrong for yen and for the three-decimal currencies. Typed
+  text is parsed from its digits rather than through a float, since
+  `parseFloat('12.50') * 100` is 1249.9999999999998 in JavaScript
+- A test that fails when any string the app can show has no Spanish
+  translation, and when a translation is left behind after its string was
+  reworded. A missing entry is invisible otherwise: vue3-gettext falls back to
+  the English source, which renders perfectly, in English, in a Spanish panel
+
 ## [0.7.0] - 2026-12-19
 
 ### Added

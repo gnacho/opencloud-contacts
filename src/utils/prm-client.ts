@@ -17,7 +17,15 @@ import type {
   BookSummary,
   ContactSummary,
   DateInput,
+  DebtBalance,
+  DebtInput,
+  GiftInput,
   NoteInput,
+  PetInput,
+  PetSpecies,
+  PRMDebt,
+  PRMGift,
+  PRMPet,
   PRMActivity,
   PRMDate,
   PRMNote,
@@ -163,6 +171,25 @@ export interface PRMClient {
   relationshipTypes(): Promise<RelationshipType[]>
   relationshipGraph(book: string, contact: string, depth?: number): Promise<RelationshipGraph>
 
+  listGifts(book: string, contact: string): Promise<PRMGift[]>
+  createGift(book: string, contact: string, input: GiftInput): Promise<PRMGift>
+  updateGift(id: number, input: GiftInput): Promise<PRMGift>
+  deleteGift(id: number): Promise<void>
+
+  listDebts(book: string, contact: string): Promise<PRMDebt[]>
+  createDebt(book: string, contact: string, input: DebtInput): Promise<PRMDebt>
+  updateDebt(id: number, input: DebtInput): Promise<PRMDebt>
+  deleteDebt(id: number): Promise<void>
+  /** One entry per currency. There is no grand total, by design. */
+  debtBalances(book: string, contact: string): Promise<DebtBalance[]>
+
+  listPets(book: string, contact: string): Promise<PRMPet[]>
+  createPet(book: string, contact: string, input: PetInput): Promise<PRMPet>
+  updatePet(id: number, input: PetInput): Promise<PRMPet>
+  deletePet(id: number): Promise<void>
+  /** The species catalogue, which the picker is built from. */
+  petSpecies(): Promise<PetSpecies[]>
+
   timeline(
     book: string,
     contact: string,
@@ -246,6 +273,9 @@ export function createPRMClient(options: PRMClientOptions): PRMClient {
   const activities = collection<PRMActivity, ActivityInput>('activities')
   const tasks = collection<PRMTask, TaskInput>('tasks')
   const relationships = collection<PRMRelationship, RelationshipInput>('relationships')
+  const gifts = collection<PRMGift, GiftInput>('gifts')
+  const debts = collection<PRMDebt, DebtInput>('debts')
+  const pets = collection<PRMPet, PetInput>('pets')
 
   return {
     listNotes: notes.list,
@@ -299,6 +329,24 @@ export function createPRMClient(options: PRMClientOptions): PRMClient {
         'relationships/graph',
         scopeQuery(book, contact, { depth })
       ),
+
+    listGifts: gifts.list,
+    createGift: gifts.create,
+    updateGift: gifts.update,
+    deleteGift: gifts.remove,
+
+    listDebts: debts.list,
+    createDebt: debts.create,
+    updateDebt: debts.update,
+    deleteDebt: debts.remove,
+    debtBalances: (book, contact) =>
+      request<DebtBalance[]>('GET', 'debts/balances', scopeQuery(book, contact)),
+
+    listPets: pets.list,
+    createPet: pets.create,
+    updatePet: pets.update,
+    deletePet: pets.remove,
+    petSpecies: () => request<PetSpecies[]>('GET', 'pet-species', ''),
 
     timeline: (book, contact, cursor = null, limit) =>
       request<TimelinePage>(

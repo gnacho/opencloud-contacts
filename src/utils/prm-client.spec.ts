@@ -309,3 +309,67 @@ describe('relationships', () => {
     ).rejects.toThrow('that relationship is already recorded')
   })
 })
+
+describe('belongings', () => {
+  it('scopes the three collections and keys their edits by id alone', async () => {
+    const { prm, calls } = client([
+      { status: 200, body: [] },
+      { status: 201, body: { id: 1 } },
+      { status: 200, body: { id: 1 } },
+      { status: 204 },
+      { status: 200, body: [] },
+      { status: 201, body: { id: 2 } },
+      { status: 204 },
+      { status: 200, body: [] },
+      { status: 201, body: { id: 3 } },
+      { status: 204 }
+    ])
+
+    await prm.listGifts('/book/', 'uid-1')
+    await prm.createGift('/book/', 'uid-1', { name: 'A kite' })
+    await prm.updateGift(1, { name: 'A kite', status: 'given' })
+    await prm.deleteGift(1)
+    await prm.listDebts('/book/', 'uid-1')
+    await prm.createDebt('/book/', 'uid-1', {
+      direction: 'they_owe',
+      amount: 1250,
+      currency: 'EUR'
+    })
+    await prm.deleteDebt(2)
+    await prm.listPets('/book/', 'uid-1')
+    await prm.createPet('/book/', 'uid-1', { name: 'Lola', species: 'cat' })
+    await prm.deletePet(3)
+
+    expect(calls[0].url).toContain('gifts?book=%2Fbook%2F&contact=uid-1')
+    expect(calls[1].method).toBe('POST')
+    expect(calls[2].url).toContain('gifts/1')
+    expect(calls[2].url).not.toContain('book=')
+    expect(calls[3].method).toBe('DELETE')
+    expect(calls[4].url).toContain('debts?book=%2Fbook%2F&contact=uid-1')
+    // The amount goes over the wire as the integer the backend stores: a float
+    // here is how 12.50 arrives as 12.499999999999998.
+    expect(JSON.parse(calls[5].body as string).amount).toBe(1250)
+    expect(calls[7].url).toContain('pets?book=%2Fbook%2F&contact=uid-1')
+    expect(calls[9].url).toContain('pets/3')
+  })
+
+  it('asks for the balances under the debts collection, scoped', async () => {
+    const { prm, calls } = client([
+      { status: 200, body: [{ currency: 'EUR', they_owe: 5000, i_owe: 0, net: 5000 }] }
+    ])
+    const balances = await prm.debtBalances('/book/', 'uid-1')
+
+    expect(balances).toHaveLength(1)
+    // A path that lost its prefix would be read as a debt with the id
+    // "balances", which 404s only once there is a backend to answer.
+    expect(calls[0].url).toContain('debts/balances?book=%2Fbook%2F&contact=uid-1')
+  })
+
+  it('asks for the species catalogue with no scope at all', async () => {
+    const { prm, calls } = client([{ status: 200, body: [{ slug: 'cat' }] }])
+    const species = await prm.petSpecies()
+
+    expect(species).toEqual([{ slug: 'cat' }])
+    expect(calls[0].url).toBe('https://cloud.example.com/index.php/apps/prm/api/v1/pet-species')
+  })
+})
