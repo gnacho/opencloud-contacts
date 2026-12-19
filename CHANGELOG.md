@@ -2,6 +2,46 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.0] - 2026-12-19
+
+### Added
+- A **Relationships** tab: who a contact's family, partner, friends and
+  colleagues are, grouped with the closest circle first, with a note per
+  relationship and a link to the related contact. Someone who is not in the
+  address book can be recorded by name, because the app cannot create a vCard
+  on their behalf and refusing the relationship would be worse than storing the
+  name
+- A **family tree** drawn from those relationships, following family and
+  partner links only. The layout is deterministic, by distance from the contact
+  in view: a force-directed graph settles somewhere different on every open,
+  which makes it useless as a reference, since nobody can learn where a person
+  is and no two screenshots match. The rows are labelled "steps away" rather
+  than generations, because a step can go up, down or sideways and calling them
+  generations would be a lie the picture tells. A family larger than the tree
+  can show says so instead of being drawn as if it were complete
+- Spanish translations for the whole relationship catalogue, with a test that
+  fails when a label has no Spanish entry
+
+### Fixed
+- Moving to another contact no longer leaves the previous contact's family tree
+  on screen. Reloading the same contact deliberately keeps it, so the retry
+  button does not blank a tree the user is looking at with nothing to fetch it
+  again until the tab is closed and reopened
+
+### Changed
+- The relationship type catalogue is fetched from the backend rather than being
+  duplicated here. Two copies of what a type inverts to is how a contact ends up
+  displayed as its own grandparent. A type this build has no wording for is
+  shown as its raw name, so a newer backend degrades into something that can
+  still be read and deleted instead of an empty row
+- Editing a relationship sends the contact it is being edited from. Without it
+  the backend takes the type as the stored direction and silently flips a
+  relationship corrected from its inverted side
+
+### Requires
+- ocapps with the `prm` module at migration 002 (gnacho/ocapps#110). Without it
+  the tab stays hidden and the app remains a plain address book
+
 ## [0.6.0] - 2026-12-19
 
 ### Fixed
