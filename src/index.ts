@@ -38,6 +38,15 @@ export default defineWebApplication({
         }
       },
       {
+        path: '/journal',
+        name: 'contacts-journal',
+        component: () => import('./views/JournalView.vue'),
+        meta: {
+          authContext: 'user',
+          title: $gettext('Journal')
+        }
+      },
+      {
         path: '/contact/:uid',
         name: 'contact-detail',
         component: () => import('./views/ContactDetailView.vue'),
@@ -72,6 +81,14 @@ export default defineWebApplication({
         // Matched by path prefix: the runtime namespaces route names with the
         // app ID, and the detail route can't be resolved by name without a uid.
         activeFor: [{ path: `/${appInfo.id}/contact` }]
+      },
+      {
+        // The journal belongs to the address book and most of its entries
+        // mention nobody, so it is a place of its own rather than a tab on
+        // somebody's card.
+        name: () => $gettext('Journal'),
+        icon: 'book-2',
+        route: { path: `/${appInfo.id}/journal` }
       }
     ]
 

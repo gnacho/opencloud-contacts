@@ -1,0 +1,172 @@
+import { ref, readonly } from 'vue'
+import { useAuthStore } from '@opencloud-eu/web-pkg'
+import { createPRMClient, PRMUnavailableError, type PRMClient } from '../utils/prm-client'
+import type { JournalInput, JournalPeriod, JournalQuery, PRMJournalEntry } from '../types/prm'
+
+/**
+ * The journal of an address book.
+ *
+ * It is a composable of its own rather than more state in `usePRM` because the
+ * two answer different questions. `usePRM` is built around one contact: it
+ * takes a book and a UID, resets when the contact changes and refreshes a
+ * timeline and a summary that belong to that contact. A journal entry is about
+ * a day and mentions nobody most of the time, so a composable keyed by contact
+ * has nothing to key it by, and bolting it on would mean a `load()` that
+ * silently does nothing on a screen with no contact in view.
+ *
+ * Like `usePRM`, it is built to let the module be absent: a 404 on the
+ * namespace turns `available` false and leaves the view hidden instead of
+ * reporting an error the user cannot act on.
+ */
+
+/** How many entries are asked for per page. */
+const PAGE = 50
+
+export function useJournal() {
+  const authStore = useAuthStore()
+
+  let client: PRMClient | null = null
+  function api(): PRMClient {
+    if (!client) {
+      client = createPRMClient({
+        origin: window.location.origin,
+        getToken: () => authStore.accessToken
+      })
+    }
+    return client
+  }
+
+  // null while it has never been probed: "unknown" is not "missing", and the
+  // view must not flash an empty journal before the first answer arrives.
+  const available = ref<boolean | null>(null)
+  const loading = ref(false)
+  const error = ref<string | null>(null)
+
+  const entries = ref<PRMJournalEntry[]>([])
+  const periods = ref<JournalPeriod[]>([])
+  // Whether the last page came back full. The backend reports no total, on
+  // purpose: the periods already say where the entries are, so "there may be
+  // more" is the only thing a listing has to answer.
+  const hasMore = ref(false)
+
+  // The filter currently in effect, kept so a mutation reloads the same view
+  // the user is looking at rather than resetting it to the newest entries.
+  const filter = ref<JournalQuery>({})
+
+  let book = ''
+
+  async function guard<T>(op: () => Promise<T>): Promise<T | undefined> {
+    try {
+      const out = await op()
+      available.value = true
+      return out
+    } catch (err) {
+      if (err instanceof PRMUnavailableError) {
+        available.value = false
+        error.value = null
+        entries.value = []
+        periods.value = []
+        return undefined
+      }
+      error.value = err instanceof Error ? err.message : String(err)
+      return undefined
+    }
+  }
+
+  /**
+   * Point the journal at an address book and read its first page. The periods
+   * are fetched alongside, because the year list is the navigation: a view
+   * that shows entries before knowing which years exist cannot offer a way out
+   * of the one it landed on.
+   */
+  async function open(bookPath: string): Promise<void> {
+    if (!bookPath) {
+      available.value = false
+      entries.value = []
+      periods.value = []
+      return
+    }
+    book = bookPath
+    filter.value = {}
+    await reload()
+  }
+
+  /** Apply a filter and read its first page. */
+  async function applyFilter(next: JournalQuery): Promise<void> {
+    // A month with no year is dropped here as well as ignored by the backend,
+    // so the controls cannot show a month filter that is not in effect.
+    filter.value = next.year ? next : { ...next, month: undefined }
+    await reload()
+  }
+
+  async function reload(): Promise<void> {
+    if (!book) return
+    loading.value = true
+    error.value = null
+    try {
+      await guard(async () => {
+        const [list, years] = await Promise.all([
+          api().listJournal(book, { ...filter.value, limit: PAGE, offset: 0 }),
+          api().journalPeriods(book)
+        ])
+        entries.value = list
+        periods.value = years
+        hasMore.value = list.length === PAGE
+      })
+    } finally {
+      loading.value = false
+    }
+  }
+
+  /** Append the next page of the current filter. */
+  async function loadMore(): Promise<void> {
+    if (!book || loading.value || !hasMore.value) return
+    loading.value = true
+    try {
+      const out = await guard(() =>
+        api().listJournal(book, { ...filter.value, limit: PAGE, offset: entries.value.length })
+      )
+      if (out) {
+        entries.value = [...entries.value, ...out]
+        hasMore.value = out.length === PAGE
+      }
+    } finally {
+      loading.value = false
+    }
+  }
+
+  /**
+   * Run a mutation and reload the page in view.
+   *
+   * The periods are reloaded with it: writing the first entry of a year adds a
+   * year to the index, and deleting the last one takes it away, so a stale
+   * index would offer a period with nothing in it.
+   */
+  async function mutate<T>(op: () => Promise<T>): Promise<boolean> {
+    error.value = null
+    const out = await guard(op)
+    if (out === undefined && error.value) return false
+    await reload()
+    return error.value === null
+  }
+
+  return {
+    available: readonly(available),
+    loading: readonly(loading),
+    error,
+    entries,
+    periods,
+    filter: readonly(filter),
+    hasMore: readonly(hasMore),
+
+    open,
+    applyFilter,
+    reload,
+    loadMore,
+
+    addEntry: (input: JournalInput) => mutate(() => api().createJournalEntry(book, input)),
+    editEntry: (id: number, input: JournalInput) =>
+      mutate(() => api().updateJournalEntry(id, input)),
+    removeEntry: (id: number) => mutate(() => api().deleteJournalEntry(id))
+  }
+}

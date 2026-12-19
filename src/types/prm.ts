@@ -118,6 +118,10 @@ export interface ContactSummary {
   /** Outstanding debts counted, never totalled: no number can total two currencies. */
   open_debts?: number
   pets?: number
+  /** Events this contact was at. A shared event counts for each participant. */
+  life_events?: number
+  /** Journal entries that mention this contact; most entries mention nobody. */
+  journal_entries?: number
 }
 
 export interface BookSummary {
@@ -365,4 +369,139 @@ export interface PetInput {
 /** One entry of the pet species catalogue, served so there is only one copy. */
 export interface PetSpecies {
   slug: string
+}
+
+/**
+ * Date of a life event: the year is known, the month and the day may not be.
+ *
+ * The inverse of CivilDate, and the inversion is the point. A birthday with no
+ * year is normal and a birthday with no day is useless; a life event is the
+ * other way round, because its list groups by year and "they moved in 2011" is
+ * worth keeping when the month is gone.
+ */
+export interface EventDate {
+  year: number
+  month: number | null
+  day: number | null
+}
+
+/** A complete calendar day: the date of a journal entry. */
+export interface DayDate {
+  year: number
+  month: number
+  day: number
+}
+
+/**
+ * Somebody who was at an event. `contact` is a vCard UID, or empty with a
+ * `name` for somebody who has no contact sheet, the same compromise the far
+ * end of a relationship makes.
+ */
+export interface LifeEventParticipant {
+  contact?: string
+  name?: string
+  role?: string
+}
+
+/**
+ * Something that happened, shared by everybody it happened to.
+ *
+ * It is the first thing in this app that is not owned by one contact. Two
+ * people who were at the same wedding read the same row with the same id, so
+ * an edit from either page edits the wedding and a delete from either page
+ * deletes it for both. Any screen that offers those two actions has to say so
+ * before doing it.
+ */
+export interface PRMLifeEvent {
+  id: number
+  book: string
+  /** Slug from the served catalogue; an unknown one is shown as itself. */
+  type: string
+  title?: string
+  description?: string
+  place?: string
+  date: EventDate
+  participants: LifeEventParticipant[]
+  created_at: number
+  updated_at: number
+}
+
+export interface ParticipantInput {
+  contact?: string
+  name?: string
+  role?: string
+}
+
+export interface LifeEventInput {
+  type: string
+  title?: string
+  description?: string
+  place?: string
+  date: EventDate
+  /**
+   * The full list, not a delta: "who was there" is one fact, and the backend
+   * replaces the rows rather than merging them.
+   */
+  participants: ParticipantInput[]
+}
+
+/**
+ * One entry of the life event catalogue. `group` is what lets the picker offer
+ * sections instead of a flat menu, and the served order is the order to render:
+ * the labels are translated, and alphabetical order of translations is a
+ * different order in every language.
+ */
+export interface LifeEventType {
+  slug: string
+  group: string
+}
+
+/** The moods a journal entry can carry. Empty means none was given. */
+export type Mood = 'great' | 'good' | 'ok' | 'down' | 'awful'
+
+/**
+ * A dated entry about a day, not about a person. It mentions the contacts it
+ * is about, which is how it reaches their timelines, and most entries mention
+ * nobody at all.
+ */
+export interface PRMJournalEntry {
+  id: number
+  book: string
+  date: DayDate
+  title?: string
+  body?: string
+  /** One of the five, or absent: an entry written without one is not "ok". */
+  mood?: Mood | ''
+  /** vCard UIDs only: a mention exists to reach a timeline. */
+  mentions: string[]
+  created_at: number
+  updated_at: number
+}
+
+export interface JournalInput {
+  date: DayDate
+  title?: string
+  body?: string
+  mood?: Mood | ''
+  mentions?: string[]
+}
+
+/**
+ * One year of the journal and how many entries it holds. It is what the view
+ * lists down its side, and it is why a listing reports no total.
+ */
+export interface JournalPeriod {
+  year: number
+  entries: number
+}
+
+/** Filters a journal listing. Every field is optional. */
+export interface JournalQuery {
+  contact?: string
+  year?: number
+  /** Ignored without a year: "every March" is not a period this view offers. */
+  month?: number
+  q?: string
+  limit?: number
+  offset?: number
 }

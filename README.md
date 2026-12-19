@@ -16,7 +16,7 @@ A CardDAV contacts web application for [OpenCloud](https://opencloud.eu) 8.x, bu
 - Find and merge duplicate contacts (single group or all at once)
 - Import contacts from Thunderbird CSV export
 - Fully integrated into the OpenCloud UI (left sidebar, app menu)
-- Optional relationship features: notes, important dates, reminders, logged interactions, tasks, relationships with a family tree, gifts, debts, pets and a per-contact timeline (see below)
+- Optional relationship features: notes, important dates, reminders, logged interactions, tasks, relationships with a family tree, gifts, debts, pets, life events, a journal of the address book and a per-contact timeline (see below)
 
 ## Tech Stack
 
@@ -116,9 +116,26 @@ The panel covers:
 | Dates | Birthdays and anniversaries, with the year optional, plus their reminders |
 | Tasks | Things to do for this person, with a due date |
 | Relationships | Family, partner, friends and colleagues, plus a family tree drawn from them |
+| Life events | What happened to them and who else was there |
 | Belongings | Gifts and ideas, debts in either direction, and pets |
 
-Three things in that last tab are worth knowing before you rely on them:
+Beside the panel there is a **Journal** in the app's navigation, because an
+entry is about a day rather than about a person: most of them mention nobody,
+and the ones that mention somebody also show up on that contact's timeline.
+
+Two things about life events and the journal are worth knowing first:
+
+- **A life event is one shared row, not a copy per person.** Two people who were
+  at the same wedding read the same event, so editing it from either contact
+  edits it for both and deleting it removes it from both. The app says who else
+  it affects before it does either, naming them.
+- **An event's date needs the year and nothing else; a journal entry needs the
+  whole day.** The inversion is deliberate: a history is read by year, and
+  "they moved in 2011" is worth keeping when the month is gone, while an entry
+  about an unknown day is not an entry about a day. A journal entry can also
+  carry one of five moods, or none, and none is not "ok".
+
+Three things in the belongings tab are worth knowing before you rely on them:
 
 - **Money is never mixed between currencies.** Amounts are held as whole units
   of the currency's smallest denomination, with the currency beside them, and
@@ -173,7 +190,8 @@ src/
 │   └── prm.ts                  # Relationship state (ocapps prm module)
 ├── views/
 │   ├── ContactsView.vue        # List view
-│   └── ContactDetailView.vue   # Detail view
+│   ├── ContactDetailView.vue   # Detail view
+│   └── JournalView.vue         # Journal of the address book
 ├── components/
 │   ├── ImportDialog.vue        # CSV import dialog
 │   ├── NewContactDialog.vue    # Create contact dialog
@@ -187,6 +205,8 @@ src/
 │   ├── PRMTimeline.vue         # Merged timeline
 │   ├── PRMRelationships.vue    # Relationships tab
 │   ├── PRMFamilyTree.vue       # Family tree, laid out by distance
+│   ├── PRMLifeEvents.vue       # Life events tab, with shared participants
+│   ├── JournalEntries.vue      # Journal entries, editor and list
 │   ├── PRMBelongings.vue       # Belongings tab (three sections)
 │   ├── PRMGifts.vue            # Gifts and ideas
 │   ├── PRMDebts.vue            # Debts, with a balance per currency
@@ -196,13 +216,15 @@ src/
 ├── composables/
 │   ├── useCardDAV.ts           # CardDAV communication
 │   ├── useContactStore.ts      # Shared reactive state
-│   └── usePRM.ts               # Relationship state of one contact
+│   ├── usePRM.ts               # Relationship state of one contact
+│   └── useJournal.ts           # Journal of an address book
 └── utils/
     ├── vcard-parser.ts         # vCard 3/4 → Contact
     ├── vcard-builder.ts        # Contact → vCard 3.0
     ├── csv-importer.ts         # Thunderbird CSV → vCard
     ├── prm-client.ts           # prm API client (degrades when absent)
     ├── prm-format.ts           # Civil dates vs instants, countdowns
+    ├── event-labels.ts         # Life event catalogue and moods, as wording
     ├── money.ts                # Minor units in, locale text out, no floats
     ├── relationship-labels.ts  # Wording for the relationship catalogue
     ├── relationship-tree.ts    # Deterministic layout of the family tree

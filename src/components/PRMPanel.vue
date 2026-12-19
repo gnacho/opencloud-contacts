@@ -130,6 +130,21 @@
         @toggle="prm.toggleTask"
       />
 
+      <PRMLifeEvents
+        v-else-if="active === 'events'"
+        :events="prm.lifeEvents.value"
+        :types="prm.lifeEventTypes.value"
+        :uid="uid"
+        :contacts="contacts"
+        :notice="removalNotice"
+        :loading="prm.lifeEventsLoading.value"
+        :loaded="prm.lifeEventsLoaded.value"
+        :busy="prm.loading.value"
+        @add="prm.addLifeEvent"
+        @edit="prm.editLifeEvent"
+        @remove="removeLifeEvent"
+      />
+
       <PRMBelongings
         v-else-if="active === 'belongings'"
         :gifts="prm.gifts.value"
@@ -165,6 +180,7 @@ import PRMBelongings from './PRMBelongings.vue'
 import PRMDates from './PRMDates.vue'
 import PRMNotes from './PRMNotes.vue'
 import PRMFamilyTree from './PRMFamilyTree.vue'
+import PRMLifeEvents from './PRMLifeEvents.vue'
 import PRMRelationships from './PRMRelationships.vue'
 import PRMReminders from './PRMReminders.vue'
 import PRMTasks from './PRMTasks.vue'
@@ -209,9 +225,32 @@ type TabId =
   | 'dates'
   | 'tasks'
   | 'relationships'
+  | 'events'
   | 'belongings'
 const active = ref<TabId>('overview')
 const prefill = ref<ReminderPrefill | null>(null)
+
+/**
+ * What the last deletion of a life event actually did, in the server's words.
+ *
+ * A life event is a shared row, so deleting it from here deletes it from every
+ * participant. The dialog says so before asking; this says what happened after,
+ * with the participant list the server answered with rather than the copy on
+ * screen, which may be minutes old.
+ */
+const removalNotice = ref('')
+
+async function removeLifeEvent(id: number): Promise<void> {
+  removalNotice.value = ''
+  const people = await prm.removeLifeEvent(id)
+  if (!people) return
+  const others = people.filter((p) => p.contact !== props.uid)
+  removalNotice.value = others.length
+    ? $gettext('The event was removed from %{n} other contacts as well.', {
+        n: String(others.length)
+      })
+    : $gettext('The event was removed.')
+}
 
 const openTaskCount = computed(() => prm.tasks.value.filter((t) => !t.completed_at).length)
 
@@ -228,6 +267,11 @@ const tabs = computed<Array<{ id: TabId; label: string; count: number }>>(() => 
     count: prm.relationships.value.length
   },
   {
+    id: 'events',
+    label: $gettext('Life events'),
+    count: lifeEventCount.value
+  },
+  {
     // Gifts, debts and pets share one tab: ten tabs wrap onto three rows in a
     // side panel, and these three are read together anyway. The badge counts
     // what is pending, open ideas and open debts, rather than every row: a
@@ -237,6 +281,16 @@ const tabs = computed<Array<{ id: TabId; label: string; count: number }>>(() => 
     count: belongingsCount.value
   }
 ])
+
+/**
+ * How many events this contact was at: from the summary before the tab has
+ * ever been opened, from the loaded list afterwards, the same two sources the
+ * belongings badge uses. A shared event counts once here and once on the page
+ * of every other participant, because it happened to all of them.
+ */
+const lifeEventCount = computed(() =>
+  prm.lifeEventsLoaded.value ? prm.lifeEvents.value.length : (prm.summary.value?.life_events ?? 0)
+)
 
 /**
  * What is pending across the three belonging collections: read from the
@@ -270,6 +324,11 @@ watch(active, (tab) => {
     // lists already, so refetching on each tab switch would be four requests
     // for data that is on screen.
     if (!prm.belongingsLoaded.value) void prm.loadBelongings()
+    return
+  }
+  if (tab === 'events') {
+    void prm.ensureLifeEventTypes()
+    if (!prm.lifeEventsLoaded.value) void prm.loadLifeEvents()
     return
   }
   if (tab !== 'relationships') return
