@@ -100,6 +100,13 @@
         }}
       </p>
     </section>
+
+    <!-- Outside the section above on purpose: pairing a phone is about this
+         account's credentials, not about the relationship module. The phone
+         app degrades to a plain address book when the module is missing, the
+         same way this app does, so an instance without it still has a reason
+         to hand out a connection. -->
+    <mobile-link />
   </main>
 </template>
 
@@ -111,6 +118,7 @@ import { InvalidTopicError, prmMessage } from '../utils/prm-error'
 
 import { usePRMSettings, reminderLanguage } from '../composables/usePRMSettings'
 import { isValidNtfyTopic, suggestNtfyTopic } from '../utils/prm-client'
+import MobileLink from '../components/MobileLink.vue'
 
 const { $gettext, interpolate, current } = useGettext()
 const settings = usePRMSettings()
