@@ -170,3 +170,40 @@ export function civilFromVCardDate(
   if (yearless) return parseCivilInput(`--${yearless[1]}-${yearless[2]}`)
   return parseCivilInput(raw)
 }
+
+/**
+ * The date of a life event, which has a year and may have nothing else.
+ *
+ * The three shapes are rendered as three different sentences rather than one
+ * padded to look complete: "2011" is what is known, and "1 January 2011" would
+ * be a day nobody recorded. A month with no day is the month, named.
+ */
+export function formatEventDate(
+  year: number,
+  month: number | null | undefined,
+  day: number | null | undefined,
+  locale: string
+): string {
+  if (!month) return String(year)
+  // Midday UTC keeps the parts intact in every timezone the viewer may be in.
+  const sample = new Date(Date.UTC(year, month - 1, day ?? 1, 12))
+  const opts: Intl.DateTimeFormatOptions = day
+    ? { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }
+    : { year: 'numeric', month: 'long', timeZone: 'UTC' }
+  return sample.toLocaleDateString(locale, opts)
+}
+
+/** A complete civil day as the value a `type="date"` input holds. */
+export function dayToInput(year: number, month: number, day: number): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${year}-${pad(month)}-${pad(day)}`
+}
+
+/**
+ * Today as a `YYYY-MM-DD` value, read from the local calendar rather than from
+ * `toISOString()`: the ISO string is UTC, so east of Greenwich it hands back
+ * tomorrow for most of the evening.
+ */
+export function todayInput(now: Date = new Date()): string {
+  return dayToInput(now.getFullYear(), now.getMonth() + 1, now.getDate())
+}

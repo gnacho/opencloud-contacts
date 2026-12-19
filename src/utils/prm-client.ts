@@ -4,7 +4,7 @@
  *
  * The module is optional: it ships disabled, and an instance that never
  * enables it answers 404 to this whole namespace. So "no backend" is a normal
- * state, not an error to shout about — it surfaces as PRMUnavailableError and
+ * state, not an error to shout about: it surfaces as PRMUnavailableError and
  * the UI simply hides the section, leaving the app a plain address book.
  *
  * The transport is kept out of the composable on purpose: everything here is a
@@ -21,8 +21,16 @@ import type {
   DebtInput,
   GiftInput,
   NoteInput,
+  JournalInput,
+  JournalPeriod,
+  JournalQuery,
+  LifeEventInput,
+  LifeEventParticipant,
+  LifeEventType,
   PetInput,
   PetSpecies,
+  PRMJournalEntry,
+  PRMLifeEvent,
   PRMDebt,
   PRMGift,
   PRMPet,
@@ -125,7 +133,13 @@ export interface PRMClientOptions {
   fetchImpl?: typeof fetch
 }
 
-type Body = Record<string, unknown> | undefined
+/**
+ * Request payload. `object` rather than `Record<string, unknown>`: an input
+ * type with a nested array, like an event's participants, does not satisfy a
+ * string index signature, and widening at the call site with a double cast
+ * would hide a real mistake just as well as it hides this one.
+ */
+type Body = object | undefined
 
 export interface PRMClient {
   listNotes(book: string, contact: string): Promise<PRMNote[]>
@@ -189,6 +203,31 @@ export interface PRMClient {
   deletePet(id: number): Promise<void>
   /** The species catalogue, which the picker is built from. */
   petSpecies(): Promise<PetSpecies[]>
+
+  /**
+   * Life events of an address book, or of one contact in it. `contact` is a
+   * filter and not part of the scope: asking without naming anybody is the
+   * whole vault's history, which is a question the other collections cannot be
+   * asked.
+   */
+  listLifeEvents(book: string, contact?: string): Promise<PRMLifeEvent[]>
+  createLifeEvent(book: string, input: LifeEventInput): Promise<PRMLifeEvent>
+  updateLifeEvent(id: number, input: LifeEventInput): Promise<PRMLifeEvent>
+  /**
+   * Delete an event and learn who lost it. Unlike every other delete here this
+   * one answers with a body, because the row was shared: the caller is told
+   * which participants it was removed from so it can warn first and refresh
+   * after.
+   */
+  deleteLifeEvent(id: number): Promise<LifeEventParticipant[]>
+  /** The event catalogue, which the picker's sections are built from. */
+  lifeEventTypes(): Promise<LifeEventType[]>
+
+  listJournal(book: string, query?: JournalQuery): Promise<PRMJournalEntry[]>
+  journalPeriods(book: string): Promise<JournalPeriod[]>
+  createJournalEntry(book: string, input: JournalInput): Promise<PRMJournalEntry>
+  updateJournalEntry(id: number, input: JournalInput): Promise<PRMJournalEntry>
+  deleteJournalEntry(id: number): Promise<void>
 
   timeline(
     book: string,
@@ -347,6 +386,44 @@ export function createPRMClient(options: PRMClientOptions): PRMClient {
     updatePet: pets.update,
     deletePet: pets.remove,
     petSpecies: () => request<PetSpecies[]>('GET', 'pet-species', ''),
+
+    // The narrative collections do not go through `collection()`: they are
+    // scoped to the book, so `contact` is an optional filter rather than a
+    // required part of the scope, and the create call takes no contact at all.
+    listLifeEvents: (book, contact) =>
+      request<PRMLifeEvent[]>('GET', 'life-events', scopeQuery(book, contact)),
+    createLifeEvent: (book, input) =>
+      request<PRMLifeEvent>('POST', 'life-events', scopeQuery(book), input as Body),
+    updateLifeEvent: (id, input) =>
+      request<PRMLifeEvent>('PUT', `life-events/${id}`, '', input as Body),
+    deleteLifeEvent: async (id) => {
+      const out = await request<{ participants?: LifeEventParticipant[] }>(
+        'DELETE',
+        `life-events/${id}`,
+        ''
+      )
+      return out?.participants ?? []
+    },
+    lifeEventTypes: () => request<LifeEventType[]>('GET', 'life-event-types', ''),
+
+    listJournal: (book, query = {}) =>
+      request<PRMJournalEntry[]>(
+        'GET',
+        'journal',
+        scopeQuery(book, query.contact, {
+          year: query.year,
+          month: query.month,
+          q: query.q,
+          limit: query.limit,
+          offset: query.offset
+        })
+      ),
+    journalPeriods: (book) => request<JournalPeriod[]>('GET', 'journal/periods', scopeQuery(book)),
+    createJournalEntry: (book, input) =>
+      request<PRMJournalEntry>('POST', 'journal', scopeQuery(book), input as Body),
+    updateJournalEntry: (id, input) =>
+      request<PRMJournalEntry>('PUT', `journal/${id}`, '', input as Body),
+    deleteJournalEntry: (id) => request<void>('DELETE', `journal/${id}`, ''),
 
     timeline: (book, contact, cursor = null, limit) =>
       request<TimelinePage>(

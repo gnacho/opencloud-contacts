@@ -575,3 +575,160 @@ describe('usePRM belongings', () => {
     expect(sent.amount).toBe(5000)
   })
 })
+
+describe('usePRM life events', () => {
+  const withEvents: Record<string, Reply> = {
+    ...loaded,
+    'life-events': {
+      status: 200,
+      body: [
+        {
+          id: 21,
+          book: BOOK,
+          type: 'married',
+          title: 'The wedding',
+          date: { year: 2015, month: 6, day: 20 },
+          participants: [{ contact: 'uid-1' }, { contact: 'uid-2' }]
+        }
+      ]
+    },
+    'life-event-types': {
+      status: 200,
+      body: [
+        { slug: 'new_job', group: 'work' },
+        { slug: 'married', group: 'family' }
+      ]
+    }
+  }
+
+  it('does not fetch the events with the contact', async () => {
+    const { impl, calls } = route(withEvents)
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+
+    // A tab most visits never open costs nothing until it is opened.
+    expect(calls).not.toContain('GET life-events')
+    expect(prm.lifeEventsLoaded.value).toBe(false)
+  })
+
+  it('asks for the events of one contact inside their address book', async () => {
+    const urls: string[] = []
+    const impl = ((url: string, init: RequestInit = {}) => {
+      urls.push(`${init.method ?? 'GET'} ${url}`)
+      const path = new URL(url).pathname.replace('/index.php/apps/prm/api/v1/', '')
+      const reply = withEvents[path] ?? { status: 200, body: [] }
+      const payload = JSON.stringify(reply.body ?? [])
+      return Promise.resolve({
+        ok: true,
+        status: reply.status,
+        json: () => Promise.resolve(JSON.parse(payload)),
+        text: () => Promise.resolve(payload)
+      } as Response)
+    }) as unknown as typeof fetch
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+    await prm.loadLifeEvents()
+
+    const call = urls.find((u) => u.includes('life-events'))!
+    // The collection belongs to the book and the contact is a filter on it,
+    // which is why both are query parameters and neither is a path segment.
+    expect(call).toContain(`book=${encodeURIComponent(BOOK)}`)
+    expect(call).toContain('contact=uid-1')
+    expect(prm.lifeEvents.value).toHaveLength(1)
+    expect(prm.lifeEventsLoaded.value).toBe(true)
+  })
+
+  it('fetches the event catalogue once', async () => {
+    const { impl, calls } = route(withEvents)
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+    await prm.ensureLifeEventTypes()
+    await prm.ensureLifeEventTypes()
+
+    expect(calls.filter((c) => c === 'GET life-event-types')).toHaveLength(1)
+    expect(prm.lifeEventTypes.value).toHaveLength(2)
+  })
+
+  it('forgets the events of the previous contact but keeps the catalogue', async () => {
+    const { impl } = route(withEvents)
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+    await prm.ensureLifeEventTypes()
+    await prm.loadLifeEvents()
+    expect(prm.lifeEvents.value).toHaveLength(1)
+
+    await prm.load(HREF.replace('abc.vcf', 'def.vcf'), 'uid-2')
+
+    // A shared event is read from the page of every participant, so leaving it
+    // on screen would look right and be wrong for the next contact.
+    expect(prm.lifeEvents.value).toHaveLength(0)
+    expect(prm.lifeEventsLoaded.value).toBe(false)
+    expect(prm.lifeEventTypes.value).toHaveLength(2)
+  })
+
+  it('creates an event scoped to the book, with the participants it was given', async () => {
+    const bodies: string[] = []
+    const { impl, calls } = route(withEvents)
+    const spy = ((url: string, init: RequestInit = {}) => {
+      if (init.body) bodies.push(init.body as string)
+      return impl(url as unknown as RequestInfo, init)
+    }) as unknown as typeof fetch
+    vi.stubGlobal('fetch', spy)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+    await prm.addLifeEvent({
+      type: 'moved',
+      date: { year: 2011, month: null, day: null },
+      participants: [{ contact: 'uid-1' }, { name: 'Dora' }]
+    })
+
+    expect(calls).toContain('POST life-events')
+    const sent = JSON.parse(bodies[bodies.length - 1])
+    // The contact in view is not implied by the route: an event with one
+    // participant and an event with five are the same kind of row.
+    expect(sent.participants).toHaveLength(2)
+    expect(sent.date).toEqual({ year: 2011, month: null, day: null })
+    // Written, so the list on screen is the list on the server.
+    expect(calls.filter((c) => c === 'GET life-events').length).toBeGreaterThan(0)
+  })
+
+  it('answers a deletion with the participants the server says it hit', async () => {
+    const { impl } = route({
+      ...withEvents,
+      'life-events/21': {
+        status: 200,
+        body: { participants: [{ contact: 'uid-1' }, { contact: 'uid-2' }] }
+      }
+    })
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+
+    const hit = await prm.removeLifeEvent(21)
+
+    // From the response and not from the copy on screen: "removed from 2
+    // contacts" has to be true at the moment it happened.
+    expect(hit).toEqual([{ contact: 'uid-1' }, { contact: 'uid-2' }])
+  })
+
+  it('reports a failed deletion as null rather than as nobody', async () => {
+    const { impl } = route({
+      ...withEvents,
+      'life-events/21': { status: 500, body: { error: 'boom' } }
+    })
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+
+    const hit = await prm.removeLifeEvent(21)
+
+    // An empty list would be read as "it was only on this contact", which is a
+    // different fact from "it did not happen".
+    expect(hit).toBeNull()
+    expect(prm.error.value).toBe('boom')
+  })
+})

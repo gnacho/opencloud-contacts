@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Life events: a tab listing what happened to a contact, with the type picked
+  from the catalogue the backend serves, the year required and the month and
+  day optional, and the people who were there. An event is one shared row, so
+  the editor says who else a save changes and the confirmation names who a
+  delete removes it from, using the participant list the server answers with
+  rather than the copy on screen
+- A journal of the address book, as a second entry in the app's navigation
+  rather than a tab: an entry is about a day, and most entries mention nobody.
+  It has a year index, a text search, five moods or none, and mentions that
+  link to contacts and reach their timelines
+- `useJournal`, a composable of its own, because `usePRM` is keyed by one
+  contact and a journal entry has no contact to key it by
 - The components are tested by mounting them, which nothing in the suite did
   before: every test covered the logic around them, so a template could only
   fail in production. 71 tests over the relationship panel and its six most

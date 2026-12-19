@@ -11,8 +11,12 @@ import type {
   DebtBalance,
   DebtInput,
   GiftInput,
+  LifeEventInput,
+  LifeEventParticipant,
+  LifeEventType,
   PetInput,
   PetSpecies,
+  PRMLifeEvent,
   PRMDebt,
   PRMGift,
   PRMPet,
@@ -103,6 +107,15 @@ export function usePRM() {
   // relationship catalogue, so it is fetched once and survives a reset.
   const petSpecies = ref<PetSpecies[]>([])
 
+  // Life events, fetched when their tab is first opened like the belongings.
+  // They are the events this contact was at, which is a filter on a collection
+  // that belongs to the address book: the same row is read from the page of
+  // every participant, with the same id.
+  const lifeEvents = ref<PRMLifeEvent[]>([])
+  const lifeEventsLoading = ref(false)
+  const lifeEventsLoaded = ref(false)
+  const lifeEventTypes = ref<LifeEventType[]>([])
+
   const timeline = ref<TimelineEntry[]>([])
   const timelineCursor = ref<TimelineCursor | null>(null)
   const timelineLoading = ref(false)
@@ -129,6 +142,10 @@ export function usePRM() {
     debtBalances.value = []
     pets.value = []
     belongingsLoaded.value = false
+    // The catalogue of event types survives, like the other two catalogues:
+    // it depends on the backend build and not on the contact.
+    lifeEvents.value = []
+    lifeEventsLoaded.value = false
   }
 
   /**
@@ -178,6 +195,8 @@ export function usePRM() {
       debtBalances.value = []
       pets.value = []
       belongingsLoaded.value = false
+      lifeEvents.value = []
+      lifeEventsLoaded.value = false
     }
 
     book = derived
@@ -365,6 +384,35 @@ export function usePRM() {
     if (out) pets.value = out
   }
 
+  /**
+   * Fetch the life event catalogue once, for the same reason as the other two:
+   * a second copy of a vocabulary served by the backend is a copy that can
+   * disagree with it.
+   */
+  async function ensureLifeEventTypes(): Promise<void> {
+    if (lifeEventTypes.value.length > 0) return
+    const out = await guard(() => api().lifeEventTypes())
+    if (out) lifeEventTypes.value = out
+  }
+
+  /**
+   * Load the events the contact in view was at. Called when the tab is first
+   * opened and after a mutation.
+   */
+  async function loadLifeEvents(): Promise<void> {
+    if (!book || !contact) return
+    lifeEventsLoading.value = true
+    try {
+      const out = await guard(() => api().listLifeEvents(book, contact))
+      if (out) {
+        lifeEvents.value = out
+        lifeEventsLoaded.value = true
+      }
+    } finally {
+      lifeEventsLoading.value = false
+    }
+  }
+
   /** Load the family graph around the current contact. */
   async function loadGraph(depth?: number): Promise<void> {
     if (!book || !contact) return
@@ -400,6 +448,10 @@ export function usePRM() {
     petSpecies,
     belongingsLoading: readonly(belongingsLoading),
     belongingsLoaded: readonly(belongingsLoaded),
+    lifeEvents,
+    lifeEventTypes,
+    lifeEventsLoading: readonly(lifeEventsLoading),
+    lifeEventsLoaded: readonly(lifeEventsLoaded),
     summary,
     timeline,
     timelineLoading: readonly(timelineLoading),
@@ -411,6 +463,8 @@ export function usePRM() {
     loadGraph,
     ensurePetSpecies,
     loadBelongings,
+    ensureLifeEventTypes,
+    loadLifeEvents,
 
     addNote: (input: NoteInput) =>
       mutate(() => api().createNote(book, contact, input), reloadNotes),
@@ -486,6 +540,37 @@ export function usePRM() {
           }),
         reloadDebts
       ),
+
+    /**
+     * Record an event. The contact in view is not implied: the caller lists
+     * the participants, including this one, because an event with one
+     * participant and an event with five are the same kind of row.
+     */
+    addLifeEvent: (input: LifeEventInput) =>
+      mutate(() => api().createLifeEvent(book, input), loadLifeEvents),
+    /**
+     * Edit a shared event. There is no per-contact copy to edit instead, so
+     * this changes what every participant reads; the caller is responsible for
+     * having said so.
+     */
+    editLifeEvent: (id: number, input: LifeEventInput) =>
+      mutate(() => api().updateLifeEvent(id, input), loadLifeEvents),
+    /**
+     * Delete a shared event, answering with the participants it was removed
+     * from, or null when it failed.
+     *
+     * The participants come from the response rather than from the copy on
+     * screen: the list here can be minutes old, and "removed from 3 contacts"
+     * has to be true at the moment it happened, not when the tab was opened.
+     */
+    removeLifeEvent: async (id: number): Promise<LifeEventParticipant[] | null> => {
+      error.value = null
+      const people = await guard(() => api().deleteLifeEvent(id))
+      if (people === undefined) return null
+      await loadLifeEvents()
+      await refreshDerived()
+      return people
+    },
 
     addPet: (input: PetInput) => mutate(() => api().createPet(book, contact, input), reloadPets),
     editPet: (id: number, input: PetInput) => mutate(() => api().updatePet(id, input), reloadPets),
