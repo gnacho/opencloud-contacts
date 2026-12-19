@@ -1,13 +1,17 @@
-/* eslint-disable vue/one-component-per-file, vue/component-definition-name-casing --
- * This file is the stub registry for the host's design system, so defining
- * several components in it is the point. The names have to be the kebab-case
- * tags the templates use (`oc-modal`), because that is what Vue resolves. */
+/* eslint-disable vue/component-definition-name-casing --
+ * This file is the stub registry for the host's design system, so the names
+ * have to be the kebab-case tags the templates use (`oc-modal`), because that
+ * is what Vue resolves them by. */
 import { enableAutoUnmount, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach } from 'vitest'
 import { defineComponent, h, type Component } from 'vue'
 import { createGettext } from 'vue3-gettext'
 
 import translations from '../../l10n/translations.json'
+
+// This file exists to define one stub per host component; that is its whole
+// job, so the one-component-per-file rule does not apply.
+/* eslint-disable vue/one-component-per-file */
 
 /**
  * Mounting a component of this app needs two things the host application

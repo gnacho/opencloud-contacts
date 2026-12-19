@@ -77,6 +77,28 @@
           {{ $gettext('Import') }}
         </oc-button>
 
+        <!-- Address book picker: new contacts and imports land in the default book -->
+        <select
+          v-if="addressBooks.length > 1"
+          v-model="selectedBookHref"
+          class="oc-text-input address-book-select"
+          :aria-label="$gettext('Address book for new contacts')"
+        >
+          <option v-for="book in addressBooks" :key="book.href" :value="book.href">
+            {{ book.displayName }}
+          </option>
+        </select>
+
+        <!-- Manage address books -->
+        <oc-button
+          :aria-label="$gettext('Manage address books')"
+          :title="$gettext('Manage address books')"
+          appearance="raw"
+          @click="showManager = true"
+        >
+          <oc-icon name="folder" />
+        </oc-button>
+
         <!-- Set default group -->
         <template v-if="contactsWithoutGroup.length && !settingGroup">
           <datalist id="known-groups-bulk">
@@ -147,6 +169,9 @@
 
     <!-- Import dialog -->
     <import-dialog v-if="showImport" @close="showImport = false" @done="onImportDone" />
+
+    <!-- Address book manager -->
+    <address-book-manager v-if="showManager" @close="showManager = false" />
 
     <!-- Duplicates dialog -->
     <duplicates-dialog
@@ -413,14 +438,24 @@ import { exportContactsToCSV } from '../utils/csv-exporter'
 import ImportDialog from '../components/ImportDialog.vue'
 import NewContactDialog from '../components/NewContactDialog.vue'
 import DuplicatesDialog from '../components/DuplicatesDialog.vue'
+import AddressBookManager from '../components/AddressBookManager.vue'
 import type { Contact } from '../types/contact'
 import { APP_ID } from '../config'
 import { findDuplicates } from '../utils/duplicates'
 import type { DuplicateGroup } from '../utils/duplicates'
 
 const { $gettext } = useGettext()
-const { loading, error, loadContacts, updateContactsBatch, deleteAllContacts, discardAppTokens } =
-  useCardDAV()
+const {
+  loading,
+  error,
+  loadContacts,
+  updateContactsBatch,
+  deleteAllContacts,
+  discardAppTokens,
+  addressBooks,
+  defaultBook,
+  setDefaultBook
+} = useCardDAV()
 const { contacts, knownGroups, setNavigationList, setContacts } = useContactStore()
 const router = useRouter()
 
@@ -523,10 +558,21 @@ function setViewMode(mode: ViewMode) {
 const showImport = ref(false)
 const showNew = ref(false)
 const showDeleteAll = ref(false)
+const showManager = ref(false)
 const deleting = ref(false)
 const deleteDone = ref(0)
 const deleteTotal = ref(0)
 const deleteError = ref<string | null>(null)
+
+// The book new contacts and imports land in. Read/write through the default:
+// the select shows the current default and changing it persists the choice.
+const selectedBookHref = computed<string>({
+  get: () => defaultBook.value?.href ?? '',
+  set: (href) => {
+    const book = addressBooks.value.find((b) => b.href === href)
+    if (book) setDefaultBook(book)
+  }
+})
 
 function exportContacts() {
   const csv = exportContactsToCSV(contacts.value)
@@ -950,6 +996,25 @@ watch(
   width: 10rem;
   height: 2rem;
   font-size: 0.875rem;
+}
+
+.address-book-select {
+  max-width: 12rem;
+  height: 2rem;
+  font-size: 0.875rem;
+  border-radius: 0.25rem;
+  padding: 0 0.4rem;
+  border: 1px solid #999;
+  background: #f5f5f5;
+  color: #1a1a1a;
+}
+
+@media (prefers-color-scheme: dark) {
+  .address-book-select {
+    background: #2a2a2a;
+    color: #e8e8e8;
+    border-color: #666;
+  }
 }
 
 .delete-progress {

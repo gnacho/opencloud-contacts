@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { ref } from 'vue'
 import { mountWithGettext } from '../test-utils/mount'
 
 const putContactsBatch = vi.fn(() => Promise.resolve([] as { uid: string; href: string }[]))
@@ -8,7 +9,14 @@ const putContactsBatch = vi.fn(() => Promise.resolve([] as { uid: string; href: 
 // keeps the test about the dialog: what it sends, when it sends it, and what
 // it shows afterwards.
 vi.mock('../composables/useCardDAV', () => ({
-  useCardDAV: () => ({ putContactsBatch })
+  // `addressBooks` and `defaultBook` are read during setup to pick the import
+  // destination, so they have to be refs: the dialog does not mount at all
+  // without them.
+  useCardDAV: () => ({
+    putContactsBatch,
+    addressBooks: ref<{ href: string; displayName: string }[]>([]),
+    defaultBook: ref<{ href: string; displayName: string } | null>(null)
+  })
 }))
 
 vi.mock('../composables/useContactStore', () => ({
@@ -48,7 +56,9 @@ describe('ImportDialog', () => {
     expect(wrapper.find('.oc-modal-title-text').text()).toBe('Import contacts')
     // The body comes from the `content` slot. If this is empty the dialog is
     // being mounted with nothing in it and no other assertion means anything.
-    expect(wrapper.find('.oc-modal-body').text()).toContain('Drag a Thunderbird CSV file here')
+    expect(wrapper.find('.oc-modal-body').text()).toContain(
+      'Drag a vCard (.vcf) or Thunderbird CSV file here'
+    )
   })
 
   it('refuses to import before a file has been parsed', () => {
