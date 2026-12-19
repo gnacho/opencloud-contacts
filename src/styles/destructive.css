@@ -1,0 +1,42 @@
+/*
+ * Destructive actions.
+ *
+ * The design system has no error colour role for a button: `ColorRoleType` in
+ * v8 runs from `primary` to `chrome` and stops. `variation="danger"`, which
+ * three of these buttons used to pass, was a prop of the old ownCloud design
+ * system and is not a prop of `OcButton` at all - Vue puts an unknown prop
+ * through as a plain HTML attribute, so it rendered a dead `variation="danger"`
+ * in the DOM and nothing else.
+ *
+ * `OcButton` does leave a way in. A colour role class only maps its two role
+ * colours onto `--oc-button-color` and `--oc-button-on-color`, and every
+ * appearance rule reads those two custom properties, so overriding the pair is
+ * how a colour is chosen - not by restyling the button. `filled` then paints
+ * the background, `outline` the border and the label, with no rule of ours
+ * duplicating either.
+ *
+ * `--oc-role-error` and `--oc-role-on-error` are host tokens, present in the
+ * theme the host serves, so this follows light and dark like the rest of the UI.
+ *
+ * Not scoped to a view: the defaults sit on `.oc-button` precisely so a button
+ * does not inherit the colours around it, so the override has to land on the
+ * button itself - including the confirm button a modal renders for us, which no
+ * prop of ours reaches.
+ */
+
+/* A button that deletes something, in a toolbar or a bulk action bar. */
+.btn-destructive {
+  --oc-button-color: var(--oc-role-error);
+  --oc-button-on-color: var(--oc-role-on-error);
+}
+
+/*
+ * The confirm button of a modal that deletes something. `element-class` is the
+ * only hook `OcModal` offers, and it lands on the dialog, so the button is
+ * reached from there. The cancel button stays neutral on purpose: leaving is
+ * the safe way out of this dialog and should not look like the dangerous one.
+ */
+.modal-destructive .oc-modal-body-actions-confirm {
+  --oc-button-color: var(--oc-role-error);
+  --oc-button-on-color: var(--oc-role-on-error);
+}

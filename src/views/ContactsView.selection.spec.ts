@@ -225,3 +225,41 @@ describe('ContactsView - bulk group', () => {
     expect(button?.attributes('disabled')).toBeDefined()
   })
 })
+
+// ---------------------------------------------------------------------------
+// Issue #76: the delete of a selection and the dialog that confirms it have to
+// read as destructive. The design system has no error colour role, so the two
+// custom properties its buttons derive every appearance from are overridden
+// from `styles/destructive.css`, which means the hook being asserted here is
+// the class that carries them.
+// ---------------------------------------------------------------------------
+
+describe('ContactsView - destructive actions look destructive', () => {
+  const selectOne = async () => {
+    store.setContacts([person('a', { displayName: 'Ana' })])
+    const wrapper = mountView()
+    await wrapper.findAll('.contact-row input[type="checkbox"]')[0].trigger('click')
+    return wrapper
+  }
+
+  it('marks the bulk delete, and nothing else in the bar', async () => {
+    const wrapper = await selectOne()
+    const bar = wrapper.find('.selection-bar')
+
+    expect(bar.find('.btn-destructive').exists()).toBe(true)
+    expect(bar.find('.btn-destructive').text()).toContain('Delete')
+    // Select all and Clear selection are not destructive and must not borrow
+    // the colour: a bar where everything is red says nothing.
+    expect(bar.findAll('.btn-destructive')).toHaveLength(1)
+  })
+
+  it('marks the confirm button of the dialog, leaving cancel neutral', async () => {
+    const wrapper = await selectOne()
+    await wrapper.find('.selection-bar .btn-destructive').trigger('click')
+
+    const dialog = wrapper.find('.oc-modal.modal-destructive')
+    expect(dialog.exists()).toBe(true)
+    expect(dialog.find('.oc-modal-body-actions-confirm').exists()).toBe(true)
+    expect(dialog.find('.oc-modal-body-actions-cancel').classes()).not.toContain('btn-destructive')
+  })
+})

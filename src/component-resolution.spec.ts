@@ -98,3 +98,26 @@ describe('every component tag resolves to the name it was imported under', () =>
     })
   }
 })
+
+// ---------------------------------------------------------------------------
+// Issue #76: `variation` was a prop of the old ownCloud design system. It is
+// not a prop of OcButton, OcModal or OcInfoDrop in v8 - checked against the
+// sources at tag v8.3.0, the version in package.json - and Vue passes an
+// unknown prop through as a plain HTML attribute, so nothing warns. Three
+// delete buttons asked to look destructive and rendered like any other button.
+//
+// Checked as text for the same reason as the rest of this file: the mistake is
+// invisible to vue-tsc and to a mounted test, because an unknown attribute is
+// valid in both.
+// ---------------------------------------------------------------------------
+
+describe('props the design system does not have', () => {
+  it('passes variation to nothing', () => {
+    const offenders = vueFiles(SRC)
+      .map((file) => [file.slice(SRC.length + 1), templateOf(readFileSync(file, 'utf8'))] as const)
+      .filter(([, template]) => /(^|\s):?variation\s*=/.test(template))
+      .map(([name]) => name)
+
+    expect(offenders).toEqual([])
+  })
+})
