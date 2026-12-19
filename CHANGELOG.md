@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.13.0] - 2026-12-19
+
+### Fixed
+- Reminders arrive in the language of the app instead of always in English. The
+  server words them on a timer, with no request behind it and therefore no
+  `Accept-Language` to negotiate from, so the language now travels with the
+  per-user settings this app already writes. It is derived from the language
+  the app is running in rather than asked for a second time: the user chose
+  once, and two answers to the same question end up disagreeing on the one the
+  user never sees, because it only shows up on a notification days later
+- Saving the ntfy topic no longer clears the stored language. That endpoint
+  replaces the settings rather than patching them, so omitting the field was
+  enough to undo the setting - this screen would have broken the feature it is
+  the on switch for
+
+### Added
+- The settings screen says which language reminders will arrive in, read back
+  from the server rather than assumed from the app. The two can disagree, since
+  the language only travels on a save: somebody who switches the app to English
+  and never reopens this screen keeps receiving Spanish reminders. That case is
+  named, with the Save button as the fix, instead of claiming a language the
+  next notification will not be in
+
 ## [0.12.0] - 2026-12-19
 
 ### Added
