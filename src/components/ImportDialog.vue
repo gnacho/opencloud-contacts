@@ -1,7 +1,7 @@
 <template>
   <oc-modal
     :title="$gettext('Import contacts')"
-    :button-cancel-text="done ? $gettext('Close') : $gettext('Cancel')"
+    show-cancel-action
     :button-confirm-text="importing ? $gettext('Importing…') : $gettext('Import')"
     :button-confirm-disabled="!parsedContacts.length || importing || done"
     @cancel="onClose"

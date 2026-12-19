@@ -1,10 +1,9 @@
 <template>
   <oc-modal
     :title="modalTitle"
-    :button-cancel-text="cancelLabel"
     :button-confirm-text="state === 'preview' ? confirmLabel : mergeAllLabel"
     :button-confirm-disabled="merging || mergingAll || (state === 'list' && !hasAnyMergeable)"
-    :size="'large'"
+    show-cancel-action
     @cancel="onCancel"
     @confirm="onConfirm"
   >
@@ -151,7 +150,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { useCardDAV } from '../composables/useCardDAV'
 import { contactToVCard } from '../utils/vcard-builder'
@@ -196,7 +195,13 @@ function initChecked() {
   }
   checkedByGroup.value = map
 }
-onMounted(initChecked)
+// Derived straight from the props, so it runs during setup rather than in
+// onMounted: with onMounted the first render had every box unchecked, which
+// made "Merge all" render disabled and then enable itself a tick later. The
+// primary action of the dialog flashing disabled as it opens is a glitch the
+// user sees, and it also means no assertion about the dialog holds on its
+// first rendered frame.
+initChecked()
 watch(() => props.groups, initChecked)
 
 function isChecked(groupKey: string, uid: string): boolean {
@@ -258,7 +263,6 @@ const modalTitle = computed(() => {
   if (state.value === 'confirm-all') return $gettext('Merge all duplicates')
   return $gettext('Duplicate contacts')
 })
-const cancelLabel = computed(() => (state.value === 'list' ? $gettext('Close') : $gettext('Back')))
 const confirmLabel = computed(() =>
   merging.value ? $gettext('Merging…') : $gettext('Confirm merge')
 )
@@ -288,6 +292,9 @@ function onCancel() {
 async function mergeAll() {
   mergingAll.value = true
   mergeError.value = null
+  // Whether anything was actually written and deleted, which decides whether
+  // the parent has to reload even though the run ended badly.
+  let changed = false
   try {
     for (const group of [...localGroups.value]) {
       const selected = checkedContacts(group)
@@ -300,13 +307,19 @@ async function mergeAll() {
           .filter((c) => c.uid !== merged.uid && c.href)
           .map((c) => deleteContactEntry(c.href!, c.etag))
       )
+      changed = true
       localGroups.value = localGroups.value.filter((g) => g.key !== group.key)
     }
-    emit('merged')
   } catch (err) {
     mergeError.value = conflictMessage(err) ?? (err instanceof Error ? err.message : String(err))
   } finally {
     mergingAll.value = false
+    // Emitted on the way out, not only on success. A run that merged two
+    // groups and then failed on the third has already deleted contacts on the
+    // server; without this the parent never reloads, keeps listing contacts
+    // that are gone, and the next action on one of them 404s. The error stays
+    // on screen either way.
+    if (changed) emit('merged')
   }
 }
 
