@@ -270,6 +270,16 @@
       </oc-button>
     </div>
 
+    <!-- Which book the list is showing. Above the error and the empty state on
+         purpose: filtering down to an empty book must not hide the way back. -->
+    <address-book-tabs
+      v-if="bookTabs.length > 1"
+      :books="bookTabs"
+      :total="contacts.length"
+      :current="bookFilter"
+      @select="selectBook"
+    />
+
     <!-- Error -->
     <oc-info-drop
       v-if="error"
@@ -292,6 +302,9 @@
       <oc-icon name="contacts-book" size="xxlarge" color="var(--oc-color-text-muted)" />
       <p v-if="searchQuery">
         {{ $gettext('No contacts match your search.') }}
+      </p>
+      <p v-else-if="bookFilter">
+        {{ $gettext('This address book is empty.') }}
       </p>
       <p v-else>
         {{ $gettext('No contacts found.') }}
@@ -342,14 +355,17 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { version as appVersion } from '../../package.json'
-import { useRouter, useUserStore, useAuthStore } from '@opencloud-eu/web-pkg'
+import { useRoute, useRouter, useUserStore, useAuthStore } from '@opencloud-eu/web-pkg'
+import type { LocationQuery } from 'vue-router'
 import { useGettext } from 'vue3-gettext'
 import { useCardDAV } from '../composables/useCardDAV'
 import { useContactStore } from '../composables/useContactStore'
 import { contactToVCard } from '../utils/vcard-builder'
 import { exportContactsToCSV } from '../utils/csv-exporter'
 import { cardDAVMessage } from '../utils/carddav-error'
-import { visibleContacts, visibleGroups, type SortKey } from '../utils/contact-list'
+import { contactsInBook, visibleContacts, visibleGroups, type SortKey } from '../utils/contact-list'
+import { bookFromHref, collectionPathOf } from '../utils/prm-client'
+import { bookLabel } from '../utils/book-label'
 import { downloadText, todayStamp } from '../utils/download'
 import ContactsCards from '../components/ContactsCards.vue'
 import ContactsTable from '../components/ContactsTable.vue'
@@ -358,6 +374,7 @@ import ImportDialog from '../components/ImportDialog.vue'
 import NewContactDialog from '../components/NewContactDialog.vue'
 import DuplicatesDialog from '../components/DuplicatesDialog.vue'
 import AddressBookManager from '../components/AddressBookManager.vue'
+import AddressBookTabs from '../components/AddressBookTabs.vue'
 import type { Contact } from '../types/contact'
 import { APP_ID } from '../config'
 import { findDuplicates } from '../utils/duplicates'
@@ -367,6 +384,7 @@ const { $gettext, $ngettext } = useGettext()
 const {
   loading,
   error,
+  bookNames,
   loadContacts,
   updateContactsBatch,
   deleteAllContacts,
@@ -378,6 +396,7 @@ const {
 } = useCardDAV()
 const { contacts, people, groups, knownGroups, setNavigationList, setContacts } = useContactStore()
 const router = useRouter()
+const route = useRoute()
 
 // The composable reports the error itself, not a sentence: what a 403 or a 507
 // should say depends on the language the app is running in, which only a
@@ -462,6 +481,64 @@ async function onMerged() {
   await loadContacts()
   duplicateGroups.value = findDuplicates(people.value)
 }
+
+/**
+ * The address book being shown, as a collection path, or '' for all of them.
+ *
+ * Kept in the route rather than in a ref so that the view is a place: a
+ * reload, a bookmark or the back button all land on the same book. A contact's
+ * detail page is already a route of its own, so coming back from one has to
+ * restore the list it was opened from.
+ */
+const bookFilter = computed(() => {
+  const value = route.value.query.book
+  return typeof value === 'string' ? value : ''
+})
+
+function selectBook(path: string) {
+  // `replace` and not `push`: the tabs are a filter on one page, and a user who
+  // clicked through four books expects Back to leave the list, not to walk
+  // through the four of them again.
+  router.replace({
+    query: path ? { ...route.value.query, book: path } : omitBook(route.value.query)
+  })
+}
+
+/** The current query without `book`, which is how "all contacts" is spelled. */
+function omitBook(query: LocationQuery): LocationQuery {
+  // Deleting the key rather than setting it to '' keeps the URL clean and
+  // keeps the two spellings of "all books" from both existing.
+  const rest = { ...query }
+  delete rest.book
+  return rest
+}
+
+/**
+ * One tab per book, labelled and counted.
+ *
+ * The count is over the whole store, not over the filtered list: it is what
+ * tells the user where the contact they are looking for lives, so it cannot
+ * change as they move between books.
+ */
+const bookTabs = computed(() => {
+  const counts = new Map<string, number>()
+  for (const contact of contacts.value) {
+    const path = bookFromHref(contact.href)
+    if (path) counts.set(path, (counts.get(path) ?? 0) + 1)
+  }
+
+  return addressBooks.value.map((book) => {
+    const path = collectionPathOf(book.href)
+    return {
+      path,
+      // The discovered display name when there is one, which is also what the
+      // picker shows; the path segment is the fallback for a book that has no
+      // displayname set at all.
+      label: book.displayName || bookLabel(path, bookNames.value),
+      count: counts.get(path) ?? 0
+    }
+  })
+})
 
 const searchQuery = ref('')
 const sortKey = ref<SortKey>('displayName')
@@ -626,6 +703,10 @@ function toggleSelectAll() {
 // blanket watcher on the contacts reference would also wipe the failures a bulk
 // delete deliberately leaves selected.
 watch(searchQuery, () => clearSelection())
+// Changing book hides every row the selection was made against, which is the
+// same hazard as a search: a checkbox the user can no longer see is how they
+// delete the wrong people.
+watch(bookFilter, () => clearSelection())
 
 const showDeleteSelected = ref(false)
 const deletingSelected = ref(false)
@@ -707,14 +788,16 @@ function setSort(key: SortKey) {
 // The contact list shows people only; group cards are rendered in their own
 // section so a group is never mistaken for a person.
 const filteredPeople = computed(() =>
-  visibleContacts(people.value, {
+  visibleContacts(contactsInBook(people.value, bookFilter.value), {
     query: searchQuery.value,
     sortKey: sortKey.value,
     sortAsc: sortAsc.value
   })
 )
 
-const filteredGroups = computed(() => visibleGroups(groups.value, searchQuery.value))
+const filteredGroups = computed(() =>
+  visibleGroups(contactsInBook(groups.value, bookFilter.value), searchQuery.value)
+)
 
 const userStore = useUserStore()
 const authStore = useAuthStore()
