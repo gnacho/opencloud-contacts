@@ -18,6 +18,20 @@ import { bookFromHref } from './prm-client'
 export type SortKey = 'displayName' | 'organization' | 'email' | 'phone'
 
 /**
+ * The comparator the list is ordered with, built once.
+ *
+ * `localeCompare` with an options object is the same comparison, but every call
+ * has to resolve those options into a collator, and the comparator is called
+ * n log n times. Hoisting it is the whole difference between the two.
+ *
+ * `sensitivity: 'base'` makes the two spellings of a name compare equal, so a
+ * book holding both `Alvarez` and `Álvarez` keeps them in the order the server
+ * sent rather than interleaving them by accent. The comparison is locale-aware
+ * either way, which is what keeps `Álvarez` among the As instead of after Z.
+ */
+const COLLATOR = new Intl.Collator(undefined, { sensitivity: 'base' })
+
+/**
  * Whether a contact lives in a given address book.
  *
  * The book is a collection path ("/carddav/u-1/work/"), which is what
@@ -86,33 +100,38 @@ export function matchesQuery(contact: Contact, query: string): boolean {
 /**
  * The visible list: the contacts that match the search, in the chosen order.
  *
- * Returns a new array in every case, including when nothing is filtered out.
- * The caller sorts it, and sorting the store's own array in place would reorder
- * it under everything else reading it.
+ * Returns a new array in every case, including when nothing is filtered out,
+ * and never reorders the array it was handed: the store's own array is read by
+ * everything else in the app.
  *
- * `localeCompare` is what keeps `Álvarez` among the As rather than after `Z`,
- * which a plain `<` would not. `sensitivity: 'base'` goes one step further and
- * makes the two spellings of a name compare equal, so a book holding both
- * `Alvarez` and `Álvarez` keeps them in the order the server sent rather than
- * interleaving them by accent.
+ * The comparison is locale-aware, which is what keeps `Álvarez` among the As
+ * rather than after `Z`, and accent-insensitive, so a book holding both
+ * `Alvarez` and `Álvarez` keeps them in the order the server sent instead of
+ * interleaving them. That second part only holds because the sort is stable.
  */
 export function visibleContacts(
   contacts: Contact[],
   options: { query?: string; sortKey: SortKey; sortAsc: boolean }
 ): Contact[] {
   const q = (options.query ?? '').trim().toLowerCase()
-  const list = q ? contacts.filter((c) => matchesQuery(c, q)) : [...contacts]
+  const list = q ? contacts.filter((c) => matchesQuery(c, q)) : contacts
 
-  list.sort((a, b) => {
-    const cmp = contactSortValue(a, options.sortKey).localeCompare(
-      contactSortValue(b, options.sortKey),
-      undefined,
-      { sensitivity: 'base' }
-    )
+  // Decorate, sort, undecorate. The comparator runs n log n times and the key
+  // only n: on a book of 5000 cards, lowercasing inside the comparator means
+  // some 60000 calls to do 5000 pieces of work. It is also what makes the copy
+  // this function used to take unnecessary - what gets sorted is this array of
+  // pairs, so the list it was handed is only ever read.
+  const keyed = list.map((contact) => ({
+    contact,
+    key: contactSortValue(contact, options.sortKey)
+  }))
+
+  keyed.sort((a, b) => {
+    const cmp = COLLATOR.compare(a.key, b.key)
     return options.sortAsc ? cmp : -cmp
   })
 
-  return list
+  return keyed.map((k) => k.contact)
 }
 
 /** Group cards match on their name alone: a group has no email or phone. */

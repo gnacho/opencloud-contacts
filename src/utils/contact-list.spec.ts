@@ -120,6 +120,34 @@ describe('the visible list', () => {
     ])
   })
 
+  it('orders by the column it was asked for, not always by name', () => {
+    // The sort key is read once per card now rather than once per comparison,
+    // and reading the wrong one is a mistake no test about names can see.
+    const list = [
+      contact({ displayName: 'Ada', organization: 'Zebra Ltd' }),
+      contact({ displayName: 'Zoe', organization: 'Acme' })
+    ]
+
+    expect(
+      visibleContacts(list, { sortKey: 'organization', sortAsc: true }).map((c) => c.displayName)
+    ).toEqual(['Zoe', 'Ada'])
+  })
+
+  it('keeps cards with the same key in the order they came', () => {
+    // What makes the previous test mean anything: comparing equal only
+    // preserves the server's order if the sort is stable, and the list is
+    // decorated and undecorated on the way through.
+    const list = [
+      contact({ displayName: 'Alvarez, Ana', uid: 'first' }),
+      contact({ displayName: 'Álvarez, Ana', uid: 'second' }),
+      contact({ displayName: 'ALVAREZ, ANA', uid: 'third' })
+    ]
+
+    expect(
+      visibleContacts(list, { sortKey: 'displayName', sortAsc: true }).map((c) => c.uid)
+    ).toEqual(['first', 'second', 'third'])
+  })
+
   it('reverses on demand', () => {
     expect(names(visibleContacts(book, { sortKey: 'displayName', sortAsc: false }))).toEqual([
       'Charles Babbage',
