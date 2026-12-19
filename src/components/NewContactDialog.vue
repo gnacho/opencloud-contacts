@@ -272,7 +272,11 @@ const form = reactive({
   phones: [] as { value: string; type: string }[],
   birthday: '',
   websites: [] as string[],
-  categories: [$gettext('All')] as string[],
+  // No default group: a group name is data, not interface, so a translated
+  // default writes a different group per language and switching the language
+  // starts a second one alongside the first. CardDAV requires no group and the
+  // app lists ungrouped contacts fine, so the honest default is none.
+  categories: [] as string[],
   note: '',
   photoUrl: ''
 })

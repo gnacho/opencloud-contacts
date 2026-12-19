@@ -205,3 +205,23 @@ describe('ContactsView - bulk delete', () => {
     expect(wrapper.find('.delete-error').text()).toContain('1 contact(s) could not be deleted')
   })
 })
+
+describe('ContactsView - bulk group', () => {
+  it('proposes no group name, so the action cannot be taken by inaction', () => {
+    // The input used to start at $gettext('All'), which made the button live
+    // on arrival and wrote CATEGORIES:Todos on a Spanish install and
+    // CATEGORIES:All on an English one. A group name is data: it travels in
+    // the vCard to every other client, so it is not the interface's to invent.
+    store.setContacts([person('a'), person('b')])
+    const wrapper = mountView()
+
+    const input = wrapper.find('.bulk-group-input')
+    expect(input.exists()).toBe(true)
+    expect((input.element as HTMLInputElement).value).toBe('')
+
+    const button = wrapper
+      .findAll('button')
+      .find((b) => b.attributes('aria-label') === 'Set group for contacts without group')
+    expect(button?.attributes('disabled')).toBeDefined()
+  })
+})

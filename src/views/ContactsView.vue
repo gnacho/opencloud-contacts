@@ -586,7 +586,9 @@ const settingGroup = ref(false)
 const groupDone = ref(0)
 const groupTotal = ref(0)
 const groupError = ref<string | null>(null)
-const bulkGroup = ref($gettext('All'))
+// Empty, for the same reason as the new-contact form: the button next to it
+// stays disabled until the user types or picks a group from the datalist.
+const bulkGroup = ref('')
 
 const contactsWithoutGroup = computed(() =>
   people.value.filter((c) => !c.categories?.length && c.href)
