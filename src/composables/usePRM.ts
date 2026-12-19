@@ -4,7 +4,8 @@ import {
   createPRMClient,
   PRMUnavailableError,
   bookFromHref,
-  type PRMClient
+  type PRMClient,
+  type PRMScope
 } from '../utils/prm-client'
 import type {
   ActivityInput,
@@ -49,6 +50,58 @@ import type {
  * collections stay empty and nothing is reported as an error. The address book
  * keeps working exactly as before.
  */
+
+/**
+ * Moving a contact's personal state to another address book.
+ *
+ * Separate from `usePRM` because that one models "the state of the contact
+ * being looked at": it closes over one scope, loads six collections into refs
+ * and reports errors to a detail panel. A move has two scopes, neither of them
+ * the one on screen, and happens from the list, where none of those refs exist.
+ *
+ * Nothing here is reported to the user. The module is optional and the move it
+ * performs is bookkeeping: the card has already changed address book by the
+ * time this is called, and a vault with no PRM data at all answers 404 to
+ * every call. Losing the notes is worth saying something about, so the caller
+ * is told how many rows moved, or `null` when the module is not there; it is
+ * not worth refusing the move over.
+ */
+export function usePRMMove() {
+  const authStore = useAuthStore()
+
+  let client: PRMClient | null = null
+  function api(): PRMClient {
+    if (!client) {
+      client = createPRMClient({
+        origin: window.location.origin,
+        getToken: () => authStore.accessToken
+      })
+    }
+    return client
+  }
+
+  /**
+   * Repoint one contact's state at another book, keeping the same uid.
+   *
+   * Returns the number of rows that moved, or null when the module is absent.
+   */
+  async function moveState(from: PRMScope, to: PRMScope): Promise<number | null> {
+    try {
+      return await api().moveContact(from, to)
+    } catch (err) {
+      // 404 is the module not being installed, which is the default. Anything
+      // else is a real failure of a best-effort step, so it is logged rather
+      // than swallowed: the contact did move, and a missing note later should
+      // be findable in the console rather than a mystery.
+      if (!(err instanceof PRMUnavailableError)) {
+        console.error('[usePRMMove] Could not move the contact state:', err)
+      }
+      return null
+    }
+  }
+
+  return { moveState }
+}
 
 /** How many timeline rows are asked for per page. */
 const TIMELINE_PAGE = 30

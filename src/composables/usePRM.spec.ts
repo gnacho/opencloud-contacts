@@ -8,7 +8,7 @@ vi.mock('@opencloud-eu/web-pkg', () => ({
 
 let token: string | null = 'tok'
 
-const { usePRM } = await import('./usePRM')
+const { usePRM, usePRMMove } = await import('./usePRM')
 const { PRMRequestError } = await import('../utils/prm-client')
 
 const HREF = 'https://cloud.example.com/carddav/u-1/contacts/abc.vcf'
@@ -736,5 +736,52 @@ describe('usePRM life events', () => {
     // different fact from "it did not happen".
     expect(hit).toBeNull()
     expect((prm.error.value as InstanceType<typeof PRMRequestError>).detail).toBe('boom')
+  })
+})
+
+describe('usePRMMove', () => {
+  const from = { book: '/carddav/u-1/work/', contact: 'ada' }
+  const to = { book: '/carddav/u-1/home/', contact: 'ada' }
+
+  it('re-keys the state and answers with how many rows moved', async () => {
+    const { impl, calls } = route({ 'contacts/move': { status: 200, body: { moved: 4 } } })
+    vi.stubGlobal('fetch', impl)
+    const { moveState } = usePRMMove()
+
+    await expect(moveState(from, to)).resolves.toBe(4)
+    expect(calls).toEqual(['POST contacts/move'])
+  })
+
+  it('answers null when the module is not installed, without saying anything', async () => {
+    // Which is the default. The card has already changed address book by the
+    // time this runs, so a 404 here is not a failure of anything.
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('fetch', route({ 'contacts/move': { status: 404 } }).impl)
+    const { moveState } = usePRMMove()
+
+    await expect(moveState(from, to)).resolves.toBeNull()
+    expect(spy).not.toHaveBeenCalled()
+    spy.mockRestore()
+  })
+
+  it('logs a real failure instead of swallowing it', async () => {
+    // The contact did move. A note that is missing afterwards should be
+    // findable in the console rather than be a mystery.
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('fetch', route({ 'contacts/move': { status: 500 } }).impl)
+    const { moveState } = usePRMMove()
+
+    await expect(moveState(from, to)).resolves.toBeNull()
+    expect(spy).toHaveBeenCalled()
+    spy.mockRestore()
+  })
+
+  it('never rejects, so a failure here cannot undo a move that already happened', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('fetch', (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch)
+    const { moveState } = usePRMMove()
+
+    await expect(moveState(from, to)).resolves.toBeNull()
+    spy.mockRestore()
   })
 })

@@ -4,7 +4,12 @@ import { parseVCard, parseCardDAVReport, parseAddressBookPropfind } from '../uti
 import { collectionPathOf } from '../utils/prm-client'
 import { labelFromPath } from '../utils/book-label'
 import { dedupeContacts } from '../utils/contact-dedup'
-import { contactHref, isSafeCardDAVPath, isChildCollectionPath } from '../utils/carddav-url'
+import {
+  collectionHrefOf,
+  contactHref,
+  isSafeCardDAVPath,
+  isChildCollectionPath
+} from '../utils/carddav-url'
 import { useContactStore } from './useContactStore'
 import { useAddressBookStore } from './useAddressBookStore'
 import type { Contact, AddressBook } from '../types/contact'
@@ -792,6 +797,126 @@ export function useCardDAV() {
   }
 
   /**
+   * The outcome of moving one card, which has four shapes rather than two.
+   *
+   * `exists` is the destination already holding that uid, which is not an
+   * error: nothing was written and nothing was deleted, and the right thing to
+   * tell the user is that the contact is already there.
+   *
+   * `copied` is the dangerous one: the card reached the destination and the
+   * source would not go away. The user now has two, which is why the order is
+   * what it is - the other order loses the card instead.
+   */
+  interface MoveResult {
+    href: string
+    toHref?: string
+    exists?: boolean
+    copied?: boolean
+    conflict?: boolean
+    error?: unknown
+  }
+
+  /**
+   * Move contacts to another address book, as a PUT at the destination
+   * followed by a DELETE at the source.
+   *
+   * Not `MOVE`, which is the primitive this wants: go-webdav 0.7.0 answers 501
+   * to MOVE and COPY on a CardDAV collection from a hardcoded branch
+   * (`carddav/server.go:735-741`), so there is nothing to negotiate with. The
+   * evidence is written up in #86.
+   *
+   * The order is the whole design. PUT first means a failure anywhere leaves
+   * the card in both books, which is visible and can be undone by hand.
+   * DELETE first would mean a failed PUT loses the card, and there is nothing
+   * to undo it with: the server has already forgotten it, and the only copy
+   * was in a browser tab.
+   *
+   * `If-None-Match: *` on the PUT so that a uid that already exists at the
+   * destination is refused rather than overwritten, which is what `Overwrite:
+   * F` would have asked MOVE for.
+   *
+   * The card is sent as it was received, not rebuilt from the parsed contact:
+   * a move must not be a round trip through the parser and the builder, which
+   * would quietly drop every property the app does not model.
+   */
+  async function moveContactsBatch(
+    items: { href: string; uid: string; vcard: string; etag?: string }[],
+    toBookUrl: string,
+    onProgress?: (done: number, total: number) => void
+  ): Promise<MoveResult[]> {
+    const appToken = await getAppToken()
+    const results: MoveResult[] = new Array(items.length)
+    let completed = 0
+
+    const CONCURRENCY = 10
+    const queue = items.map((item, index) => ({ ...item, index }))
+    const workers = Array.from({ length: CONCURRENCY }, async () => {
+      while (queue.length > 0) {
+        const { href, uid, vcard, etag, index } = queue.shift()!
+        results[index] = await moveOne(href, uid, vcard, etag, toBookUrl, appToken)
+        onProgress?.(++completed, items.length)
+      }
+    })
+    await Promise.all(workers)
+    return results
+  }
+
+  /** One card: write it at the destination, then remove it from the source. */
+  async function moveOne(
+    href: string,
+    uid: string,
+    vcard: string,
+    etag: string | undefined,
+    toBookUrl: string,
+    appToken: string
+  ): Promise<MoveResult> {
+    const toHref = contactHref(toBookUrl, uid)
+    if (collectionHrefOf(href) === collectionHrefOf(toHref)) {
+      // Moving a card to the book it is already in. Comparing the collections
+      // and not the two hrefs: the resource name on the server is whatever
+      // wrote the card, and a client that named the file something other than
+      // the uid would make this look like a move to a different place and turn
+      // into a PUT that 412s, which reads as a conflict it is not.
+      return { href, toHref, exists: true }
+    }
+
+    let response: Response
+    try {
+      response = await fetch(toHref, {
+        method: 'PUT',
+        headers: {
+          ...cardDAVHeaders(appToken),
+          'Content-Type': 'text/vcard; charset=utf-8',
+          'If-None-Match': '*'
+        },
+        body: vcard
+      })
+    } catch (err) {
+      return { href, error: err }
+    }
+
+    if (response.status === 412) return { href, toHref, exists: true }
+    if (!response.ok && response.status !== 201 && response.status !== 204) {
+      evictTokenOnAuthFailure(response.status)
+      return { href, error: davFailure('PUT', response, uid) }
+    }
+
+    try {
+      await deleteContact(href, appToken, etag)
+    } catch (err) {
+      // The copy is already at the destination. Reported as `copied` rather
+      // than as an error, because "it failed" would be wrong in the direction
+      // that matters: there are two cards now, not none.
+      if (err instanceof ContactConflictError) {
+        return { href, toHref, copied: true, conflict: true }
+      }
+      return { href, toHref, copied: true, error: err }
+    }
+
+    return { href, toHref }
+  }
+
+  /**
    * Drop all cached app tokens (logout / user switch). Revocation is attempted
    * with the current bearer token if one is still available; the server rejects
    * tokens of other users, so failures are ignored.
@@ -820,6 +945,7 @@ export function useCardDAV() {
     updateContact,
     deleteContactEntry,
     deleteContactsBatch,
+    moveContactsBatch,
     deleteAllContacts,
     createAddressBook,
     renameAddressBook,

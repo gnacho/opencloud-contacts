@@ -130,6 +130,18 @@ function safePathname(url: string): string {
   }
 }
 
+/**
+ * What the module keys state by: the address book and the contact in it.
+ *
+ * Spelled out as a type because the move endpoint takes two of them, and a
+ * function of four strings is a function whose arguments can be swapped
+ * silently.
+ */
+export interface PRMScope {
+  book: string
+  contact: string
+}
+
 /** Query string with the book/contact scope plus the extra parameters. */
 export function scopeQuery(
   book: string,
@@ -303,6 +315,23 @@ export interface PRMClient {
   settings(): Promise<PRMSettings>
   /** Stores the settings and answers with what was stored. */
   saveSettings(input: PRMSettings): Promise<PRMSettings>
+
+  /**
+   * Repoint every row of a contact's state at another book or uid, and answer
+   * with how many rows moved.
+   *
+   * The scope of this module is (book, contact), derived from the CardDAV
+   * href, so a contact that changes address book changes scope: without this
+   * its notes, dates and debts stay behind, attached to a contact that is no
+   * longer there. The backend has had the endpoint since the module was
+   * written and nothing was calling it.
+   *
+   * Relationships between two contacts of the same book travel; a relationship
+   * to a contact in the book being left does not, because a book is a closed
+   * world and dragging the pair along would create an edge between two of
+   * them. The backend decides that, not the caller.
+   */
+  moveContact(from: PRMScope, to: PRMScope): Promise<number>
 
   summary(book: string): Promise<BookSummary>
   contactSummary(book: string, contact: string): Promise<ContactSummary | null>
@@ -513,6 +542,16 @@ export function createPRMClient(options: PRMClientOptions): PRMClient {
     settings: () => request<PRMSettings>('GET', 'settings', ''),
 
     saveSettings: (input) => request<PRMSettings>('PUT', 'settings', '', input as Body),
+
+    moveContact: async (from, to) => {
+      const out = await request<{ moved: number }>('POST', 'contacts/move', '', {
+        from_book: from.book,
+        from_contact: from.contact,
+        to_book: to.book,
+        to_contact: to.contact
+      } as Body)
+      return out.moved ?? 0
+    },
 
     summary: (book) => request<BookSummary>('GET', 'summary', scopeQuery(book)),
 
