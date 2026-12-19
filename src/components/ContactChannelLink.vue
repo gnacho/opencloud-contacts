@@ -1,9 +1,15 @@
 <template>
-  <a :href="href" class="contact-link" :class="{ 'contact-link-with-icon': icon }" @click.stop>
+  <component
+    :is="href ? 'a' : 'span'"
+    :href="href ?? undefined"
+    class="contact-link"
+    :class="{ 'contact-link-with-icon': icon, 'contact-link--plain': !href }"
+    @click="stopIfLink"
+  >
     <oc-icon v-if="icon" :name="icon" size="small" />
     <span v-if="icon" class="contact-link-text">{{ value }}</span>
     <template v-else>{{ value }}</template>
-  </a>
+  </component>
 </template>
 
 <script setup lang="ts">
@@ -29,9 +35,22 @@ const props = withDefaults(
   { withIcon: false }
 )
 
+/**
+ * Null for a phone number that cannot be a tel: URI (see #104), in which case
+ * this renders a span: the number is still worth showing, and an anchor that
+ * dials something else is not an improvement on text.
+ */
 const href = computed(() =>
   props.kind === 'email' ? mailtoHref(props.value) : telHref(props.value)
 )
+
+/**
+ * Only a link has to keep the click to itself. When there is nothing to open,
+ * the click belongs to the row or the card, which opens the contact.
+ */
+function stopIfLink(event: MouseEvent) {
+  if (href.value) event.stopPropagation()
+}
 
 const icon = computed(() => (props.withIcon ? (props.kind === 'email' ? 'mail' : 'phone') : null))
 </script>
@@ -44,6 +63,13 @@ const icon = computed(() => (props.withIcon ? (props.kind === 'email' ? 'mail' :
 
 .contact-link:hover {
   text-decoration: underline;
+}
+
+/* Not a link, so it must not look like one or react to a hover. */
+.contact-link--plain,
+.contact-link--plain:hover {
+  color: inherit;
+  text-decoration: none;
 }
 
 .contact-link-with-icon {

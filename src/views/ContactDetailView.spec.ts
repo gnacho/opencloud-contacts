@@ -211,3 +211,53 @@ describe('ContactDetailView - which contact it shows', () => {
     expect(wrapper.text()).toContain('Ana')
   })
 })
+
+describe('ContactDetailView - calling a number', () => {
+  /** Show one contact holding exactly these phone numbers. */
+  function showPhones(...numbers: string[]) {
+    store.setContacts([
+      contact('p1', {
+        displayName: 'Ada',
+        phones: numbers.map((value) => ({ value, type: 'work' }))
+      })
+    ])
+    goTo('p1')
+    return mountWithGettext(ContactDetailView)
+  }
+
+  const callButton = (wrapper: ReturnType<typeof mountWithGettext>) =>
+    wrapper.findAll('.bcard-toolbar button').find((b) => b.text().includes('Call'))
+
+  it('offers the Call button for a number that can be dialled', () => {
+    expect(callButton(showPhones('+34 600 123 456'))).toBeDefined()
+  })
+
+  it('leaves it out for a number that cannot, rather than doing nothing', () => {
+    // `telHref` returns null for a number written with letters, see #104. The
+    // button used to appear whenever the card held any phone at all, and
+    // pressing it navigated to `tel:1-800-FLOWERS`, which matches no rule in
+    // the RFC 3966 grammar. Whatever a dialler makes of that, the one thing it
+    // cannot do is call the number, so there is nothing to offer.
+    expect(callButton(showPhones('1-800-FLOWERS'))).toBeUndefined()
+  })
+
+  it('leaves it out for a card with no phone at all', () => {
+    expect(callButton(showPhones())).toBeUndefined()
+  })
+
+  it('links the row of a number that can be dialled', () => {
+    const row = showPhones('+34 600 123 456').find('.bcard-row--link[href^="tel:"]')
+
+    expect(row.exists()).toBe(true)
+    expect(row.attributes('href')).toBe('tel:+34600123456')
+  })
+
+  it('still shows the row of one that cannot, without linking it', () => {
+    // Dropping the row would hide a number the card really holds; the point is
+    // only that it does not claim to dial it.
+    const wrapper = showPhones('1-800-FLOWERS')
+
+    expect(wrapper.text()).toContain('1-800-FLOWERS')
+    expect(wrapper.find('.bcard-row--link[href^="tel:"]').exists()).toBe(false)
+  })
+})
