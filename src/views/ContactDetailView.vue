@@ -38,9 +38,7 @@
       <!-- Group card: a container of members, not a person -->
       <div v-if="isGroup" class="bcard" :style="{ '--bcard-accent': accentColor }">
         <div class="bcard-header">
-          <div class="bcard-avatar" :style="avatarStyle(contact)">
-            <span class="avatar-initials">{{ initials(contact) }}</span>
-          </div>
+          <contact-avatar :contact="contact" size="xl" />
           <div class="bcard-header-info">
             <h1 class="bcard-name">{{ contact.displayName }}</h1>
             <p class="bcard-title">
@@ -91,15 +89,7 @@
       <div v-else class="bcard" :style="{ '--bcard-accent': accentColor }">
         <!-- Header: avatar + name -->
         <div class="bcard-header">
-          <div class="bcard-avatar" :style="avatarStyle(contact)">
-            <img
-              v-if="contact.photoUrl"
-              :src="contact.photoUrl"
-              :alt="contact.displayName"
-              class="avatar-img"
-            />
-            <span v-else class="avatar-initials">{{ initials(contact) }}</span>
-          </div>
+          <contact-avatar :contact="contact" size="xl" />
           <div class="bcard-header-info">
             <h1 class="bcard-name">{{ contact.displayName }}</h1>
             <p v-if="contact.title" class="bcard-title">{{ contact.title }}</p>
@@ -244,12 +234,16 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { version as appVersion } from '../../package.json'
 import { useRouter, useRoute, useUserStore } from '@opencloud-eu/web-pkg'
+import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { useGettext } from 'vue3-gettext'
 import { useContactStore } from '../composables/useContactStore'
 import { useCardDAV } from '../composables/useCardDAV'
 import { contactToVCard } from '../utils/vcard-builder'
 import { mailtoHref, telHref } from '../utils/links'
 import { cardDAVMessage } from '../utils/carddav-error'
+import { stringToColor } from '../utils/avatar'
+import { downloadText, safeFileName } from '../utils/download'
+import ContactAvatar from '../components/ContactAvatar.vue'
 import EditContactDialog from '../components/EditContactDialog.vue'
 import PRMPanel from '../components/PRMPanel.vue'
 import type { Contact } from '../types/contact'
@@ -275,20 +269,37 @@ const showDeleteConfirm = ref(false)
 const deleting = ref(false)
 const deleteError = ref('')
 
-function uidFromPath(path: string): string {
-  const parts = path.split('/contact/')
+/**
+ * The uid of the contact being shown.
+ *
+ * The route declares `/contact/:uid`, so the router has already parsed it and
+ * decoded it. This used to be seeded from `window.location.pathname` and then
+ * kept in step by a watch on the route, which meant the first render read the
+ * address bar and every later one read the router: two sources for one fact,
+ * and the address bar is the one that is wrong inside a client-side
+ * navigation.
+ *
+ * The path is still read as a fallback, because it is the same route object
+ * and costs nothing, and a host that hands over a route before matching it
+ * against this app's own records would otherwise render an empty page.
+ */
+function uidFromRoute(current: RouteLocationNormalizedLoaded): string {
+  const param = current.params?.uid
+  if (typeof param === 'string' && param) return param
+  const parts = current.path.split('/contact/')
   return parts.length > 1 ? decodeURIComponent(parts[1].split('/')[0]) : ''
 }
 
-// Keep currentUid in sync with the route so browser navigation always
-// shows the correct contact and edit/delete operate on the right record.
-const currentUid = ref(uidFromPath(window.location.pathname))
+// A ref and not a computed: leaving for the list empties the uid, and a
+// computed would blank the card while the transition is still running.
+const currentUid = ref(uidFromRoute(route.value))
 watch(
-  () => route.value.path,
-  (path) => {
-    const uid = uidFromPath(path)
+  () => route.value,
+  (current) => {
+    const uid = uidFromRoute(current)
     if (uid) currentUid.value = uid
-  }
+  },
+  { deep: true }
 )
 
 // On user switch navigate to the list; ContactsView will reset the store and reload.
@@ -359,14 +370,7 @@ function openHref(url: string) {
 function downloadVCard() {
   const c = contact.value
   if (!c) return
-  const vcard = contactToVCard(c)
-  const blob = new Blob([vcard], { type: 'text/vcard;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `${c.displayName.replace(/[/\\?%*:|"<>]/g, '_')}.vcf`
-  a.click()
-  URL.revokeObjectURL(url)
+  downloadText(`${safeFileName(c.displayName)}.vcf`, 'text/vcard;charset=utf-8', contactToVCard(c))
 }
 
 async function performDelete() {
@@ -442,37 +446,6 @@ function emailLabel(type?: string): string {
   if (t.includes('HOME')) return $gettext('Email (home)')
   return $gettext('Email')
 }
-
-function stringToColor(str: string): string {
-  const palette = [
-    '#0063BE',
-    '#006F67',
-    '#9B4D00',
-    '#7B2D8B',
-    '#C31F39',
-    '#00647A',
-    '#4A6741',
-    '#7A4700',
-    '#2B5EA7',
-    '#8A3B6B'
-  ]
-  let hash = 0
-  for (let i = 0; i < str.length; i++) {
-    hash = str.charCodeAt(i) + ((hash << 5) - hash)
-  }
-  return palette[Math.abs(hash) % palette.length]
-}
-
-function initials(c: Contact): string {
-  const first = c.firstName?.charAt(0) ?? c.displayName.charAt(0)
-  const last = c.lastName?.charAt(0) ?? c.displayName.charAt(1) ?? ''
-  return (first + last).toUpperCase()
-}
-
-function avatarStyle(c: Contact): Record<string, string> {
-  if (c.photoUrl) return {}
-  return { backgroundColor: stringToColor(c.displayName) }
-}
 </script>
 
 <style scoped>
@@ -539,32 +512,6 @@ function avatarStyle(c: Contact): Record<string, string> {
   display: flex;
   align-items: center;
   gap: 1.25rem;
-}
-
-.bcard-avatar {
-  width: 5rem;
-  height: 5rem;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  flex-shrink: 0;
-  border: 3px solid rgba(255, 255, 255, 0.7);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-}
-
-.avatar-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.avatar-initials {
-  font-size: 1.75rem;
-  font-weight: 700;
-  color: #fff;
-  line-height: 1;
 }
 
 .bcard-header-info {

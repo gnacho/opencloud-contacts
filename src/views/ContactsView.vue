@@ -352,19 +352,7 @@
             @click.stop="toggleSelect(contact.uid, $event)"
           />
           <div class="card-head">
-            <div
-              class="avatar avatar-lg"
-              :style="avatarStyle(contact)"
-              :aria-hidden="!!contact.photoUrl"
-            >
-              <img
-                v-if="contact.photoUrl"
-                :src="contact.photoUrl"
-                :alt="contact.displayName"
-                class="avatar-img"
-              />
-              <span v-else class="avatar-initials">{{ initials(contact) }}</span>
-            </div>
+            <contact-avatar :contact="contact" size="lg" />
             <div class="card-title-block">
               <span class="contact-name">{{ contact.displayName }}</span>
               <span v-if="contact.title" class="contact-title">{{ contact.title }}</span>
@@ -465,15 +453,7 @@
               </td>
               <!-- Avatar -->
               <td class="col-avatar">
-                <div class="avatar" :style="avatarStyle(contact)" :aria-hidden="!!contact.photoUrl">
-                  <img
-                    v-if="contact.photoUrl"
-                    :src="contact.photoUrl"
-                    :alt="contact.displayName"
-                    class="avatar-img"
-                  />
-                  <span v-else class="avatar-initials">{{ initials(contact) }}</span>
-                </div>
+                <contact-avatar :contact="contact" />
               </td>
 
               <!-- Name -->
@@ -552,6 +532,8 @@ import { contactToVCard } from '../utils/vcard-builder'
 import { mailtoHref, telHref } from '../utils/links'
 import { exportContactsToCSV } from '../utils/csv-exporter'
 import { cardDAVMessage } from '../utils/carddav-error'
+import { downloadText, todayStamp } from '../utils/download'
+import ContactAvatar from '../components/ContactAvatar.vue'
 import ImportDialog from '../components/ImportDialog.vue'
 import NewContactDialog from '../components/NewContactDialog.vue'
 import DuplicatesDialog from '../components/DuplicatesDialog.vue'
@@ -717,14 +699,10 @@ const selectedBookHref = computed<string>({
 })
 
 function exportContacts() {
-  const csv = exportContactsToCSV(people.value)
-  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `contacts-${new Date().toISOString().slice(0, 10)}.csv`
-  a.click()
-  URL.revokeObjectURL(url)
+  // The BOM is what makes Excel read the file as UTF-8 instead of as the
+  // local codepage, which otherwise mangles every accented name in the book.
+  const csv = '\uFEFF' + exportContactsToCSV(people.value)
+  downloadText(`contacts-${todayStamp()}.csv`, 'text/csv;charset=utf-8', csv)
 }
 
 async function onImportDone() {
@@ -968,38 +946,6 @@ const filteredGroups = computed(() => {
   return groups.value.filter((g) => g.displayName.toLowerCase().includes(q))
 })
 
-/** Consistent color from string */
-function stringToColor(str: string): string {
-  const palette = [
-    '#0063BE',
-    '#006F67',
-    '#9B4D00',
-    '#7B2D8B',
-    '#C31F39',
-    '#00647A',
-    '#4A6741',
-    '#7A4700',
-    '#2B5EA7',
-    '#8A3B6B'
-  ]
-  let hash = 0
-  for (let i = 0; i < str.length; i++) {
-    hash = str.charCodeAt(i) + ((hash << 5) - hash)
-  }
-  return palette[Math.abs(hash) % palette.length]
-}
-
-function initials(contact: Contact): string {
-  const first = contact.firstName?.charAt(0) ?? contact.displayName.charAt(0)
-  const last = contact.lastName?.charAt(0) ?? contact.displayName.charAt(1) ?? ''
-  return (first + last).toUpperCase()
-}
-
-function avatarStyle(contact: Contact): Record<string, string> {
-  if (contact.photoUrl) return {}
-  return { backgroundColor: stringToColor(contact.displayName) }
-}
-
 const userStore = useUserStore()
 const authStore = useAuthStore()
 
@@ -1192,30 +1138,6 @@ watch(
 }
 
 /* --- Avatar --- */
-.avatar {
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.avatar-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.avatar-initials {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #fff;
-  line-height: 1;
-}
-
 /* --- Name column --- */
 .col-name {
   min-width: 14rem;
@@ -1447,15 +1369,6 @@ button.contact-name:focus-visible {
   align-items: center;
   gap: 0.6rem;
   min-width: 0;
-}
-
-.avatar-lg {
-  width: 3rem;
-  height: 3rem;
-}
-
-.avatar-lg .avatar-initials {
-  font-size: 1.05rem;
 }
 
 .card-title-block {
