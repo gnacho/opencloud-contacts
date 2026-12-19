@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import PRMDebts from './PRMDebts.vue'
-import { mountWithGettext, textsOf } from '../test-utils/mount'
+import { mountWithGettext, textsOf, confirmation } from '../test-utils/mount'
 import type { DebtBalance, PRMDebt } from '../types/prm'
 
 /**
@@ -176,13 +176,13 @@ describe('PRMDebts', () => {
     await wrapper.find('input[type="checkbox"]').trigger('change')
     expect(wrapper.emitted('toggle')?.[0]?.[0]).toMatchObject({ id: 1 })
 
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     await wrapper.find('[aria-label="Delete"]').trigger('click')
-    expect(confirm).toHaveBeenCalledOnce()
+    expect(confirmation(wrapper).asked).toBe(true)
+    await confirmation(wrapper).decline()
     expect(wrapper.emitted('remove')).toBeUndefined()
 
-    confirm.mockReturnValue(true)
     await wrapper.find('[aria-label="Delete"]').trigger('click')
+    await confirmation(wrapper).accept()
     expect(wrapper.emitted('remove')?.[0]).toEqual([1])
   })
 

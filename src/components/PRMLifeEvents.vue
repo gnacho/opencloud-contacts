@@ -180,12 +180,20 @@
         </li>
       </ul>
     </template>
+    <confirm-dialog
+      v-if="confirmation"
+      :confirmation="confirmation"
+      @confirm="acceptConfirm"
+      @cancel="declineConfirm"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useGettext } from 'vue3-gettext'
+import { useConfirm } from '../composables/useConfirm'
+import ConfirmDialog from './ConfirmDialog.vue'
 
 import { eventGroupLabel, eventTypeEmoji, eventTypeLabel } from '../utils/event-labels'
 import { formatEventDate } from '../utils/prm-format'
@@ -221,6 +229,12 @@ const emit = defineEmits<{
 }>()
 
 const { $gettext, current: locale } = useGettext()
+const {
+  pending: confirmation,
+  ask: askConfirm,
+  accept: acceptConfirm,
+  decline: declineConfirm
+} = useConfirm()
 
 const editingId = ref<number | null>(null)
 const formError = ref('')
@@ -461,7 +475,7 @@ function submit() {
   cancel()
 }
 
-function remove(event: PRMLifeEvent) {
+async function remove(event: PRMLifeEvent) {
   // The confirmation names the other participants rather than asking a generic
   // question: this deletes a shared row, so it takes the event off their pages
   // too, and that is not something to find out afterwards.
@@ -472,7 +486,7 @@ function remove(event: PRMLifeEvent) {
         people: others.map(participantLabel).join(', ')
       })
     : $gettext('Delete "%{title}"?', { title: titleOf(event) })
-  if (!window.confirm(question)) return
+  if (!(await askConfirm(question))) return
   emit('remove', event.id)
 }
 </script>

@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import PRMPets from './PRMPets.vue'
-import { mountWithGettext, textsOf } from '../test-utils/mount'
+import { mountWithGettext, textsOf, confirmation } from '../test-utils/mount'
 import type { PRMPet } from '../types/prm'
 
 const pet = (over: Partial<PRMPet> = {}): PRMPet => ({
@@ -181,10 +181,10 @@ describe('PRMPets', () => {
       pets: [pet({ name: 'Laika' })],
       species: served('dog')
     })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-
     await wrapper.find('[aria-label="Delete"]').trigger('click')
-    expect(confirm.mock.calls[0][0]).toContain('Laika')
+    expect(confirmation(wrapper).question).toContain('Laika')
+
+    await confirmation(wrapper).accept()
     expect(wrapper.emitted('remove')?.[0]).toEqual([1])
   })
 

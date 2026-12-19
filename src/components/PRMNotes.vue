@@ -63,12 +63,20 @@
         <p class="prm-item-body">{{ note.body }}</p>
       </li>
     </ul>
+    <confirm-dialog
+      v-if="confirmation"
+      :confirmation="confirmation"
+      @confirm="acceptConfirm"
+      @cancel="declineConfirm"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
 import { useGettext } from 'vue3-gettext'
+import { useConfirm } from '../composables/useConfirm'
+import ConfirmDialog from './ConfirmDialog.vue'
 import { formatInstant, formatInstantLong } from '../utils/prm-format'
 import type { NoteInput, PRMNote } from '../types/prm'
 
@@ -80,6 +88,12 @@ const emit = defineEmits<{
 }>()
 
 const { $gettext, current: locale } = useGettext()
+const {
+  pending: confirmation,
+  ask: askConfirm,
+  accept: acceptConfirm,
+  decline: declineConfirm
+} = useConfirm()
 
 const expanded = ref(false)
 const editingId = ref<number | null>(null)
@@ -128,9 +142,9 @@ function submit() {
   cancel()
 }
 
-function remove(note: PRMNote) {
+async function remove(note: PRMNote) {
   const label = note.title || note.body.slice(0, 40)
-  if (!window.confirm($gettext('Delete the note "%{label}"?', { label }))) return
+  if (!(await askConfirm($gettext('Delete the note "%{label}"?', { label })))) return
   emit('remove', note.id)
 }
 </script>

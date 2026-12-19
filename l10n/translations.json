@@ -3,6 +3,10 @@
     "%{amount} owed by me": "Le debo %{amount}",
     "%{amount} owed to me": "Me deben %{amount}",
     "%{name} (%{role})": "%{name} (%{role})",
+    "%{n} contact will be deleted with it. This cannot be undone.": [
+      "También se eliminará %{n} contacto. Esto no se puede deshacer.",
+      "También se eliminarán %{n} contactos. Esto no se puede deshacer."
+    ],
     "%{n} contacts": "%{n} contactos",
     "%{n} days late": "%{n} días de retraso",
     "%{n} days overdue": "%{n} días de retraso",
@@ -141,7 +145,6 @@
     "Delete contact": "Eliminar contacto",
     "Delete group": "Eliminar grupo",
     "Delete selected contacts": "Eliminar contactos seleccionados",
-    "Delete the address book \"%{name}\" and its %{n} contacts? This cannot be undone.": "¿Eliminar la libreta \"%{name}\" y sus %{n} contactos? No se puede deshacer.",
     "Delete the address book \"%{name}\"?": "¿Eliminar la libreta \"%{name}\"?",
     "Delete the date \"%{label}\"?": "¿Borrar la fecha \"%{label}\"?",
     "Delete the debt of %{amount}?": "¿Borrar la deuda de %{amount}?",

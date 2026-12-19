@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import PRMRelationships from './PRMRelationships.vue'
-import { mountWithGettext, textsOf } from '../test-utils/mount'
+import { mountWithGettext, textsOf, confirmation } from '../test-utils/mount'
 import type { PRMRelationship, RelationshipType } from '../types/prm'
 
 /**
@@ -203,10 +203,10 @@ describe('PRMRelationships', () => {
       ...base,
       relationships: [rel({ other: 'uid-1' })]
     })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-
     await wrapper.find('[aria-label="Delete"]').trigger('click')
-    expect(confirm.mock.calls[0][0]).toContain('Ana')
+    expect(confirmation(wrapper).question).toContain('Ana')
+
+    await confirmation(wrapper).accept()
     expect(wrapper.emitted('remove')?.[0]).toEqual([1])
   })
 

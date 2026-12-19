@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import JournalEntries from './JournalEntries.vue'
-import { mountWithGettext, textsOf } from '../test-utils/mount'
+import { mountWithGettext, textsOf, confirmation } from '../test-utils/mount'
 import type { JournalInput, PRMJournalEntry } from '../types/prm'
 
 const entry = (over: Partial<PRMJournalEntry> = {}): PRMJournalEntry => ({
@@ -192,22 +192,24 @@ describe('JournalEntries', () => {
   })
 
   it('asks before deleting and names the entry', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const wrapper = mountWithGettext(JournalEntries, {
       entries: [entry({ id: 4, title: 'New year' })]
     })
 
     await wrapper.find('.jr-entry [aria-label="Delete"]').trigger('click')
 
-    expect(confirm).toHaveBeenCalledWith('Delete the entry "New year"?')
+    expect(confirmation(wrapper).question).toBe('Delete the entry "New year"?')
+    expect(wrapper.emitted('remove')).toBeUndefined()
+
+    await confirmation(wrapper).accept()
     expect(wrapper.emitted('remove')).toEqual([[4]])
   })
 
   it('keeps the entry when the confirmation is declined', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
     const wrapper = mountWithGettext(JournalEntries, { entries: [entry({ body: 'A day' })] })
 
     await wrapper.find('.jr-entry [aria-label="Delete"]').trigger('click')
+    await confirmation(wrapper).decline()
 
     expect(wrapper.emitted('remove')).toBeUndefined()
   })

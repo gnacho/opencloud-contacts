@@ -103,12 +103,20 @@
         </ul>
       </section>
     </template>
+    <confirm-dialog
+      v-if="confirmation"
+      :confirmation="confirmation"
+      @confirm="acceptConfirm"
+      @cancel="declineConfirm"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed, watch } from 'vue'
 import { useGettext } from 'vue3-gettext'
+import { useConfirm } from '../composables/useConfirm'
+import ConfirmDialog from './ConfirmDialog.vue'
 import { relationshipLabel, relationshipGroupLabel, groupOrder } from '../utils/relationship-labels'
 import type { PRMRelationship, RelationshipInput, RelationshipType } from '../types/prm'
 
@@ -131,6 +139,12 @@ const emit = defineEmits<{
 }>()
 
 const { $gettext } = useGettext()
+const {
+  pending: confirmation,
+  ask: askConfirm,
+  accept: acceptConfirm,
+  decline: declineConfirm
+} = useConfirm()
 
 const freeText = ref(false)
 const editingId = ref<number | null>(null)
@@ -236,9 +250,9 @@ function submit() {
   cancel()
 }
 
-function remove(rel: PRMRelationship) {
+async function remove(rel: PRMRelationship) {
   const label = displayNameOf(rel) || relationshipLabel(rel.type, $gettext)
-  if (!window.confirm($gettext('Delete the relationship with %{label}?', { label }))) return
+  if (!(await askConfirm($gettext('Delete the relationship with %{label}?', { label })))) return
   emit('remove', rel.id)
 }
 </script>

@@ -71,12 +71,20 @@
         </oc-button>
       </li>
     </ul>
+    <confirm-dialog
+      v-if="confirmation"
+      :confirmation="confirmation"
+      @confirm="acceptConfirm"
+      @cancel="declineConfirm"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed, watch } from 'vue'
 import { useGettext } from 'vue3-gettext'
+import { useConfirm } from '../composables/useConfirm'
+import ConfirmDialog from './ConfirmDialog.vue'
 import { daysUntil, formatCivilDate, parseCivilInput } from '../utils/prm-format'
 import type { Frequency, PRMReminder, ReminderInput, ReminderPrefill } from '../types/prm'
 
@@ -95,6 +103,12 @@ const emit = defineEmits<{
 }>()
 
 const { $gettext, current: locale } = useGettext()
+const {
+  pending: confirmation,
+  ask: askConfirm,
+  accept: acceptConfirm,
+  decline: declineConfirm
+} = useConfirm()
 
 const editingId = ref<number | null>(null)
 const dateId = ref<number | null>(null)
@@ -216,8 +230,8 @@ function submit() {
   cancel()
 }
 
-function remove(reminder: PRMReminder) {
-  if (!window.confirm($gettext('Delete the reminder "%{label}"?', { label: reminder.label })))
+async function remove(reminder: PRMReminder) {
+  if (!(await askConfirm($gettext('Delete the reminder "%{label}"?', { label: reminder.label }))))
     return
   emit('remove', reminder.id)
 }

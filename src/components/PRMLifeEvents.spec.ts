@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import PRMLifeEvents from './PRMLifeEvents.vue'
-import { mountWithGettext, textsOf } from '../test-utils/mount'
+import { mountWithGettext, textsOf, confirmation } from '../test-utils/mount'
 import type { LifeEventInput, PRMLifeEvent } from '../types/prm'
 
 const event = (over: Partial<PRMLifeEvent> = {}): PRMLifeEvent => ({
@@ -248,7 +248,6 @@ describe('PRMLifeEvents', () => {
   })
 
   it('names the other participants before deleting a shared event', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const wrapper = mountWithGettext(PRMLifeEvents, {
       ...base,
       events: [
@@ -262,14 +261,15 @@ describe('PRMLifeEvents', () => {
 
     await wrapper.find('.prm-event [aria-label="Delete"]').trigger('click')
 
-    expect(confirm).toHaveBeenCalledWith(
+    expect(confirmation(wrapper).question).toBe(
       'Delete "The wedding"? It will also be removed from Bruno, Carla.'
     )
+
+    await confirmation(wrapper).accept()
     expect(wrapper.emitted('remove')).toEqual([[3]])
   })
 
   it('asks a plain question when nobody else was there', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const wrapper = mountWithGettext(PRMLifeEvents, {
       ...base,
       events: [event({ title: 'New flat', participants: [{ contact: 'uid-1' }] })]
@@ -277,17 +277,17 @@ describe('PRMLifeEvents', () => {
 
     await wrapper.find('.prm-event [aria-label="Delete"]').trigger('click')
 
-    expect(confirm).toHaveBeenCalledWith('Delete "New flat"?')
+    expect(confirmation(wrapper).question).toBe('Delete "New flat"?')
   })
 
   it('keeps the event when the confirmation is declined', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
     const wrapper = mountWithGettext(PRMLifeEvents, {
       ...base,
       events: [event({ participants: [{ contact: 'uid-1' }, { contact: 'uid-2' }] })]
     })
 
     await wrapper.find('.prm-event [aria-label="Delete"]').trigger('click')
+    await confirmation(wrapper).decline()
 
     expect(wrapper.emitted('remove')).toBeUndefined()
   })

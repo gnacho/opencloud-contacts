@@ -86,12 +86,20 @@
         </oc-button>
       </li>
     </ul>
+    <confirm-dialog
+      v-if="confirmation"
+      :confirmation="confirmation"
+      @confirm="acceptConfirm"
+      @cancel="declineConfirm"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
+import { useConfirm } from '../composables/useConfirm'
+import ConfirmDialog from './ConfirmDialog.vue'
 
 import { ageOn, formatCivilDate, parseCivilInput } from '../utils/prm-format'
 import { speciesEmoji, speciesLabel } from '../utils/species-labels'
@@ -105,6 +113,12 @@ const emit = defineEmits<{
 }>()
 
 const { $gettext, current: locale } = useGettext()
+const {
+  pending: confirmation,
+  ask: askConfirm,
+  accept: acceptConfirm,
+  decline: declineConfirm
+} = useConfirm()
 
 const editingId = ref<number | null>(null)
 const formError = ref('')
@@ -255,8 +269,8 @@ function isBefore(a: CivilDate, b: CivilDate): boolean {
   return a.day < b.day
 }
 
-function remove(pet: PRMPet) {
-  if (!window.confirm($gettext('Delete the pet "%{name}"?', { name: pet.name }))) return
+async function remove(pet: PRMPet) {
+  if (!(await askConfirm($gettext('Delete the pet "%{name}"?', { name: pet.name })))) return
   emit('remove', pet.id)
 }
 </script>
