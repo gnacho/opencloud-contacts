@@ -16,7 +16,15 @@
 export function bookLabel(path: string, names: Record<string, string>): string {
   const name = names[path]
   if (name) return name
+  return labelFromPath(path)
+}
 
+/**
+ * The fallback half on its own, because discovery needs it too: a book with no
+ * displayname still has to reach the picker with a label, and deriving it in a
+ * second place would be a second rule that drifts from this one.
+ */
+export function labelFromPath(path: string): string {
   const parts = path.split('/').filter(Boolean)
   const segment = parts[parts.length - 1]
   if (!segment) return path

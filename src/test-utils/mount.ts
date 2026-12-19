@@ -5,6 +5,10 @@ import { createGettext } from 'vue3-gettext'
 
 import translations from '../../l10n/translations.json'
 
+// This file exists to define one stub per host component; that is its whole
+// job, so the one-component-per-file rule does not apply.
+/* eslint-disable vue/one-component-per-file */
+
 /**
  * Mounting a component of this app needs two things the host application
  * normally provides: the gettext instance behind every `$gettext`, and the
@@ -35,7 +39,20 @@ const stubs: Record<string, Component> = {
   'oc-button': passthrough('button', 'oc-button'),
   'oc-icon': passthrough('span', 'oc-icon'),
   'oc-spinner': passthrough('span', 'oc-spinner'),
-  'oc-text-input': passthrough('input', 'oc-text-input')
+  'oc-text-input': passthrough('input', 'oc-text-input'),
+  // oc-modal renders its content slot and exposes two buttons so a test can
+  // trigger `cancel` and `confirm` exactly as the user would.
+  'oc-modal': defineComponent({
+    setup(_props, { slots, emit }) {
+      return () =>
+        h('div', { class: 'oc-modal' }, [
+          slots.content?.(),
+          slots.default?.(),
+          h('button', { class: 'oc-modal-confirm', onClick: () => emit('confirm') }),
+          h('button', { class: 'oc-modal-cancel', onClick: () => emit('cancel') })
+        ])
+    }
+  })
 }
 
 export type Language = 'en' | 'es'

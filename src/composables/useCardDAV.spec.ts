@@ -101,9 +101,11 @@ describe('useCardDAV discovery', () => {
     // Keyed by collection path, which is what bookFromHref derives from a
     // contact href: the PRM panel and the journal look a book up by that key.
     expect(bookNames.value['/carddav/u-1/def-addressbook/']).toBe('Family & friends')
-    // A book with no displayname contributes no entry, so the caller can fall
-    // back to the last path segment rather than show an empty label.
-    expect(bookNames.value['/carddav/u-1/work/']).toBeUndefined()
+    // A book with no displayname is labelled from its path segment, and that
+    // happens once, in discovery, through the same labelFromPath the views use.
+    // The alternative was leaving the entry out and falling back in every
+    // consumer, which is the same answer computed in several places.
+    expect(bookNames.value['/carddav/u-1/work/']).toBe('work')
   })
 
   it('queries every address book, not only the first', async () => {
@@ -116,6 +118,39 @@ describe('useCardDAV discovery', () => {
     const reports = (
       fetchMock as unknown as { mock: { calls: [string, RequestInit][] } }
     ).mock.calls
+      .filter(([, init]) => init?.method === 'REPORT')
+      .map(([url]) => new URL(url, ORIGIN).pathname)
+    expect(reports).toEqual(['/carddav/u-1/def-addressbook/', '/carddav/u-1/work/'])
+  })
+
+  it('orders books by href rather than by the order the server listed them', async () => {
+    // PROPFIND response order is not contractual: RFC 4918 does not promise
+    // one, and a server is free to change it between two requests. Writes now
+    // fall back to "the first book" when there is no remembered default, so an
+    // unordered list would mean a new contact landing in a different book from
+    // one session to the next.
+    const reversed = `<?xml version="1.0" encoding="utf-8"?>
+<d:multistatus xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav">
+  <d:response>
+    <d:href>/carddav/u-1/work/</d:href>
+    <d:propstat><d:prop>
+      <d:resourcetype><d:collection/><card:addressbook/></d:resourcetype>
+    </d:prop></d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/carddav/u-1/def-addressbook/</d:href>
+    <d:propstat><d:prop>
+      <d:resourcetype><d:collection/><card:addressbook/></d:resourcetype>
+    </d:prop></d:propstat>
+  </d:response>
+</d:multistatus>`
+    const fetchMock = routeFetch({ '/carddav/u-1/': reversed })
+    globalThis.fetch = fetchMock
+    const { loadContacts } = useCardDAV()
+
+    await loadContacts()
+
+    const reports = (fetchMock as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls
       .filter(([, init]) => init?.method === 'REPORT')
       .map(([url]) => new URL(url, ORIGIN).pathname)
     expect(reports).toEqual(['/carddav/u-1/def-addressbook/', '/carddav/u-1/work/'])
