@@ -48,6 +48,15 @@ export default defineWebApplication({
         }
       },
       {
+        path: '/settings',
+        name: 'contacts-settings',
+        component: () => import('./views/SettingsView.vue'),
+        meta: {
+          authContext: 'user',
+          title: $gettext('Settings')
+        }
+      },
+      {
         path: '/contact/:uid',
         name: 'contact-detail',
         component: () => import('./views/ContactDetailView.vue'),
@@ -90,6 +99,14 @@ export default defineWebApplication({
         name: () => $gettext('Journal'),
         icon: 'book-2',
         route: { path: `/${appInfo.id}/journal` }
+      },
+      {
+        // The one setting here decides whether the server delivers reminders at
+        // all, and it belongs to the person rather than to a book or a contact,
+        // so it has nowhere to live on a contact pane.
+        name: () => $gettext('Settings'),
+        icon: 'settings-3',
+        route: { path: `/${appInfo.id}/settings` }
       }
     ]
 

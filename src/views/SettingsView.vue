@@ -1,0 +1,223 @@
+<template>
+  <main class="st-view">
+    <header class="st-head">
+      <h1 class="st-title">
+        <oc-icon name="settings-3" size="large" />
+        {{ $gettext('Settings') }}
+      </h1>
+      <oc-spinner v-if="settings.loading.value" size="small" />
+    </header>
+
+    <!-- The module ships disabled, so "not installed" is a normal answer and
+         not a failure. An empty form would invite the user to configure
+         delivery that nothing is going to perform. -->
+    <p v-if="settings.available.value === false" class="st-off">
+      {{
+        $gettext(
+          'Reminder delivery needs the relationship module, which this instance does not run.'
+        )
+      }}
+    </p>
+
+    <section
+      v-else-if="settings.available.value !== null || settings.loading.value"
+      class="st-card"
+    >
+      <h2 class="st-section">{{ $gettext('Reminder notifications') }}</h2>
+
+      <p class="st-explain">
+        {{
+          $gettext(
+            'Reminders are delivered by the server, so they arrive on days you do not open this app. They are published to an ntfy topic that you subscribe to from your phone.'
+          )
+        }}
+      </p>
+
+      <label class="st-field">
+        <span class="st-field-label">{{ $gettext('ntfy topic') }}</span>
+        <span class="st-row">
+          <input
+            v-model="draft"
+            type="text"
+            class="oc-text-input"
+            autocomplete="off"
+            spellcheck="false"
+            :placeholder="$gettext('Empty means reminders are not delivered')"
+            :aria-label="$gettext('ntfy topic')"
+            :aria-invalid="invalid ? 'true' : undefined"
+            :aria-describedby="invalid ? 'st-topic-error' : 'st-topic-hint'"
+            @input="settings.touch"
+            @keydown.enter.prevent="submit"
+          />
+          <oc-button appearance="raw" :disabled="!dirty || settings.saving.value" @click="submit">
+            {{ $gettext('Save') }}
+          </oc-button>
+          <oc-button appearance="raw" @click="suggest">
+            {{ $gettext('Generate') }}
+          </oc-button>
+        </span>
+      </label>
+
+      <!-- Said in the form rather than in a tooltip, because the consequence of
+           getting it wrong is other people reading your reminders. -->
+      <p id="st-topic-hint" class="st-hint">
+        {{
+          $gettext(
+            'A topic is a password, not a name: anyone who knows it can read these notifications and send their own to you. Use Generate rather than something memorable.'
+          )
+        }}
+      </p>
+
+      <p v-if="invalid" id="st-topic-error" class="st-error" role="alert">
+        {{ $gettext('Use 1 to 64 letters, digits, hyphens or underscores, with no spaces.') }}
+      </p>
+      <p v-else-if="settings.error.value" class="st-error" role="alert">
+        {{ settings.error.value }}
+      </p>
+      <p v-else-if="settings.saved.value" class="st-ok" role="status">
+        {{
+          settings.topic.value
+            ? $gettext('Saved. Subscribe to this topic in the ntfy app to receive reminders.')
+            : $gettext('Saved. Reminders are no longer delivered.')
+        }}
+      </p>
+
+      <!-- The payload carries the label and nothing else, so a label of
+           "Birthday" produces a notification that says only "Birthday". Worth
+           saying where delivery is switched on, not only where reminders are
+           written. -->
+      <p class="st-hint">
+        {{
+          $gettext(
+            'A notification contains the text you wrote for the reminder. It does not include the contact it belongs to, because the server stores no names.'
+          )
+        }}
+      </p>
+    </section>
+  </main>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { useGettext } from 'vue3-gettext'
+
+import { usePRMSettings } from '../composables/usePRMSettings'
+import { isValidNtfyTopic, suggestNtfyTopic } from '../utils/prm-client'
+
+const { $gettext } = useGettext()
+const settings = usePRMSettings()
+
+/**
+ * The field is a draft rather than the stored value directly: typing must not
+ * look like it has been saved, and a failed save must leave what the user
+ * wrote on screen instead of reverting it.
+ */
+const draft = ref('')
+
+watch(
+  () => settings.topic.value,
+  (next) => {
+    draft.value = next
+  }
+)
+
+const dirty = computed(() => draft.value.trim() !== settings.topic.value)
+const invalid = computed(() => settings.error.value === 'invalid-topic')
+
+function submit() {
+  void settings.save(draft.value)
+}
+
+function suggest() {
+  draft.value = suggestNtfyTopic()
+  settings.touch()
+  // Not saved for them: a generated topic is useless until it is subscribed to
+  // on the phone, and saving silently would start delivering to a topic nobody
+  // is listening on.
+}
+
+onMounted(() => {
+  void settings.load()
+})
+
+defineExpose({ draft, dirty, isValidNtfyTopic })
+</script>
+
+<style scoped>
+.st-view {
+  padding: var(--oc-space-medium);
+  display: flex;
+  flex-direction: column;
+  gap: var(--oc-space-medium);
+}
+
+.st-head {
+  display: flex;
+  align-items: center;
+  gap: var(--oc-space-small);
+}
+
+.st-title {
+  display: flex;
+  align-items: center;
+  gap: var(--oc-space-xsmall);
+  margin: 0;
+  font-size: var(--oc-font-size-large);
+}
+
+.st-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--oc-space-small);
+  max-width: 40rem;
+}
+
+.st-section {
+  margin: 0;
+  font-size: var(--oc-font-size-medium);
+}
+
+.st-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--oc-space-xsmall);
+}
+
+.st-field-label {
+  font-size: var(--oc-font-size-small);
+  color: var(--oc-role-on-surface-variant);
+}
+
+.st-row {
+  display: flex;
+  align-items: center;
+  gap: var(--oc-space-xsmall);
+  flex-wrap: wrap;
+}
+
+.st-row .oc-text-input {
+  flex: 1 1 18rem;
+}
+
+.st-off,
+.st-explain,
+.st-hint {
+  margin: 0;
+  font-size: var(--oc-font-size-small);
+  color: var(--oc-role-on-surface-variant);
+}
+
+.st-error,
+.st-ok {
+  margin: 0;
+  font-size: var(--oc-font-size-small);
+}
+
+.st-error {
+  color: var(--oc-color-swatch-danger-default);
+}
+
+.st-ok {
+  color: var(--oc-color-swatch-success-default);
+}
+</style>

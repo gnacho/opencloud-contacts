@@ -505,3 +505,18 @@ export interface JournalQuery {
   limit?: number
   offset?: number
 }
+
+/**
+ * Per-user prm settings. Not per address book and not per contact: delivery is
+ * addressed to one place for the person using the app.
+ */
+export interface PRMSettings {
+  /**
+   * ntfy topic reminders are delivered to. Empty means delivery is off, which
+   * is both the default and how it is turned back off.
+   *
+   * Treat it as a secret, not as a name: on ntfy, knowing a topic is all it
+   * takes to subscribe to it *and* to publish to it.
+   */
+  ntfy_topic: string
+}

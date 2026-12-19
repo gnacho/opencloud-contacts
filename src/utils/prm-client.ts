@@ -39,6 +39,7 @@ import type {
   PRMNote,
   PRMReminder,
   PRMRelationship,
+  PRMSettings,
   PRMTask,
   RelationshipGraph,
   RelationshipInput,
@@ -138,6 +139,40 @@ export function scopeQuery(
 export function cursorParams(cursor: TimelineCursor | null): Record<string, string | number> {
   if (!cursor) return {}
   return { cursor_at: cursor.at, cursor_kind: cursor.kind, cursor_id: cursor.id }
+}
+
+/**
+ * What ntfy accepts as a topic, which is also what makes it safe in a URL path.
+ * Kept in step with the backend on purpose: validating here turns a 400 round
+ * trip into an inline message, it does not replace the server's check.
+ */
+const NTFY_TOPIC_RE = /^[A-Za-z0-9_-]{1,64}$/
+
+/**
+ * True when `topic` is something ntfy will accept. An empty string is valid and
+ * means delivery is off, because that is how the backend clears the row.
+ */
+export function isValidNtfyTopic(topic: string): boolean {
+  return topic === '' || NTFY_TOPIC_RE.test(topic)
+}
+
+/**
+ * A topic nobody is going to guess.
+ *
+ * Offered because an ntfy topic is the whole of its own access control: anyone
+ * who knows it can read the reminders published to it and publish to it in turn.
+ * A user left to invent one types "birthdays", which on a public server is
+ * shared with every other person who had the same idea.
+ */
+export function suggestNtfyTopic(
+  randomBytes: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n))
+): string {
+  // No vowels to avoid accidentally spelling something, and no look-alikes
+  // (0/o, 1/l) because this is a string people copy into a phone by hand.
+  const alphabet = 'bcdfghjkmnpqrstvwxyz23456789'
+  let out = 'prm-'
+  for (const byte of randomBytes(16)) out += alphabet[byte % alphabet.length]
+  return out
 }
 
 export interface PRMClientOptions {
@@ -250,6 +285,11 @@ export interface PRMClient {
     cursor?: TimelineCursor | null,
     limit?: number
   ): Promise<TimelinePage>
+  /** Per-user settings. Answers with an empty topic rather than 404 when unset. */
+  settings(): Promise<PRMSettings>
+  /** Stores the settings and answers with what was stored. */
+  saveSettings(input: PRMSettings): Promise<PRMSettings>
+
   summary(book: string): Promise<BookSummary>
   contactSummary(book: string, contact: string): Promise<ContactSummary | null>
   contacts(book: string): Promise<string[]>
@@ -449,6 +489,10 @@ export function createPRMClient(options: PRMClientOptions): PRMClient {
           limit
         })
       ),
+
+    settings: () => request<PRMSettings>('GET', 'settings', ''),
+
+    saveSettings: (input) => request<PRMSettings>('PUT', 'settings', '', input as Body),
 
     summary: (book) => request<BookSummary>('GET', 'summary', scopeQuery(book)),
 
