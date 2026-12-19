@@ -74,6 +74,7 @@
     "A debt needs a three letter currency code, such as EUR.": "Una deuda necesita un código de divisa de tres letras, por ejemplo EUR.",
     "A gift, or an idea for one": "Un regalo o una idea para uno",
     "A life event needs the year it happened.": "Un evento vital necesita el año en que ocurrió.",
+    "A new version of Contacts has been deployed.": "Se ha desplegado una versión nueva de Contactos.",
     "A notification contains the text you wrote for the reminder. It does not include the contact it belongs to, because the server stores no names.": "El aviso contiene el texto que escribiste en el recordatorio. No incluye el contacto al que pertenece, porque el servidor no guarda nombres.",
     "A pet cannot die before it was born.": "Una mascota no puede morir antes de nacer.",
     "A price needs a three letter currency code, such as EUR.": "Un precio necesita un código de divisa de tres letras, por ejemplo EUR.",
@@ -390,6 +391,7 @@
     "Region": "Provincia",
     "Relationship": "Relación",
     "Relationships": "Relaciones",
+    "Reload": "Recargar",
     "Reload contacts": "Recargar contactos",
     "Remind me": "Recordármelo",
     "Reminder": "Recordatorio",
@@ -452,6 +454,7 @@
     "That is no longer on the server. Reload the contacts to see what is there now.": "Ya no está en el servidor. Recarga los contactos para ver qué hay ahora.",
     "That is no longer there. Reload the page to see what is.": "Eso ya no está ahí. Recarga la página para ver lo que hay.",
     "That price is not an amount.": "Ese precio no es un importe.",
+    "The app was updated while this tab was open, so part of it is no longer where the tab expects. Reloading fixes it.": "La aplicación se actualizó con esta pestaña abierta, así que parte de ella ya no está donde la pestaña la busca. Al recargar se arregla.",
     "The event was removed from 1 other contact as well.": [
       "El evento se quitó también de %{n} contacto más.",
       "El evento se quitó también de %{n} contactos más."
@@ -476,6 +479,7 @@
     "This contact was changed on the server or on another device. Reload the contacts and apply your changes again.": "Este contacto se ha modificado en el servidor o en otro dispositivo. Recarga los contactos y vuelve a aplicar tus cambios.",
     "This event is shared: saving it also changes it for %{people}.": "Este evento es compartido: al guardarlo cambia también para %{people}.",
     "This family is larger than the tree can show. Reduce the number of steps to see a complete picture.": "Esta familia es mayor de lo que el árbol puede mostrar. Reduce los pasos para ver una imagen completa.",
+    "This view could not be loaded": "No se ha podido cargar esta vista",
     "This will merge 1 group of duplicate contacts. This cannot be undone.": [
       "Esto fusionará 1 grupo de contactos duplicados. No se puede deshacer.",
       "Esto fusionará %{n} grupos de contactos duplicados. No se puede deshacer."
@@ -496,6 +500,7 @@
     "Uncle or aunt": "Tío o tía",
     "Unknown": "Desconocido",
     "Unknown contact": "Contacto desconocido",
+    "Update": "Actualizar",
     "Updating…": "Actualizando…",
     "Use 1 to 64 letters, digits, hyphens or underscores, with no spaces.": "Usa de 1 a 64 letras, números, guiones o guiones bajos, sin espacios.",
     "vCard": "vCard",

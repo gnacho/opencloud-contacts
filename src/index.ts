@@ -12,10 +12,21 @@ import { computed } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { APP_ID } from './config'
 import translations from '../l10n/translations.json'
+import { lazyView, clearReloadFlag } from './utils/lazy-view'
+import { startUpdateChecks } from './composables/useUpdateAvailable'
 
 export default defineWebApplication({
   setup() {
     const { $gettext } = useGettext()
+
+    // The app is running, so whatever went wrong before the last reload is
+    // over: give the next deploy its own reload rather than leaving the flag
+    // spent for the life of the tab.
+    clearReloadFlag()
+
+    // Asking the server now and then what it is serving, so that a deploy is a
+    // banner the user can act on instead of a view that fails to mount.
+    startUpdateChecks()
 
     const appInfo = {
       id: APP_ID,
@@ -32,7 +43,7 @@ export default defineWebApplication({
       {
         path: '/list',
         name: 'contacts-list',
-        component: () => import('./views/ContactsView.vue'),
+        component: lazyView(() => import('./views/ContactsView.vue')),
         meta: {
           authContext: 'user',
           title: $gettext('Contacts')
@@ -41,7 +52,7 @@ export default defineWebApplication({
       {
         path: '/journal',
         name: 'contacts-journal',
-        component: () => import('./views/JournalView.vue'),
+        component: lazyView(() => import('./views/JournalView.vue')),
         meta: {
           authContext: 'user',
           title: $gettext('Journal')
@@ -50,7 +61,7 @@ export default defineWebApplication({
       {
         path: '/settings',
         name: 'contacts-settings',
-        component: () => import('./views/SettingsView.vue'),
+        component: lazyView(() => import('./views/SettingsView.vue')),
         meta: {
           authContext: 'user',
           title: $gettext('Settings')
@@ -59,7 +70,7 @@ export default defineWebApplication({
       {
         path: '/contact/:uid',
         name: 'contact-detail',
-        component: () => import('./views/ContactDetailView.vue'),
+        component: lazyView(() => import('./views/ContactDetailView.vue')),
         meta: {
           authContext: 'user',
           title: $gettext('Contact')

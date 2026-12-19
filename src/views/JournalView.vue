@@ -1,5 +1,6 @@
 <template>
   <main class="jr-view">
+    <UpdateBanner />
     <header class="jr-head">
       <h1 class="jr-title">
         <oc-icon name="book-2" size="large" />
@@ -103,6 +104,7 @@ import { useRouter } from '@opencloud-eu/web-pkg'
 import { useGettext } from 'vue3-gettext'
 import { prmMessage } from '../utils/prm-error'
 
+import UpdateBanner from '../components/UpdateBanner.vue'
 import JournalEntries from '../components/JournalEntries.vue'
 import { useContactStore } from '../composables/useContactStore'
 import { useCardDAV } from '../composables/useCardDAV'

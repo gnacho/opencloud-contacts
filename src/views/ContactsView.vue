@@ -1,5 +1,6 @@
 <template>
   <div class="contacts-app">
+    <UpdateBanner />
     <!-- Header -->
     <div class="contacts-header">
       <h1 class="contacts-title">
@@ -404,6 +405,7 @@ import { bookFromHref, collectionPathOf } from '../utils/prm-client'
 import { usePRMMove } from '../composables/usePRM'
 import { bookLabel } from '../utils/book-label'
 import { downloadText, todayStamp } from '../utils/download'
+import UpdateBanner from '../components/UpdateBanner.vue'
 import ContactsCards from '../components/ContactsCards.vue'
 import ContactsTable from '../components/ContactsTable.vue'
 import ContactGroupsSection from '../components/ContactGroupsSection.vue'
