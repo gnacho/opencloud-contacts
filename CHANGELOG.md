@@ -28,6 +28,26 @@ All notable changes to this project will be documented in this file.
   wording the user reads rather than only that a key exists
 
 ### Fixed
+- Saving a contact no longer deletes photos the app chose not to display. A
+  photo held as a URL is still not fetched, so reading a card never tells a
+  third party about it, but the line is kept instead of dropped, as are a
+  second photo and an inline payload this build cannot decode. Removing the
+  picture from the edit dialog removes those too, so a preserved photo cannot
+  become the one shown next
+- `PREF` survives a save. It is read as the flag it is rather than as a type,
+  in all three spellings cards use (`TYPE=PREF`, a bare `PREF` and `PREF=1`),
+  and written back beside the type. The preferred email or phone used to stop
+  being preferred on the first save, which reorders every client that sorts
+  by it
+- `ORG` keeps every component, not only the company and the department. A team
+  or unit level no longer disappears, and a level left blank in the middle is
+  kept blank rather than closed, because closing it promotes everything below
+  it by one
+- A photo followed by a grouped property no longer swallows it. Base64 padding
+  ends a line in `=`, which is also a quoted-printable soft break, and the
+  guard that told the two apart only recognised property names in upper case
+  without a group prefix: `item1.X-ABLABEL`, which is what iOS and DAVx5
+  write, was absorbed into the photo and lost
 - Nothing was broken by this, which is worth saying: the twenty deliberate
   breakages used to check the new tests were all caught, and three of them were
   caught only after the tests were made stricter. The weakest ones were a group

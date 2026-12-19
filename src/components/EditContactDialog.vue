@@ -271,7 +271,7 @@ import { ref, reactive, watch } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { useCardDAV } from '../composables/useCardDAV'
 import { useContactStore } from '../composables/useContactStore'
-import { contactToVCard } from '../utils/vcard-builder'
+import { contactToVCard, withoutPhotos } from '../utils/vcard-builder'
 import type { Contact, ContactEmail, ContactPhone, ContactAddress } from '../types/contact'
 import AvatarUpload from './AvatarUpload.vue'
 
@@ -357,24 +357,28 @@ async function save() {
     photoUrl: form.photoUrl || undefined
   }
 
+  // Taking the picture off has to take the preserved ones with it, or the one
+  // the app never showed becomes the one it shows next.
+  const toSave = updated.photoUrl ? updated : withoutPhotos(updated)
+
   try {
     // Belt-and-suspenders: the uid watcher closes the dialog when the route
     // switches contacts, but if a save was already in flight it must not land
     // on another contact's href. Silent abort — the dialog is going away.
     if (props.contact.uid !== openedUid) return
-    if (!updated.href) throw new Error('No CardDAV URL for this contact')
-    const vcard = contactToVCard(updated)
-    const newEtag = await updateContact(updated.href, vcard, updated.etag)
+    if (!toSave.href) throw new Error('No CardDAV URL for this contact')
+    const vcard = contactToVCard(toSave)
+    const newEtag = await updateContact(toSave.href, vcard, toSave.etag)
 
     // Update store
     const idx = contacts.value.findIndex((c) => c.uid === updated.uid)
     if (idx !== -1) {
       const newList = [...contacts.value]
-      newList[idx] = { ...updated, raw: vcard, etag: newEtag }
+      newList[idx] = { ...toSave, raw: vcard, etag: newEtag }
       setContacts(newList)
     }
 
-    emit('saved', updated)
+    emit('saved', toSave)
   } catch (err) {
     if (err instanceof ContactConflictError) {
       // The stored vCard changed elsewhere (phone, another tab) after it was

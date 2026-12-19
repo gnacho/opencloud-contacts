@@ -13,9 +13,19 @@ function esc(value: string): string {
  * characters that cannot end the parameter or the line are kept — prevents
  * property injection from crafted TYPE values of server-supplied vCards.
  */
-function typeParam(type?: string): string {
-  const value = type?.replace(/[^A-Za-z0-9,_-]/g, '') ?? ''
-  return value ? `;TYPE=${value}` : ''
+/**
+ * The TYPE parameter, with PREF appended when the entry is the preferred one.
+ *
+ * PREF rides inside TYPE because the output is vCard 3.0, where that is where
+ * it lives (RFC 2426 §5.1). It is appended rather than merged into the type
+ * string so it cannot be mistaken for one on the way back in.
+ */
+function typeParam(type?: string, pref?: boolean): string {
+  const parts = (type?.replace(/[^A-Za-z0-9,_-]/g, '') ?? '')
+    .split(',')
+    .filter((part) => part && part.toUpperCase() !== 'PREF')
+  if (pref) parts.push('PREF')
+  return parts.length ? `;TYPE=${parts.join(',')}` : ''
 }
 
 /** Normalize dates to YYYYMMDD / --MMDD; anything else is written as escaped text. */
@@ -62,6 +72,23 @@ function foldLine(line: string): string {
   return parts.join('\r\n ')
 }
 
+/**
+ * The same contact with every photo gone, preserved lines included.
+ *
+ * Removing the picture has to remove all of them: a card can carry a second
+ * PHOTO that this app preserves without showing, and leaving it behind would
+ * make the next read show a photo the user had just deleted, with no way to
+ * get rid of it from here.
+ */
+export function withoutPhotos(contact: Contact): Contact {
+  const kept = (contact.unrecognized ?? []).filter((line) => !/^PHOTO[;:]/i.test(line))
+  return {
+    ...contact,
+    photoUrl: undefined,
+    unrecognized: kept.length ? kept : undefined
+  }
+}
+
 export function contactToVCard(contact: Contact): string {
   const out: string[] = ['BEGIN:VCARD', 'VERSION:3.0', `UID:${esc(contact.uid)}`]
   const push = (line: string) => out.push(foldLine(line))
@@ -73,25 +100,28 @@ export function contactToVCard(contact: Contact): string {
   )
 
   for (const email of contact.emails) {
-    push(`EMAIL${typeParam(email.type)}:${esc(email.value)}`)
+    push(`EMAIL${typeParam(email.type, email.pref)}:${esc(email.value)}`)
   }
 
   for (const phone of contact.phones) {
-    push(`TEL${typeParam(phone.type)}:${esc(phone.value)}`)
+    push(`TEL${typeParam(phone.type, phone.pref)}:${esc(phone.value)}`)
   }
 
-  if (contact.organization || contact.department) {
-    const orgValue = contact.department
-      ? `${esc(contact.organization ?? '')};${esc(contact.department)}`
-      : esc(contact.organization ?? '')
-    push(`ORG:${orgValue}`)
+  if (contact.organization || contact.department || contact.orgUnits?.length) {
+    // Every component, in order, with the blank levels kept: ORG:Company;;Team
+    // says the team hangs off the company with no department between them, and
+    // dropping the gap would promote the team.
+    const parts = [esc(contact.organization ?? '')]
+    if (contact.department || contact.orgUnits?.length) parts.push(esc(contact.department ?? ''))
+    for (const unit of contact.orgUnits ?? []) parts.push(esc(unit))
+    push(`ORG:${parts.join(';')}`)
   }
   if (contact.title) push(`TITLE:${esc(contact.title)}`)
   if (contact.nickname) push(`NICKNAME:${esc(contact.nickname)}`)
 
   for (const addr of contact.addresses) {
     push(
-      `ADR${typeParam(addr.type)}:${esc(addr.poBox ?? '')};${esc(addr.extended ?? '')};${esc(addr.street ?? '')};${esc(addr.city ?? '')};${esc(addr.region ?? '')};${esc(addr.postalCode ?? '')};${esc(addr.country ?? '')}`
+      `ADR${typeParam(addr.type, addr.pref)}:${esc(addr.poBox ?? '')};${esc(addr.extended ?? '')};${esc(addr.street ?? '')};${esc(addr.city ?? '')};${esc(addr.region ?? '')};${esc(addr.postalCode ?? '')};${esc(addr.country ?? '')}`
     )
   }
 
@@ -112,12 +142,6 @@ export function contactToVCard(contact: Contact): string {
   if (contact.custom3) push(`X-CUSTOM3:${esc(contact.custom3)}`)
   if (contact.custom4) push(`X-CUSTOM4:${esc(contact.custom4)}`)
 
-  // Properties the parser does not model ride along verbatim (already-folded
-  // lines are refolded), so saving cannot erase them from the server.
-  for (const line of contact.unrecognized ?? []) push(line)
-
-  if (contact.note) push(`NOTE:${esc(contact.note)}`)
-
   // Photo: vCard 3.0 inline base64 (ENCODING=b), intentionally NOT folded.
   // Radicale/vobject corrupts folded base64: it doesn't unfold CRLF+SP continuation
   // lines before base64-decoding, so chunk boundaries corrupt the binary data.
@@ -131,6 +155,16 @@ export function contactToVCard(contact: Contact): string {
       out.push(`PHOTO;ENCODING=b;TYPE=${mediaType}:${base64Data}`)
     }
   }
+
+  // Preserved lines come after the photo on purpose. A card can carry several
+  // PHOTO properties and the parser keeps the first one it can read, so a
+  // preserved second photo written above this one would become the first on
+  // the next read and the contact would change face on every save.
+  // Properties the parser does not model ride along verbatim (already-folded
+  // lines are refolded), so saving cannot erase them from the server.
+  for (const line of contact.unrecognized ?? []) push(line)
+
+  if (contact.note) push(`NOTE:${esc(contact.note)}`)
 
   out.push('END:VCARD')
   return out.join('\r\n')

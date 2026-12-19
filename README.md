@@ -219,8 +219,8 @@ src/
 │   ├── usePRM.ts               # Relationship state of one contact
 │   └── useJournal.ts           # Journal of an address book
 └── utils/
-    ├── vcard-parser.ts         # vCard 3/4 → Contact
-    ├── vcard-builder.ts        # Contact → vCard 3.0
+    ├── vcard-parser.ts         # vCard 3/4 → Contact, keeping what it cannot model
+    ├── vcard-builder.ts        # Contact → vCard 3.0, writing all of it back
     ├── csv-importer.ts         # Thunderbird CSV → vCard
     ├── prm-client.ts           # prm API client (degrades when absent)
     ├── prm-format.ts           # Civil dates vs instants, countdowns
@@ -230,6 +230,24 @@ src/
     ├── relationship-tree.ts    # Deterministic layout of the family tree
     └── species-labels.ts       # Wording for the pet species catalogue
 ```
+
+## What a save is allowed to change
+
+A save writes the whole card back, so anything the parser does not keep is
+anything the app deletes from somebody's address book. The rule is that what
+gets uploaded contains everything that was read, and it is checked by a
+round-trip test over real exports from iOS, DAVx5, Google and Thunderbird:
+parsing what the builder wrote has to give the same contact back.
+
+Properties the app does not model ride along verbatim, photos included. A
+photo given as a URL is deliberately not fetched, because reading a card
+should not tell a third party about it, and one whose payload this build
+cannot decode cannot be shown either: neither is a reason to erase it, so both
+are kept and written back untouched.
+
+The output is vCard 3.0 whatever came in, which is a real downgrade of a 4.0
+card and is on purpose: the body is 3.0 syntax throughout, and declaring 4.0
+over it would be a header that lies to everything that reads the card next.
 
 ## Tests
 

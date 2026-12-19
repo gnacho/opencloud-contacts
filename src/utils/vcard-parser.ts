@@ -12,8 +12,11 @@ function unfold(raw: string): string {
       // QP soft-break (RFC 2045 §6.7): strip =\r\n only when NOT followed by a new
       // property line (PROPNAME: or PROPNAME;). Without this guard, base64 padding
       // "=" at the end of a PHOTO line would cause the following END:VCARD to be
-      // merged into the base64 value, corrupting the photo.
-      .replace(/=\r\n[ \t]?(?![A-Z][A-Z0-9-]*[;:])/g, '')
+      // merged into the base64 value, corrupting the photo. Property names are
+      // matched in any case and with an optional group prefix, because iOS and
+      // DAVx5 write "item1.X-ABLABEL" and a photo followed by one of those used
+      // to swallow it.
+      .replace(/=\r\n[ \t]?(?![A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)?[;:])/g, '')
       .replace(/\r\n[ \t]/g, '') // standard vCard fold
       .replace(/\n[ \t]/g, '')
   ) // LF-only fold
@@ -116,6 +119,19 @@ const PARAM_META_KEYS = new Set(['ENCODING', 'CHARSET', 'VALUE', 'LANGUAGE'])
 // It must not win over the real type, so it is filtered out of the result.
 const PREF_KEY = 'PREF'
 
+/**
+ * Whether this property is the preferred one.
+ *
+ * Three spellings reach here and all three mean the same thing: `TYPE=PREF` in
+ * a list (3.0), a bare `PREF` flag, and `PREF=1` (4.0, where the number is a
+ * ranking). The flag is read separately from the type so it cannot be mistaken
+ * for one, and written back separately for the same reason.
+ */
+function isPreferred(params: Record<string, string>): boolean {
+  if (params['TYPE']?.split(',').some((t) => t.trim().toUpperCase() === PREF_KEY)) return true
+  return Object.keys(params).some((k) => k.toUpperCase() === PREF_KEY)
+}
+
 function resolveType(params: Record<string, string>): string | undefined {
   // "TYPE=CELL,pref" (single list) and "type=CELL;type=pref" (now merged into a
   // list by parseLine) both surface here; drop PREF and keep the meaningful part.
@@ -202,10 +218,18 @@ export function parseVCard(raw: string, uid: string): Contact {
         break
 
       case 'ORG': {
-        // ORG: "Company;Department[;...]"
+        // ORG: "Company;Department[;Team;…]". The first two have fields of
+        // their own; the rest are kept as they came, because a card that names
+        // a team is naming a real level of somebody's employer and a save that
+        // quietly flattens it is a save that edits their job.
         const orgParts = splitStructured(decoded)
         contact.organization = unescapeVCard(orgParts[0]).trim() || undefined
         if (orgParts[1]) contact.department = unescapeVCard(orgParts[1]).trim() || undefined
+        const units = orgParts.slice(2).map((part) => unescapeVCard(part).trim())
+        // Trailing empties are padding and carry nothing; the ones in between
+        // are a level left blank and have to survive.
+        while (units.length && !units[units.length - 1]) units.pop()
+        if (units.length) contact.orgUnits = units
         break
       }
 
@@ -243,6 +267,7 @@ export function parseVCard(raw: string, uid: string): Contact {
           value: unescapeVCard(decoded).trim(),
           type: resolveType(params)
         }
+        if (isPreferred(params)) email.pref = true
         if (email.value) contact.emails.push(email)
         break
       }
@@ -255,6 +280,7 @@ export function parseVCard(raw: string, uid: string): Contact {
           value: unescapeVCard(decoded).trim().replace(/^tel:/i, ''),
           type: resolveType(params)
         }
+        if (isPreferred(params)) phone.pref = true
         if (phone.value) contact.phones.push(phone)
         break
       }
@@ -272,17 +298,28 @@ export function parseVCard(raw: string, uid: string): Contact {
           country: parts[6] || undefined,
           type: resolveType(params) || undefined
         }
-        if (Object.entries(address).some(([k, v]) => k !== 'type' && v)) {
+        if (isPreferred(params)) address.pref = true
+        if (Object.entries(address).some(([k, v]) => k !== 'type' && k !== 'pref' && v)) {
           contact.addresses.push(address)
         }
         break
       }
 
       case 'PHOTO': {
+        // A PHOTO this parser does not turn into `photoUrl` is kept verbatim
+        // instead of dropped, the same way an unmodelled property is: the app
+        // not being able to show a photo is not a reason for a save to delete
+        // it from somebody's address book.
+        const keep = () => {
+          contact.unrecognized = [...(contact.unrecognized ?? []), line]
+        }
         // Only accept the first PHOTO property — skip subsequent ones so a
         // valid inline base64 photo (e.g. ENCODING=b from DAVx5) is not
         // overwritten by a stale or broken second PHOTO line.
-        if (contact.photoUrl) break
+        if (contact.photoUrl) {
+          keep()
+          break
+        }
         const valueType = params['VALUE']?.toUpperCase()
         if (encoding === 'B' || encoding === 'BASE64') {
           // Inline base64 — vCard 3.0 standard (ENCODING=b or ENCODING=BASE64)
@@ -294,7 +331,9 @@ export function parseVCard(raw: string, uid: string): Contact {
           // unescapeVCard fixes '\;' → ';' so the data URI stays valid.
           contact.photoUrl = unescapeVCard(decoded.trim())
         } else if (valueType === 'URI' || valueType === 'URL' || decoded.startsWith('http')) {
-          // External URL — discard to prevent third-party tracking requests
+          // External URL: not fetched, to keep a third party from being told
+          // when the card is read. Kept on the card all the same.
+          keep()
         } else {
           // Fallback: raw base64 without ENCODING param (some clients omit it).
           // Validate: only base64 chars, at least 50 chars to avoid false positives.
@@ -307,6 +346,10 @@ export function parseVCard(raw: string, uid: string): Contact {
                 : `image/${rawType.toLowerCase()}`
               : 'image/jpeg'
             contact.photoUrl = `data:${mediaType};base64,${clean}`
+          } else {
+            // Not something this build can read as an image. Still the user's
+            // photo, and a client that understands it should keep finding it.
+            keep()
           }
         }
         break

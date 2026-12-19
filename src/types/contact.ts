@@ -1,11 +1,15 @@
 export interface ContactEmail {
   value: string
   type?: string // WORK, HOME, INTERNET, …
+  /** RFC 6350 §5.3: the preferred entry. A hint rather than a type, which is
+   *  why it is a field of its own instead of another word in `type`. */
+  pref?: boolean
 }
 
 export interface ContactPhone {
   value: string
   type?: string // CELL, WORK, HOME, FAX, …
+  pref?: boolean
 }
 
 export interface ContactAddress {
@@ -17,6 +21,7 @@ export interface ContactAddress {
   postalCode?: string
   country?: string
   type?: string // HOME, WORK, …
+  pref?: boolean
 }
 
 export interface Contact {
@@ -41,6 +46,10 @@ export interface Contact {
   organization?: string
   /** Department (part of ORG field) */
   department?: string
+  /** ORG components from the third on: team, unit, whatever the card carries.
+   *  Kept verbatim, including the empty ones in the middle, because collapsing
+   *  a blank level moves everything below it up a level. */
+  orgUnits?: string[]
   /** Job title */
   title?: string
   /** Custom fields (Thunderbird Benutzerdef. 1–4) */
