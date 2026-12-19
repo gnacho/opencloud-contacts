@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.9.0] - 2026-12-19
 
 ### Added
 - Life events: a tab listing what happened to a contact, with the type picked
