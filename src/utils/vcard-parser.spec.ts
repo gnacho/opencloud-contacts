@@ -269,10 +269,10 @@ describe('parseVCard — repeated parameters', () => {
     )
 
     expect(contact.phones).toEqual([
-      { value: '+34 600 111 222', type: 'CELL' },
+      { value: '+34 600 111 222', type: 'CELL', pref: 1 },
       { value: '+34 622 333 444', type: 'WORK,VOICE' }
     ])
-    expect(contact.emails).toEqual([{ value: 'jane@example.com', type: 'INTERNET' }])
+    expect(contact.emails).toEqual([{ value: 'jane@example.com', type: 'INTERNET', pref: 1 }])
   })
 
   it('still accepts a single comma-separated TYPE list', () => {
@@ -304,12 +304,12 @@ describe('parseVCard — repeated parameters', () => {
     )
 
     expect(contact.phones).toEqual([
-      { value: '+34 611 222 333', type: undefined },
-      { value: '+34 644 555 666', type: 'CELL' }
+      { value: '+34 611 222 333', type: undefined, pref: 1 },
+      { value: '+34 644 555 666', type: 'CELL', pref: 1 }
     ])
   })
 
-  it('writes the meaningful type back, so saving keeps it on the server', () => {
+  it('writes the meaningful type and the PREF hint back, so saving keeps them', () => {
     const rebuilt = contactToVCard(
       parseVCard(
         [
@@ -323,13 +323,12 @@ describe('parseVCard — repeated parameters', () => {
       )
     )
 
-    expect(rebuilt).toContain('TEL;TYPE=CELL:+34 600 111 222')
-    expect(rebuilt).not.toContain('pref')
+    expect(rebuilt).toContain('TEL;TYPE=CELL;PREF=1:+34 600 111 222')
   })
 })
 
 describe('parseVCard — vCard 4.0 tel URIs and full ADR', () => {
-  it('strips the tel: scheme from a VALUE=uri phone, leaving PREF as no type', () => {
+  it('strips the tel: scheme from a VALUE=uri phone and keeps PREF as a hint', () => {
     const contact = parseVCard(
       [
         'BEGIN:VCARD',
@@ -341,7 +340,7 @@ describe('parseVCard — vCard 4.0 tel URIs and full ADR', () => {
       'fallback-id'
     )
 
-    expect(contact.phones).toEqual([{ value: '+34600111222', type: undefined }])
+    expect(contact.phones).toEqual([{ value: '+34600111222', type: undefined, pref: 1 }])
   })
 
   it('strips the tel: scheme even when VALUE=uri is absent', () => {

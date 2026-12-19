@@ -15,6 +15,7 @@ function model(c: Contact) {
     suffix: c.suffix,
     organization: c.organization,
     department: c.department,
+    orgUnits: c.orgUnits,
     title: c.title,
     nickname: c.nickname,
     note: c.note,
@@ -168,20 +169,22 @@ describe('vCard round-trip over a real-world corpus', () => {
     expect(reparsed.unrecognized?.join('\n')).toContain('REV:20260102T030405Z')
   })
 
-  it('documents that ORG parts beyond the second are not modelled', () => {
-    // ORG:Company;Department;Team — the app models organization and
-    // department only. Pinned until a third field lands.
+  it('keeps ORG parts beyond the second (team, unit) through a round-trip', () => {
+    // ORG:Company;Department;Team;Subteam - every component survives.
     const raw = card(
       'BEGIN:VCARD',
       'VERSION:3.0',
       'FN:Org Person',
-      'ORG:Company;Department;Team',
+      'ORG:Company;Department;Team;Subteam',
       'UID:org-001',
       'END:VCARD'
     )
     const parsed = parseVCard(raw, 'fallback')
     expect(parsed.organization).toBe('Company')
     expect(parsed.department).toBe('Department')
+    expect(parsed.orgUnits).toEqual(['Team', 'Subteam'])
+    const rebuilt = contactToVCard(parsed)
+    expect(rebuilt).toContain('ORG:Company;Department;Team;Subteam')
     expect(model(roundTrip(raw))).toEqual(model(parsed))
   })
 })
@@ -232,5 +235,44 @@ describe('PHOTO data-loss regression (issue #47)', () => {
     const rebuilt = contactToVCard(parsed)
     expect(rebuilt).toContain('PHOTO;VALUE=URI:https://example.com/second.jpg')
     expect(rebuilt).toContain('PHOTO;ENCODING=b;TYPE=JPEG:/9j/')
+  })
+})
+
+describe('PREF preservation (issue #48)', () => {
+  it('keeps the preferred phone and email through a round-trip', () => {
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Pref Person',
+      'TEL;TYPE=CELL;PREF=1:+34 600 111 222',
+      'TEL;TYPE=WORK:+34 900 000 000',
+      'EMAIL;TYPE=INTERNET;PREF=2:jane@example.com',
+      'UID:pref-001',
+      'END:VCARD'
+    )
+    const parsed = parseVCard(raw, 'fallback')
+    expect(parsed.phones[0].pref).toBe(1)
+    expect(parsed.phones[1].pref).toBeUndefined()
+    expect(parsed.emails[0].pref).toBe(2)
+    const rebuilt = contactToVCard(parsed)
+    expect(rebuilt).toContain('TEL;TYPE=CELL;PREF=1:+34 600 111 222')
+    expect(rebuilt).toContain('TEL;TYPE=WORK:+34 900 000 000')
+    expect(rebuilt).toContain('EMAIL;TYPE=INTERNET;PREF=2:jane@example.com')
+  })
+
+  it('keeps the vCard 3.0 TYPE=pref idiom as a PREF hint', () => {
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Legacy Pref',
+      'item1.TEL;type=CELL;type=pref:+34 600 111 222',
+      'UID:pref-legacy-001',
+      'END:VCARD'
+    )
+    const parsed = parseVCard(raw, 'fallback')
+    expect(parsed.phones[0].type).toBe('CELL')
+    expect(parsed.phones[0].pref).toBe(1)
+    const rebuilt = contactToVCard(parsed)
+    expect(rebuilt).toContain('TEL;TYPE=CELL;PREF=1:+34 600 111 222')
   })
 })

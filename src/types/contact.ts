@@ -1,11 +1,13 @@
 export interface ContactEmail {
   value: string
   type?: string // WORK, HOME, INTERNET, …
+  pref?: number // PREF hint (RFC 6350 §5.4): marks the preferred entry
 }
 
 export interface ContactPhone {
   value: string
   type?: string // CELL, WORK, HOME, FAX, …
+  pref?: number // PREF hint (RFC 6350 §5.4): marks the preferred entry
 }
 
 export interface ContactAddress {
@@ -17,6 +19,7 @@ export interface ContactAddress {
   postalCode?: string
   country?: string
   type?: string // HOME, WORK, …
+  pref?: number // PREF hint (RFC 6350 §5.4): marks the preferred entry
 }
 
 export interface Contact {
@@ -41,6 +44,8 @@ export interface Contact {
   organization?: string
   /** Department (part of ORG field) */
   department?: string
+  /** Further ORG components (team, unit, ...) beyond organization and department */
+  orgUnits?: string[]
   /** Job title */
   title?: string
   /** Custom fields (Thunderbird Benutzerdef. 1–4) */

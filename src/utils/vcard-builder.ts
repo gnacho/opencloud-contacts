@@ -18,6 +18,11 @@ function typeParam(type?: string): string {
   return value ? `;TYPE=${value}` : ''
 }
 
+/** Write the PREF hint back as a parameter so the preferred entry stays preferred. */
+function prefParam(pref?: number): string {
+  return pref !== undefined ? `;PREF=${pref}` : ''
+}
+
 /** Normalize dates to YYYYMMDD / --MMDD; anything else is written as escaped text. */
 function formatBirthday(bday: string): string {
   const full = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(bday)
@@ -63,6 +68,12 @@ function foldLine(line: string): string {
 }
 
 export function contactToVCard(contact: Contact): string {
+  // VERSION is always written as 3.0. The builder serializes 3.0 syntax
+  // (ENCODING=b photos, escaped text, ...), so preserving an incoming
+  // VERSION:4.0 would require a full 4.0 serialization (data-URI photos, no
+  // ENCODING, PREF=1 semantics) that is out of scope for this fix. A 4.0 card
+  // is therefore normalized to 3.0 on save while its fields are preserved.
+  // See issue #48.
   const out: string[] = ['BEGIN:VCARD', 'VERSION:3.0', `UID:${esc(contact.uid)}`]
   const push = (line: string) => out.push(foldLine(line))
 
@@ -73,25 +84,24 @@ export function contactToVCard(contact: Contact): string {
   )
 
   for (const email of contact.emails) {
-    push(`EMAIL${typeParam(email.type)}:${esc(email.value)}`)
+    push(`EMAIL${typeParam(email.type)}${prefParam(email.pref)}:${esc(email.value)}`)
   }
 
   for (const phone of contact.phones) {
-    push(`TEL${typeParam(phone.type)}:${esc(phone.value)}`)
+    push(`TEL${typeParam(phone.type)}${prefParam(phone.pref)}:${esc(phone.value)}`)
   }
 
-  if (contact.organization || contact.department) {
-    const orgValue = contact.department
-      ? `${esc(contact.organization ?? '')};${esc(contact.department)}`
-      : esc(contact.organization ?? '')
-    push(`ORG:${orgValue}`)
+  if (contact.organization || contact.department || contact.orgUnits?.length) {
+    const orgParts = [contact.organization ?? '', contact.department ?? '', ...(contact.orgUnits ?? [])]
+    while (orgParts.length > 1 && orgParts[orgParts.length - 1] === '') orgParts.pop()
+    push(`ORG:${orgParts.map(esc).join(';')}`)
   }
   if (contact.title) push(`TITLE:${esc(contact.title)}`)
   if (contact.nickname) push(`NICKNAME:${esc(contact.nickname)}`)
 
   for (const addr of contact.addresses) {
     push(
-      `ADR${typeParam(addr.type)}:${esc(addr.poBox ?? '')};${esc(addr.extended ?? '')};${esc(addr.street ?? '')};${esc(addr.city ?? '')};${esc(addr.region ?? '')};${esc(addr.postalCode ?? '')};${esc(addr.country ?? '')}`
+      `ADR${typeParam(addr.type)}${prefParam(addr.pref)}:${esc(addr.poBox ?? '')};${esc(addr.extended ?? '')};${esc(addr.street ?? '')};${esc(addr.city ?? '')};${esc(addr.region ?? '')};${esc(addr.postalCode ?? '')};${esc(addr.country ?? '')}`
     )
   }
 

@@ -130,6 +130,22 @@ function resolveType(params: Record<string, string>): string | undefined {
 }
 
 /**
+ * Resolve the PREF hint (RFC 6350 §5.4) into a numeric value, so the preferred
+ * entry survives a round-trip instead of being dropped. Covers both the vCard
+ * 4.0 `PREF=1` parameter and the vCard 3.0 `TYPE=pref` idiom.
+ */
+function resolvePref(params: Record<string, string>): number | undefined {
+  const pref = params['PREF']
+  if (pref !== undefined) {
+    if (pref === '') return 1 // bare flag "PREF" without a value
+    const n = parseInt(pref, 10)
+    return Number.isFinite(n) ? n : 1
+  }
+  if (params['TYPE']?.split(',').some((t) => t.toUpperCase() === PREF_KEY)) return 1
+  return undefined
+}
+
+/**
  * Decodes quoted-printable encoding.
  */
 function decodeQuotedPrintable(input: string): string {
@@ -207,10 +223,16 @@ export function parseVCard(raw: string, uid: string): Contact {
         break
 
       case 'ORG': {
-        // ORG: "Company;Department[;...]"
+        // ORG: "Company;Department[;Team;...]" - keep every unit, not just the
+        // first two, so a team/unit level is not erased on save (issue #48).
         const orgParts = splitStructured(decoded)
         contact.organization = unescapeVCard(orgParts[0]).trim() || undefined
         if (orgParts[1]) contact.department = unescapeVCard(orgParts[1]).trim() || undefined
+        const units = orgParts
+          .slice(2)
+          .map((p) => unescapeVCard(p).trim())
+          .filter(Boolean)
+        if (units.length) contact.orgUnits = units
         break
       }
 
@@ -248,6 +270,8 @@ export function parseVCard(raw: string, uid: string): Contact {
           value: unescapeVCard(decoded).trim(),
           type: resolveType(params)
         }
+        const pref = resolvePref(params)
+        if (pref !== undefined) email.pref = pref
         if (email.value) contact.emails.push(email)
         break
       }
@@ -260,6 +284,8 @@ export function parseVCard(raw: string, uid: string): Contact {
           value: unescapeVCard(decoded).trim().replace(/^tel:/i, ''),
           type: resolveType(params)
         }
+        const pref = resolvePref(params)
+        if (pref !== undefined) phone.pref = pref
         if (phone.value) contact.phones.push(phone)
         break
       }
@@ -277,7 +303,9 @@ export function parseVCard(raw: string, uid: string): Contact {
           country: parts[6] || undefined,
           type: resolveType(params) || undefined
         }
-        if (Object.entries(address).some(([k, v]) => k !== 'type' && v)) {
+        const pref = resolvePref(params)
+        if (pref !== undefined) address.pref = pref
+        if (Object.entries(address).some(([k, v]) => k !== 'type' && k !== 'pref' && v)) {
           contact.addresses.push(address)
         }
         break
