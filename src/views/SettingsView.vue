@@ -1,5 +1,6 @@
 <template>
   <main class="st-view">
+    <UpdateBanner />
     <header class="st-head">
       <h1 class="st-title">
         <oc-icon name="settings-3" size="large" />
@@ -105,6 +106,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useGettext } from 'vue3-gettext'
+import UpdateBanner from '../components/UpdateBanner.vue'
 import { InvalidTopicError, prmMessage } from '../utils/prm-error'
 
 import { usePRMSettings, reminderLanguage } from '../composables/usePRMSettings'

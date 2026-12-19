@@ -1,5 +1,6 @@
 <template>
   <div class="detail-page">
+    <UpdateBanner />
     <!-- Loading: on a reload or a direct link the store starts empty -->
     <div v-if="isLoadingContact" class="detail-loading">
       <oc-spinner :aria-label="$gettext('Loading contacts…')" size="medium" />
@@ -243,6 +244,7 @@ import { mailtoHref, telHref } from '../utils/links'
 import { cardDAVMessage } from '../utils/carddav-error'
 import { stringToColor } from '../utils/avatar'
 import { downloadText, safeFileName } from '../utils/download'
+import UpdateBanner from '../components/UpdateBanner.vue'
 import ContactAvatar from '../components/ContactAvatar.vue'
 import EditContactDialog from '../components/EditContactDialog.vue'
 import PRMPanel from '../components/PRMPanel.vue'
