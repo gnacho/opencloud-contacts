@@ -2,7 +2,7 @@
   "name": "opencloud-contacts",
   "version": "0.9.0",
   "private": true,
-  "description": "OpenCloud Contacts App - reads contacts from Radicale via CardDAV",
+  "description": "OpenCloud Contacts App - reads contacts from davcloud via CardDAV",
   "license": "GPL-3.0-only",
   "scripts": {
     "build": "vite build",
@@ -16,24 +16,24 @@
     "format:check": "prettier --check src/"
   },
   "dependencies": {
-    "@opencloud-eu/extension-sdk": "^8.0.0",
-    "@opencloud-eu/web-client": "^8.0.0",
-    "@opencloud-eu/web-pkg": "^8.0.0",
-    "vue": "^3.5.43",
-    "vue-router": "^5.3.1"
+    "@opencloud-eu/extension-sdk": "^8.3.0",
+    "@opencloud-eu/web-client": "^8.3.0",
+    "@opencloud-eu/web-pkg": "^8.3.0",
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.6"
   },
   "devDependencies": {
     "@opencloud-eu/eslint-config": "^9.0.0",
     "@opencloud-eu/prettier-config": "^9.0.0",
-    "@opencloud-eu/tsconfig": "^8.0.0",
+    "@opencloud-eu/tsconfig": "^8.3.0",
     "@vue/test-utils": "^2.6.0",
     "eslint": "^10.17.0",
     "jsdom": "^31.3.0",
     "prettier": "^3.10.3",
     "typescript": "^6.0.3",
-    "vite": "^8.3.2",
-    "vitest": "^5.0.3",
-    "vue-tsc": "^3.3.12",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.3",
     "vue3-gettext": "4.0.1"
   },
   "engines": {

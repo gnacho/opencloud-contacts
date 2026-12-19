@@ -335,7 +335,7 @@ async function save() {
     [form.firstName, form.lastName].filter(Boolean).join(' ') ||
     form.organization.trim() ||
     form.emails[0]?.value.trim() ||
-    'Unknown'
+    $gettext('Unknown')
 
   const updated: Contact = {
     ...props.contact,

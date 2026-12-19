@@ -215,15 +215,21 @@
     </div>
 
     <!-- Card grid -->
-    <div v-else-if="viewMode === 'cards'" class="contacts-cards" role="list" aria-label="Contacts">
+    <div
+      v-else-if="viewMode === 'cards'"
+      class="contacts-cards"
+      role="group"
+      :aria-label="$gettext('Contacts')"
+    >
       <article
         v-for="contact in filteredContacts"
         :key="contact.uid"
         class="contact-card"
-        role="listitem"
+        role="button"
         tabindex="0"
         @click="openContact(contact)"
         @keyup.enter="openContact(contact)"
+        @keyup.space.prevent="openContact(contact)"
       >
         <div class="card-head">
           <div
@@ -277,7 +283,12 @@
 
     <!-- Contact table -->
     <div v-else class="contacts-table-wrapper">
-      <table class="contacts-table" aria-label="Contacts">
+      <table class="contacts-table">
+        <caption class="sr-only">
+          {{
+            $gettext('Contacts')
+          }}
+        </caption>
         <thead>
           <tr>
             <th class="col-avatar" aria-hidden="true"></th>
@@ -311,9 +322,11 @@
             v-for="contact in filteredContacts"
             :key="contact.uid"
             class="contact-row"
+            role="button"
             tabindex="0"
             @click="openContact(contact)"
             @keyup.enter="openContact(contact)"
+            @keyup.space.prevent="openContact(contact)"
           >
             <!-- Avatar -->
             <td class="col-avatar">
@@ -415,7 +428,7 @@ const settingGroup = ref(false)
 const groupDone = ref(0)
 const groupTotal = ref(0)
 const groupError = ref<string | null>(null)
-const bulkGroup = ref('Alle')
+const bulkGroup = ref($gettext('All'))
 
 const contactsWithoutGroup = computed(() =>
   contacts.value.filter((c) => !c.categories?.length && c.href)
@@ -756,6 +769,20 @@ watch(
 
 .contacts-error {
   margin-bottom: 1rem;
+}
+
+/* Visually hidden, still announced: the table caption labels the table for a
+   screen reader without adding a visible heading that repeats the page title. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* --- Table --- */
