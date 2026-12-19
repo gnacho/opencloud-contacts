@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import PRMPets from './PRMPets.vue'
 import { mountWithGettext, textsOf, confirmation } from '../test-utils/mount'
@@ -197,5 +197,40 @@ describe('PRMPets', () => {
 
     expect(wrapper.find('.prm-pet-meta').text()).toContain('Gato')
     expect(textsOf(wrapper, '.prm-species option')).toEqual(['Gato', 'Otro'])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Issue #93: a pet's age was one string for every count, so a one-year-old dog
+// was "1 years old".
+// ---------------------------------------------------------------------------
+
+describe('PRMPets - the age of a pet', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-06-20T12:00:00Z'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const metaOf = (bornYear: number, language: 'en' | 'es' = 'en') =>
+    mountWithGettext(
+      PRMPets,
+      { pets: [pet({ born: { year: bornYear, month: 1, day: 1 } })], species: served('dog') },
+      { language }
+    )
+      .find('.prm-pet-meta')
+      .text()
+
+  it('says one year old, not "1 years old"', () => {
+    expect(metaOf(2025)).toContain('1 year old')
+    expect(metaOf(2025, 'es')).toContain('1 año')
+  })
+
+  it('still says years for more than one', () => {
+    expect(metaOf(2020)).toContain('6 years old')
+    expect(metaOf(2020, 'es')).toContain('6 años')
   })
 })

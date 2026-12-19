@@ -215,3 +215,34 @@ describe('AddressBookManager - deleting a book', () => {
     )
   })
 })
+
+// ---------------------------------------------------------------------------
+// Issue #93: the badge next to each book counted its cards with a single form,
+// so a book with one card read "1 contacts". Zero is normal here too, and
+// gettext answers a zero with the plural, which is what both languages want.
+// ---------------------------------------------------------------------------
+
+describe('AddressBookManager - the card count of a book', () => {
+  const countOf = (cards: number, language: 'en' | 'es' = 'en') => {
+    stored.contacts.value = Array.from({ length: cards }, (_, i) => cardIn(B, `c${i}`))
+    return mountWithGettext(AddressBookManager, {}, { language })
+      .findAll('.abm-count')
+      .at(1)!
+      .text()
+  }
+
+  it('says one contact, not "1 contacts"', () => {
+    expect(countOf(1)).toBe('1 contact')
+    expect(countOf(1, 'es')).toBe('1 contacto')
+  })
+
+  it('still says contacts for more than one', () => {
+    expect(countOf(4)).toBe('4 contacts')
+    expect(countOf(4, 'es')).toBe('4 contactos')
+  })
+
+  it('says zero in the plural, which is right in both languages', () => {
+    expect(countOf(0)).toBe('0 contacts')
+    expect(countOf(0, 'es')).toBe('0 contactos')
+  })
+})

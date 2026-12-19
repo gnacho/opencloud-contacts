@@ -112,7 +112,7 @@ const emit = defineEmits<{
   remove: [id: number]
 }>()
 
-const { $gettext, current: locale } = useGettext()
+const { $gettext, $ngettext, current: locale } = useGettext()
 const {
   pending: confirmation,
   ask: askConfirm,
@@ -177,7 +177,7 @@ function metaLabel(pet: PRMPet): string {
     parts.push(
       age === null
         ? $gettext('born %{date}', { date: civilLabel(pet.born) })
-        : $gettext('%{n} years old', { n: String(age) })
+        : $ngettext('1 year old', '%{n} years old', age, { n: age })
     )
   } else if (pet.born) {
     parts.push($gettext('born %{date}', { date: civilLabel(pet.born) }))

@@ -34,7 +34,7 @@
               <span v-if="book.href === defaultBook?.href" class="abm-default">{{
                 $gettext('Default')
               }}</span>
-              <span class="abm-count">{{ $gettext('%{n} contacts', { n: countIn(book) }) }}</span>
+              <span class="abm-count">{{ countLabel(book) }}</span>
             </div>
 
             <div v-if="renaming?.href === book.href" class="abm-rename">
@@ -123,6 +123,13 @@ const renameValue = ref('')
 
 function countIn(book: AddressBook): number {
   return contacts.value.filter((c) => c.href && collectionHrefOf(c.href) === book.href).length
+}
+
+/** How many cards the book holds. An empty book is normal here, and gettext
+ *  answers zero with the plural form, which is what both languages want. */
+function countLabel(book: AddressBook): string {
+  const n = countIn(book)
+  return $ngettext('1 contact', '%{n} contacts', n, { n })
 }
 
 function onClose() {

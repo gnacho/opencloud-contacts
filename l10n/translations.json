@@ -7,16 +7,15 @@
       "También se eliminará %{n} contacto. Esto no se puede deshacer.",
       "También se eliminarán %{n} contactos. Esto no se puede deshacer."
     ],
-    "%{n} contacts": "%{n} contactos",
-    "%{n} days late": "%{n} días de retraso",
-    "%{n} days overdue": "%{n} días de retraso",
-    "%{n} years": "%{n} años",
-    "%{n} years old": "%{n} años",
     "%{theyOwe} to me, %{iOwe} by me": "Me deben %{theyOwe} y le debo %{iOwe}",
     "%{when} · done": "%{when} · hecho",
     "1 card skipped": [
       "1 tarjeta omitida",
       "%{n} tarjetas omitidas"
+    ],
+    "1 contact": [
+      "%{n} contacto",
+      "%{n} contactos"
     ],
     "1 contact could not be deleted.": [
       "No se ha podido eliminar 1 contacto.",
@@ -38,9 +37,25 @@
       "1 contacto se ha modificado en el servidor o en otro dispositivo. Recarga los contactos para obtener su versión actual.",
       "%{n} contactos se han modificado en el servidor o en otro dispositivo. Recarga los contactos para obtener su versión actual."
     ],
+    "1 day late": [
+      "%{n} día de retraso",
+      "%{n} días de retraso"
+    ],
+    "1 day overdue": [
+      "%{n} día de retraso",
+      "%{n} días de retraso"
+    ],
     "1 group of duplicate contacts found.": [
       "Se ha encontrado 1 grupo de contactos duplicados.",
       "Se han encontrado %{n} grupos de contactos duplicados."
+    ],
+    "1 year": [
+      "%{n} año",
+      "%{n} años"
+    ],
+    "1 year old": [
+      "%{n} año",
+      "%{n} años"
     ],
     "A child was born": "Nació un hijo",
     "A day with no month is not a date.": "Un día sin mes no es una fecha.",
@@ -90,15 +105,6 @@
     "Bird": "Pájaro",
     "Birthday": "Cumpleaños",
     "Born": "Nacimiento",
-    "Empty means reminders are not delivered": "Si lo dejas vacío, no se envían recordatorios",
-    "Generate": "Generar",
-    "Reminder delivery needs the relationship module, which this instance does not run.": "La entrega de recordatorios necesita el módulo de relaciones, que esta instancia no ejecuta.",
-    "Reminder notifications": "Avisos de recordatorios",
-    "Reminders are delivered by the server, so they arrive on days you do not open this app. They are published to an ntfy topic that you subscribe to from your phone.": "Los recordatorios los envía el servidor, así que llegan también los días que no abres esta aplicación. Se publican en un tema de ntfy al que te suscribes desde el móvil.",
-    "Saved. Reminders are no longer delivered.": "Guardado. Ya no se envían recordatorios.",
-    "Saved. Subscribe to this topic in the ntfy app to receive reminders.": "Guardado. Suscríbete a este tema en la aplicación de ntfy para recibir los recordatorios.",
-    "Settings": "Ajustes",
-    "Use 1 to 64 letters, digits, hyphens or underscores, with no spaces.": "Usa de 1 a 64 letras, números, guiones o guiones bajos, sin espacios.",
     "born %{date}": "nació el %{date}",
     "Bought a home": "Compró una casa",
     "Breed": "Raza",
@@ -181,20 +187,29 @@
     "Email (work)": "Correo (trabajo)",
     "Email address": "Dirección de correo",
     "Emails": "Correos",
+    "Empty means reminders are not delivered": "Si lo dejas vacío, no se envían recordatorios",
     "Engaged": "Compromiso",
     "Enter an amount greater than zero.": "Introduce un importe mayor que cero.",
     "Errors:": "Errores:",
     "EUR": "EUR",
     "Even in %{currency}, with debts open both ways": "En paz en %{currency}, con deudas abiertas en ambos sentidos",
-    "every %{n} days": "cada %{n} días",
-    "every %{n} months": "cada %{n} meses",
-    "every %{n} weeks": "cada %{n} semanas",
-    "every %{n} years": "cada %{n} años",
-    "every day": "cada día",
-    "every month": "cada mes",
+    "every day": [
+      "cada día",
+      "cada %{n} días"
+    ],
+    "every month": [
+      "cada mes",
+      "cada %{n} meses"
+    ],
     "Every N intervals": "Cada N intervalos",
-    "every week": "cada semana",
-    "every year": "cada año",
+    "every week": [
+      "cada semana",
+      "cada %{n} semanas"
+    ],
+    "every year": [
+      "cada año",
+      "cada %{n} años"
+    ],
     "Everything": "Todo",
     "Export": "Exportar",
     "Export contacts": "Exportar contactos",
@@ -208,6 +223,7 @@
     "Former spouse": "Excónyuge",
     "Friend": "Amigo o amiga",
     "Friends": "Amistades",
+    "Generate": "Generar",
     "Gift": "Regalo",
     "Gifts": "Regalos",
     "Given": "Regalado",
@@ -319,10 +335,10 @@
     "Nothing has happened yet.": "Todavía no ha pasado nada.",
     "Nothing outstanding in %{currency}": "Nada pendiente en %{currency}",
     "Nothing owed either way.": "No hay deudas en ningún sentido.",
+    "ntfy topic": "Tema de ntfy",
     "Occasion": "Ocasión",
     "OK": "Normal",
     "Once": "Una vez",
-    "ntfy topic": "Tema de ntfy",
     "once": "una vez",
     "Only this contact was at this event.": "En este evento solo estuvo este contacto.",
     "Open tasks": "Tareas pendientes",
@@ -357,7 +373,10 @@
     "Reload contacts": "Recargar contactos",
     "Remind me": "Recordármelo",
     "Reminder": "Recordatorio",
+    "Reminder delivery needs the relationship module, which this instance does not run.": "La entrega de recordatorios necesita el módulo de relaciones, que esta instancia no ejecuta.",
+    "Reminder notifications": "Avisos de recordatorios",
     "Reminders": "Recordatorios",
+    "Reminders are delivered by the server, so they arrive on days you do not open this app. They are published to an ntfy topic that you subscribe to from your phone.": "Los recordatorios los envía el servidor, así que llegan también los días que no abres esta aplicación. Se publican en un tema de ntfy al que te suscribes desde el móvil.",
     "Remove from the list": "Quitar de la lista",
     "Remove photo": "Quitar foto",
     "Remove the mention": "Quitar la mención",
@@ -373,6 +392,8 @@
     "Save note": "Guardar nota",
     "Save relationship": "Guardar relación",
     "Save to address book": "Guardar en la libreta",
+    "Saved. Reminders are no longer delivered.": "Guardado. Ya no se envían recordatorios.",
+    "Saved. Subscribe to this topic in the ntfy app to receive reminders.": "Guardado. Suscríbete a este tema en la aplicación de ntfy para recibir los recordatorios.",
     "Saving…": "Guardando…",
     "Search": "Buscar",
     "Search contacts": "Buscar contactos",
@@ -385,6 +406,7 @@
     "Set as default": "Usar como predeterminada",
     "Set group (%{n})": "Asignar grupo (%{n})",
     "Set group for contacts without group": "Asignar grupo a los contactos sin grupo",
+    "Settings": "Ajustes",
     "settled %{date}": "saldada el %{date}",
     "Show older": "Ver más antiguo",
     "Sibling": "Hermano o hermana",
@@ -405,7 +427,10 @@
     "That date of death is not a date.": "Esa fecha de fallecimiento no es una fecha.",
     "That is no longer on the server. Reload the contacts to see what is there now.": "Ya no está en el servidor. Recarga los contactos para ver qué hay ahora.",
     "That price is not an amount.": "Ese precio no es un importe.",
-    "The event was removed from %{n} other contacts as well.": "El evento se quitó también de otros %{n} contactos.",
+    "The event was removed from 1 other contact as well.": [
+      "El evento se quitó también de %{n} contacto más.",
+      "El evento se quitó también de %{n} contactos más."
+    ],
     "The event was removed.": "El evento se ha borrado.",
     "The following %{n} contacts will be merged into one:": "Los siguientes %{n} contactos se fusionarán en uno:",
     "The journal needs the relationship module, which this instance does not run.": "El diario necesita el módulo de relaciones, que esta instancia no tiene en marcha.",
@@ -442,6 +467,7 @@
     "Unknown": "Desconocido",
     "Unknown contact": "Contacto desconocido",
     "Updating…": "Actualizando…",
+    "Use 1 to 64 letters, digits, hyphens or underscores, with no spaces.": "Usa de 1 a 64 letras, números, guiones o guiones bajos, sin espacios.",
     "vCard": "vCard",
     "Weekly": "Cada semana",
     "What did you talk about?": "¿De qué hablasteis?",

@@ -102,7 +102,7 @@ const emit = defineEmits<{
   dismiss: [id: number]
 }>()
 
-const { $gettext, current: locale } = useGettext()
+const { $gettext, $ngettext, current: locale } = useGettext()
 const {
   pending: confirmation,
   ask: askConfirm,
@@ -154,22 +154,20 @@ function isDue(reminder: PRMReminder): boolean {
 }
 
 function frequencyLabel(reminder: PRMReminder): string {
-  const n = String(reminder.recur_every)
+  // These four read `recur_every === 1 ? 'every day' : 'every %{n} days'`, an
+  // explicit guard doing by hand what gettext does from the count. It worked,
+  // but the singular is only correct as long as a reader finds the guard, and
+  // nothing stops a fifth frequency being added without one.
+  const n = reminder.recur_every
   switch (reminder.frequency) {
     case 'daily':
-      return reminder.recur_every === 1 ? $gettext('every day') : $gettext('every %{n} days', { n })
+      return $ngettext('every day', 'every %{n} days', n, { n })
     case 'weekly':
-      return reminder.recur_every === 1
-        ? $gettext('every week')
-        : $gettext('every %{n} weeks', { n })
+      return $ngettext('every week', 'every %{n} weeks', n, { n })
     case 'monthly':
-      return reminder.recur_every === 1
-        ? $gettext('every month')
-        : $gettext('every %{n} months', { n })
+      return $ngettext('every month', 'every %{n} months', n, { n })
     case 'yearly':
-      return reminder.recur_every === 1
-        ? $gettext('every year')
-        : $gettext('every %{n} years', { n })
+      return $ngettext('every year', 'every %{n} years', n, { n })
     default:
       return $gettext('once')
   }
@@ -182,7 +180,7 @@ function scheduleLabel(reminder: PRMReminder): string {
   }
   const days = daysUntil(reminder.next_at, Math.floor(Date.now() / 1000))
   let due: string
-  if (days < 0) due = $gettext('%{n} days late', { n: String(-days) })
+  if (days < 0) due = $ngettext('1 day late', '%{n} days late', -days, { n: -days })
   else if (days === 0) due = $gettext('today')
   else if (days === 1) due = $gettext('tomorrow')
   else due = $gettext('in %{n} days', { n: String(days) })

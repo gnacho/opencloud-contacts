@@ -107,7 +107,7 @@ const emit = defineEmits<{
   remind: [date: PRMDate]
 }>()
 
-const { $gettext, current: locale } = useGettext()
+const { $gettext, $ngettext, current: locale } = useGettext()
 const {
   pending: confirmation,
   ask: askConfirm,
@@ -161,8 +161,8 @@ function iconFor(kind: string): string {
 function ageLabel(date: PRMDate): string {
   const age = ageOn(date.year, date.month, date.day, new Date())
   if (age === null) return ''
-  if (date.kind === 'birthday') return $gettext('%{n} years old', { n: String(age) })
-  return $gettext('%{n} years', { n: String(age) })
+  if (date.kind === 'birthday') return $ngettext('1 year old', '%{n} years old', age, { n: age })
+  return $ngettext('1 year', '%{n} years', age, { n: age })
 }
 
 function countdown(date: PRMDate): string {
