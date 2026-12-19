@@ -2,12 +2,18 @@ export interface ContactEmail {
   value: string
   type?: string // WORK, HOME, INTERNET, …
   pref?: number // PREF hint (RFC 6350 §5.4): marks the preferred entry
+  /** Parameters this app does not model, kept verbatim so saving does not
+   *  erase them (for example LABEL=, MEDIATYPE=, ALTID=, X-SKYPE). */
+  extraParams?: string[]
 }
 
 export interface ContactPhone {
   value: string
   type?: string // CELL, WORK, HOME, FAX, …
   pref?: number // PREF hint (RFC 6350 §5.4): marks the preferred entry
+  /** Parameters this app does not model, kept verbatim so saving does not
+   *  erase them (for example LABEL=, MEDIATYPE=, ALTID=, X-SKYPE). */
+  extraParams?: string[]
 }
 
 export interface ContactAddress {
@@ -20,6 +26,9 @@ export interface ContactAddress {
   country?: string
   type?: string // HOME, WORK, …
   pref?: number // PREF hint (RFC 6350 §5.4): marks the preferred entry
+  /** Parameters this app does not model, kept verbatim so saving does not
+   *  erase them (for example LABEL=, MEDIATYPE=, ALTID=, X-SKYPE). */
+  extraParams?: string[]
 }
 
 export interface Contact {

@@ -160,6 +160,33 @@ function resolveType(params: Record<string, string>): string | undefined {
 }
 
 /**
+ * Parameters this app neither models nor recognizes as a type.
+ *
+ * resolveType() only accepts known type tokens, which is what issue #49 asked
+ * for, but dropping the rest would trade a wrong label for silent data loss:
+ * `TEL;X-SKYPE:` came back as a bare `TEL:` on save. They are kept verbatim
+ * and written back by the builder.
+ *
+ * ENCODING, CHARSET and VALUE describe how the value was written on the wire.
+ * The builder writes decoded values, so re-emitting those would describe a
+ * encoding that is no longer there.
+ */
+const VALUE_ENCODING_KEYS = new Set(['ENCODING', 'CHARSET', 'VALUE', 'QUOTED-PRINTABLE', 'BASE64'])
+
+function unknownParams(params: Record<string, string>): string[] | undefined {
+  const kept = Object.entries(params)
+    .filter(
+      ([k]) =>
+        k.toUpperCase() !== 'TYPE' &&
+        k.toUpperCase() !== PREF_KEY &&
+        !KNOWN_TYPES.has(k.toUpperCase()) &&
+        !VALUE_ENCODING_KEYS.has(k.toUpperCase())
+    )
+    .map(([k, v]) => (v === '' ? k : `${k}=${v}`))
+  return kept.length ? kept : undefined
+}
+
+/**
  * Resolve the PREF hint (RFC 6350 §5.4) into a numeric value, so the preferred
  * entry survives a round-trip instead of being dropped. Covers both the vCard
  * 4.0 `PREF=1` parameter and the vCard 3.0 `TYPE=pref` idiom.
@@ -302,6 +329,8 @@ export function parseVCard(raw: string, uid: string): Contact {
         }
         const pref = resolvePref(params)
         if (pref !== undefined) email.pref = pref
+        const extraEmail = unknownParams(params)
+        if (extraEmail) email.extraParams = extraEmail
         if (email.value) contact.emails.push(email)
         break
       }
@@ -316,6 +345,8 @@ export function parseVCard(raw: string, uid: string): Contact {
         }
         const pref = resolvePref(params)
         if (pref !== undefined) phone.pref = pref
+        const extraPhone = unknownParams(params)
+        if (extraPhone) phone.extraParams = extraPhone
         if (phone.value) contact.phones.push(phone)
         break
       }
@@ -335,7 +366,15 @@ export function parseVCard(raw: string, uid: string): Contact {
         }
         const pref = resolvePref(params)
         if (pref !== undefined) address.pref = pref
-        if (Object.entries(address).some(([k, v]) => k !== 'type' && k !== 'pref' && v)) {
+        const extraAddress = unknownParams(params)
+        if (extraAddress) address.extraParams = extraAddress
+        // Parameters alone are not an address: an ADR whose seven components
+        // are all empty is still empty, whatever it carries as metadata.
+        if (
+          Object.entries(address).some(
+            ([k, v]) => k !== 'type' && k !== 'pref' && k !== 'extraParams' && v
+          )
+        ) {
           contact.addresses.push(address)
         }
         break
