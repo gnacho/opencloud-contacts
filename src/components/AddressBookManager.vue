@@ -74,11 +74,20 @@
       </div>
     </template>
   </oc-modal>
+
+  <confirm-dialog
+    v-if="confirmation"
+    :confirmation="confirmation"
+    @confirm="acceptConfirm"
+    @cancel="declineConfirm"
+  />
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
+import { useConfirm } from '../composables/useConfirm'
+import ConfirmDialog from './ConfirmDialog.vue'
 import { useCardDAV } from '../composables/useCardDAV'
 import { useContactStore } from '../composables/useContactStore'
 import { collectionHrefOf } from '../utils/carddav-url'
@@ -88,7 +97,13 @@ import type { AddressBook } from '../types/contact'
 
 const emit = defineEmits<{ (e: 'close'): void }>()
 
-const { $gettext } = useGettext()
+const { $gettext, $ngettext } = useGettext()
+const {
+  pending: confirmation,
+  ask: askConfirm,
+  accept: acceptConfirm,
+  decline: declineConfirm
+} = useConfirm()
 const {
   addressBooks,
   defaultBook,
@@ -155,17 +170,22 @@ async function remove(book: AddressBook) {
   const n = countIn(book)
   // The guard in deleteAddressBook refuses the home/out-of-scope books; the
   // confirmation here is about the data loss, not the scope.
-  const message =
-    n > 0
-      ? $gettext(
-          'Delete the address book "%{name}" and its %{n} contacts? This cannot be undone.',
-          {
-            name: book.displayName,
-            n
-          }
-        )
-      : $gettext('Delete the address book "%{name}"?', { name: book.displayName })
-  if (!window.confirm(message)) return
+  // The question is the same either way; what changes is how much goes with it.
+  // `window.confirm` had one string to say both in, which is how "and its 1
+  // contacts" got written: a count crammed into a sentence with no plural.
+  const confirmed = await askConfirm({
+    question: $gettext('Delete the address book "%{name}"?', { name: book.displayName }),
+    detail:
+      n > 0
+        ? $ngettext(
+            '%{n} contact will be deleted with it. This cannot be undone.',
+            '%{n} contacts will be deleted with it. This cannot be undone.',
+            n,
+            { n }
+          )
+        : undefined
+  })
+  if (!confirmed) return
 
   busy.value = true
   error.value = ''

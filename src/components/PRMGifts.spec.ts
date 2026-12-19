@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import PRMGifts from './PRMGifts.vue'
-import { mountWithGettext, textsOf } from '../test-utils/mount'
+import { mountWithGettext, textsOf, confirmation } from '../test-utils/mount'
 import type { PRMGift } from '../types/prm'
 
 const gift = (over: Partial<PRMGift> = {}): PRMGift => ({
@@ -154,11 +154,23 @@ describe('PRMGifts', () => {
 
   it('names the gift in the delete confirmation, and obeys a no', async () => {
     const wrapper = mountWithGettext(PRMGifts, { gifts: [gift({ name: 'A kite' })] })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
 
     await wrapper.find('[aria-label="Delete"]').trigger('click')
-    expect(confirm.mock.calls[0][0]).toContain('A kite')
+    expect(confirmation(wrapper).question).toContain('A kite')
+
+    await confirmation(wrapper).decline()
     expect(wrapper.emitted('remove')).toBeUndefined()
+  })
+
+  it('deletes the gift once the confirmation is accepted', async () => {
+    const wrapper = mountWithGettext(PRMGifts, { gifts: [gift({ id: 7, name: 'A kite' })] })
+
+    await wrapper.find('[aria-label="Delete"]').trigger('click')
+    await confirmation(wrapper).accept()
+
+    expect(wrapper.emitted('remove')?.[0]).toEqual([7])
+    // The dialog is gone, rather than left open behind the deletion.
+    expect(confirmation(wrapper).asked).toBe(false)
   })
 
   it('shows a status a newer backend invented as itself', () => {

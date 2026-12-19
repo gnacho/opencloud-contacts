@@ -133,6 +133,12 @@ function ocModalStub(): Component {
                   class: 'oc-modal-body-actions-cancel',
                   onClick: () => emit('cancel')
                 },
+                // Hardcoded on purpose: the real component labels this button
+                // from its own translations
+                // (`cancelLabel = computed(() => $gettext('Cancel'))`, v8.3.0)
+                // and takes no prop for it. A stub that translated it with the
+                // app's gettext would let a test assert a string the app does
+                // not own.
                 'Cancel'
               )
             )
@@ -222,4 +228,32 @@ export function mountWithGettext<P extends Record<string, unknown>>(
  *  a template spreads one sentence over several lines. */
 export function textsOf(wrapper: VueWrapper, selector: string): string[] {
   return wrapper.findAll(selector).map((el) => el.text().replace(/\s+/g, ' ').trim())
+}
+
+/**
+ * The confirmation a destructive action asks, now that it is `ConfirmDialog`
+ * and no longer `window.confirm` (issue #74).
+ *
+ * A spy on `window.confirm` asserted the question and chose the answer in one
+ * call. The dialog splits that in two, so these read the question off the
+ * rendered modal and answer it by clicking, which is what a user does.
+ */
+export function confirmation(wrapper: VueWrapper) {
+  // `.confirm-dialog`, not `.oc-modal`: a component can have a dialog of its
+  // own open at the same time - AddressBookManager asks this from inside one -
+  // and the first `.oc-modal` in the tree would be that one.
+  const dialog = wrapper.find('.confirm-dialog')
+  const asked = dialog.exists()
+  const textOf = (selector: string) =>
+    asked && dialog.find(selector).exists() ? dialog.find(selector).text() : null
+  return {
+    /** Whether a question is on screen at all. */
+    asked,
+    /** The question itself, which the dialog shows as its title. */
+    question: textOf('.oc-modal-title-text'),
+    /** The optional context under the question, absent on most of them. */
+    detail: textOf('.confirm-detail'),
+    accept: () => dialog.find('.oc-modal-body-actions-confirm').trigger('click'),
+    decline: () => dialog.find('.oc-modal-body-actions-cancel').trigger('click')
+  }
 }

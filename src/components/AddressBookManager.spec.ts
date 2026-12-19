@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { mountWithGettext, textsOf } from '../test-utils/mount'
+import { mountWithGettext, textsOf, confirmation } from '../test-utils/mount'
 import type { AddressBook, Contact } from '../types/contact'
 
 const A = 'https://cloud.example/carddav/u-1/a/'
@@ -43,8 +43,12 @@ vi.mock('../composables/useCardDAV', () => ({
   })
 }))
 
+// The count of contacts inside a book comes from the store, and the delete
+// confirmation reads it, so a test has to be able to put cards in a book.
+const stored = vi.hoisted(() => ({ contacts: { value: [] as Contact[] } }))
+
 vi.mock('../composables/useContactStore', () => ({
-  useContactStore: () => ({ contacts: { value: [] as Contact[] } })
+  useContactStore: () => stored
 }))
 
 const AddressBookManager = (await import('./AddressBookManager.vue')).default
@@ -66,7 +70,22 @@ beforeEach(() => {
   api.renameAddressBook.mockClear()
   api.deleteAddressBook.mockClear()
   api.loadContacts.mockClear()
+  stored.contacts.value = []
 })
+
+/** A card living inside `book`, which is all `countIn` looks at. */
+function cardIn(book: string, uid: string): Contact {
+  return {
+    uid,
+    href: `${book}${uid}.vcf`,
+    etag: `"${uid}"`,
+    displayName: uid,
+    emails: [],
+    phones: [],
+    addresses: [],
+    raw: ''
+  }
+}
 
 describe('AddressBookManager', () => {
   it('lists the books and marks the default', () => {
@@ -117,5 +136,82 @@ describe('AddressBookManager', () => {
 
     expect(createObjectURL).toHaveBeenCalled()
     vi.unstubAllGlobals()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Issue #74. Deleting a book takes its cards with it, and the question used to
+// be a `window.confirm`: one string for the whole thing, an OK button in the
+// browser's language, and the tab frozen until it was answered. The count was
+// written straight into that string, which is how "and its 1 contacts" became
+// reachable - with `n > 0` as the only guard, one contact reads as a plural.
+// ---------------------------------------------------------------------------
+
+describe('AddressBookManager - deleting a book', () => {
+  const deleteButtonFor = (wrapper: ReturnType<typeof mountWithGettext>, i: number) =>
+    wrapper.findAll('.abm-row').at(i)!.find('.abm-delete')
+
+  it('asks in the app dialog and deletes nothing until it is confirmed', async () => {
+    const wrapper = mountWithGettext(AddressBookManager)
+
+    await deleteButtonFor(wrapper, 1).trigger('click')
+
+    expect(confirmation(wrapper).question).toBe('Delete the address book "Work"?')
+    expect(api.deleteAddressBook).not.toHaveBeenCalled()
+
+    await confirmation(wrapper).accept()
+    expect(api.deleteAddressBook).toHaveBeenCalledWith(B)
+  })
+
+  it('keeps the book when the question is declined', async () => {
+    const wrapper = mountWithGettext(AddressBookManager)
+
+    await deleteButtonFor(wrapper, 1).trigger('click')
+    await confirmation(wrapper).decline()
+
+    expect(api.deleteAddressBook).not.toHaveBeenCalled()
+  })
+
+  it('says nothing about contacts when the book is empty', async () => {
+    const wrapper = mountWithGettext(AddressBookManager)
+
+    await deleteButtonFor(wrapper, 1).trigger('click')
+
+    expect(confirmation(wrapper).detail).toBeNull()
+  })
+
+  it('counts one contact as one, not as "1 contacts"', async () => {
+    stored.contacts.value = [cardIn(B, 'c1')]
+    const wrapper = mountWithGettext(AddressBookManager)
+
+    await deleteButtonFor(wrapper, 1).trigger('click')
+
+    expect(confirmation(wrapper).detail).toBe(
+      '1 contact will be deleted with it. This cannot be undone.'
+    )
+  })
+
+  it('counts several contacts in the plural', async () => {
+    stored.contacts.value = [cardIn(B, 'c1'), cardIn(B, 'c2'), cardIn(A, 'c3')]
+    const wrapper = mountWithGettext(AddressBookManager)
+
+    await deleteButtonFor(wrapper, 1).trigger('click')
+
+    // The card in the other book is not counted with them.
+    expect(confirmation(wrapper).detail).toBe(
+      '2 contacts will be deleted with it. This cannot be undone.'
+    )
+  })
+
+  it('says it in Spanish, which the browser dialog could not do', async () => {
+    stored.contacts.value = [cardIn(B, 'c1')]
+    const wrapper = mountWithGettext(AddressBookManager, {}, { language: 'es' })
+
+    await deleteButtonFor(wrapper, 1).trigger('click')
+
+    expect(confirmation(wrapper).question).toBe('¿Eliminar la libreta "Work"?')
+    expect(confirmation(wrapper).detail).toBe(
+      'También se eliminará 1 contacto. Esto no se puede deshacer.'
+    )
   })
 })

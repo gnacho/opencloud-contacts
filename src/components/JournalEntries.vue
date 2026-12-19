@@ -127,12 +127,20 @@
         </ul>
       </li>
     </ul>
+    <confirm-dialog
+      v-if="confirmation"
+      :confirmation="confirmation"
+      @confirm="acceptConfirm"
+      @cancel="declineConfirm"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
+import { useConfirm } from '../composables/useConfirm'
+import ConfirmDialog from './ConfirmDialog.vue'
 
 import { MOODS, moodEmoji, moodLabel } from '../utils/event-labels'
 import { dayToInput, todayInput } from '../utils/prm-format'
@@ -156,6 +164,12 @@ const emit = defineEmits<{
 }>()
 
 const { $gettext, current: locale } = useGettext()
+const {
+  pending: confirmation,
+  ask: askConfirm,
+  accept: acceptConfirm,
+  decline: declineConfirm
+} = useConfirm()
 
 const moods = MOODS
 const editingId = ref<number | null>(null)
@@ -250,9 +264,9 @@ function submit() {
   cancel()
 }
 
-function remove(entry: PRMJournalEntry) {
+async function remove(entry: PRMJournalEntry) {
   const what = entry.title || dayLabel(entry)
-  if (!window.confirm($gettext('Delete the entry "%{what}"?', { what }))) return
+  if (!(await askConfirm($gettext('Delete the entry "%{what}"?', { what })))) return
   emit('remove', entry.id)
 }
 </script>

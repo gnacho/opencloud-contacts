@@ -210,7 +210,6 @@
       <oc-modal
         v-if="showDeleteConfirm"
         :title="isGroup ? $gettext('Delete group') : $gettext('Delete contact')"
-        :button-cancel-text="$gettext('Cancel')"
         show-cancel-action
         :button-confirm-text="deleting ? $gettext('Deleting…') : $gettext('Delete')"
         :button-confirm-disabled="deleting"

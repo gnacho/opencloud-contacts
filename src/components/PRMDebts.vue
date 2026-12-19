@@ -83,12 +83,20 @@
         </oc-button>
       </li>
     </ul>
+    <confirm-dialog
+      v-if="confirmation"
+      :confirmation="confirmation"
+      @confirm="acceptConfirm"
+      @cancel="declineConfirm"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
+import { useConfirm } from '../composables/useConfirm'
+import ConfirmDialog from './ConfirmDialog.vue'
 
 import { formatMoney, moneyToInput, parseMoney } from '../utils/money'
 import { formatInstant } from '../utils/prm-format'
@@ -103,6 +111,12 @@ const emit = defineEmits<{
 }>()
 
 const { $gettext, current: locale } = useGettext()
+const {
+  pending: confirmation,
+  ask: askConfirm,
+  accept: acceptConfirm,
+  decline: declineConfirm
+} = useConfirm()
 
 const editingId = ref<number | null>(null)
 const formError = ref('')
@@ -222,8 +236,8 @@ function submit() {
   cancel()
 }
 
-function remove(debt: PRMDebt) {
-  const confirmed = window.confirm(
+async function remove(debt: PRMDebt) {
+  const confirmed = await askConfirm(
     $gettext('Delete the debt of %{amount}?', { amount: amountOf(debt) })
   )
   if (!confirmed) return

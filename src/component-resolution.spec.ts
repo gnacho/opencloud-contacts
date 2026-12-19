@@ -111,13 +111,44 @@ describe('every component tag resolves to the name it was imported under', () =>
 // valid in both.
 // ---------------------------------------------------------------------------
 
-describe('props the design system does not have', () => {
-  it('passes variation to nothing', () => {
-    const offenders = vueFiles(SRC)
-      .map((file) => [file.slice(SRC.length + 1), templateOf(readFileSync(file, 'utf8'))] as const)
-      .filter(([, template]) => /(^|\s):?variation\s*=/.test(template))
-      .map(([name]) => name)
+/**
+ * Props no component in the design system declares. Vue passes an unknown prop
+ * through as a plain HTML attribute, so nothing warns at build time, at type
+ * time or in a mounted test: whatever the prop was asking for simply does not
+ * happen.
+ *
+ * Each one is checked against the v8.3.0 sources, the version in package.json.
+ */
+const ABSENT_PROPS: { prop: string; why: string }[] = [
+  {
+    prop: 'variation',
+    // Issue #76. A prop of the old ownCloud design system. Three delete
+    // buttons asked to look destructive and rendered like any other button.
+    why: 'not a prop of OcButton, OcModal or OcInfoDrop in v8'
+  },
+  {
+    prop: 'button-cancel-text',
+    // Issue #74. OcModal's cancel button is labelled by its own
+    // `cancelLabel = computed(() => $gettext('Cancel'))`, from the design
+    // system's translations, and there is no prop to override it. Four dialogs
+    // passed one, which is how two of them ended up with no cancel button at
+    // all: the flag that renders it is `show-cancel-action`, and the prop that
+    // looked like it was doing the job was being ignored.
+    why: 'OcModal labels its cancel button itself; use show-cancel-action to render it'
+  }
+]
 
-    expect(offenders).toEqual([])
-  })
+describe('props the design system does not have', () => {
+  const templates = vueFiles(SRC).map(
+    (file) => [file.slice(SRC.length + 1), templateOf(readFileSync(file, 'utf8'))] as const
+  )
+
+  for (const { prop, why } of ABSENT_PROPS) {
+    it(`passes ${prop} to nothing (${why})`, () => {
+      const pattern = new RegExp(`(^|\\s):?${prop}\\s*=`)
+      const offenders = templates.filter(([, template]) => pattern.test(template)).map(([n]) => n)
+
+      expect(offenders).toEqual([])
+    })
+  }
 })

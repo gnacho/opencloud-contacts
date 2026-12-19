@@ -74,12 +74,20 @@
         </ul>
       </div>
     </template>
+    <confirm-dialog
+      v-if="confirmation"
+      :confirmation="confirmation"
+      @confirm="acceptConfirm"
+      @cancel="declineConfirm"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
 import { useGettext } from 'vue3-gettext'
+import { useConfirm } from '../composables/useConfirm'
+import ConfirmDialog from './ConfirmDialog.vue'
 import { formatInstant, dateInputToUnix, unixToDateInput, daysUntil } from '../utils/prm-format'
 import type { PRMTask, TaskInput } from '../types/prm'
 
@@ -92,6 +100,12 @@ const emit = defineEmits<{
 }>()
 
 const { $gettext, current: locale } = useGettext()
+const {
+  pending: confirmation,
+  ask: askConfirm,
+  accept: acceptConfirm,
+  decline: declineConfirm
+} = useConfirm()
 
 const showDone = ref(false)
 const editingId = ref<number | null>(null)
@@ -148,8 +162,8 @@ function submit() {
   cancel()
 }
 
-function remove(task: PRMTask) {
-  if (!window.confirm($gettext('Delete the task "%{label}"?', { label: task.title }))) return
+async function remove(task: PRMTask) {
+  if (!(await askConfirm($gettext('Delete the task "%{label}"?', { label: task.title })))) return
   emit('remove', task.id)
 }
 </script>

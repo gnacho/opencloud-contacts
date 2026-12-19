@@ -68,12 +68,20 @@
         </oc-button>
       </li>
     </ul>
+    <confirm-dialog
+      v-if="confirmation"
+      :confirmation="confirmation"
+      @confirm="acceptConfirm"
+      @cancel="declineConfirm"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
 import { useGettext } from 'vue3-gettext'
+import { useConfirm } from '../composables/useConfirm'
+import ConfirmDialog from './ConfirmDialog.vue'
 import {
   ageOn,
   civilFromVCardDate,
@@ -100,6 +108,12 @@ const emit = defineEmits<{
 }>()
 
 const { $gettext, current: locale } = useGettext()
+const {
+  pending: confirmation,
+  ask: askConfirm,
+  accept: acceptConfirm,
+  decline: declineConfirm
+} = useConfirm()
 
 const editingId = ref<number | null>(null)
 const form = reactive({ label: '', kind: 'birthday' as DateKind, date: '', unknownYear: false })
@@ -196,8 +210,8 @@ function submit() {
   cancel()
 }
 
-function remove(date: PRMDate) {
-  if (!window.confirm($gettext('Delete the date "%{label}"?', { label: date.label }))) return
+async function remove(date: PRMDate) {
+  if (!(await askConfirm($gettext('Delete the date "%{label}"?', { label: date.label })))) return
   emit('remove', date.id)
 }
 </script>
