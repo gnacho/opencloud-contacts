@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { contactSortValue, matchesQuery, visibleContacts, visibleGroups } from './contact-list'
+import {
+  contactSortValue,
+  contactsInBook,
+  inBook,
+  matchesQuery,
+  visibleContacts,
+  visibleGroups
+} from './contact-list'
 import type { Contact } from '../types/contact'
 
 /**
@@ -158,5 +165,74 @@ describe('the visible groups', () => {
     // against and a copy per keystroke would be wasted.
     expect(visibleGroups(groups)).toBe(groups)
     expect(visibleGroups(groups, '  ')).toBe(groups)
+  })
+})
+
+describe('which address book a contact is in', () => {
+  const inWork = contact({
+    displayName: 'Ada',
+    href: 'https://cloud.test/carddav/u-1/work/ada.vcf'
+  })
+
+  it('reads the book off the href, which is where it is recorded', () => {
+    expect(inBook(inWork, '/carddav/u-1/work/')).toBe(true)
+    expect(inBook(inWork, '/carddav/u-1/personal/')).toBe(false)
+  })
+
+  it('does not take a book for one whose name it starts with', () => {
+    // "work" is a prefix of "work-archive", so a startsWith on the collection
+    // path puts the archive inside the book it is an archive of, and a move
+    // between the two would look like a move to where the contact already is.
+    const archived = contact({
+      displayName: 'Ada',
+      href: 'https://cloud.test/carddav/u-1/work-archive/ada.vcf'
+    })
+
+    expect(inBook(archived, '/carddav/u-1/work/')).toBe(false)
+    expect(inBook(inWork, '/carddav/u-1/work-archive/')).toBe(false)
+  })
+
+  it('does not take a card under a sub-collection for one in the book above', () => {
+    // The case that separates comparing the path from searching for it. A
+    // trailing-slash prefix test, or an `includes`, says yes here: the book's
+    // path really is inside this href. The card is not in that book, though,
+    // and a move would write it to the parent and delete it from the child.
+    const nested = contact({
+      displayName: 'Ada',
+      href: 'https://cloud.test/carddav/u-1/work/2024/ada.vcf'
+    })
+
+    expect(inBook(nested, '/carddav/u-1/work/')).toBe(false)
+    expect(inBook(nested, '/carddav/u-1/work/2024/')).toBe(true)
+  })
+
+  it('puts a contact that was never stored in no book rather than in all', () => {
+    // A card being created has no href yet. Treating it as "matches every
+    // book" would make it appear in each tab in turn.
+    expect(inBook(contact({ displayName: 'Draft' }), '/carddav/u-1/work/')).toBe(false)
+  })
+})
+
+describe('filtering the list by address book', () => {
+  const work = contact({ displayName: 'Ada', href: '/carddav/u-1/work/ada.vcf' })
+  const home = contact({ displayName: 'Charles', href: '/carddav/u-1/home/charles.vcf' })
+  const book = [work, home]
+
+  it('keeps only the contacts of the named book', () => {
+    expect(names(contactsInBook(book, '/carddav/u-1/work/'))).toEqual(['Ada'])
+  })
+
+  it('treats the empty string as every book, which is how the view starts', () => {
+    expect(names(contactsInBook(book, ''))).toEqual(['Ada', 'Charles'])
+  })
+
+  it('hands back the same array when nothing is filtered', () => {
+    // The list is the whole address book and this runs on every keystroke of
+    // the search box, so copying it to filter nothing out is work for nothing.
+    expect(contactsInBook(book, '')).toBe(book)
+  })
+
+  it('answers with an empty list for a book with nothing in it', () => {
+    expect(contactsInBook(book, '/carddav/u-1/empty/')).toEqual([])
   })
 })

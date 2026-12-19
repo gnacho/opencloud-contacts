@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { ref } from 'vue'
 import { mountWithGettext } from '../test-utils/mount'
 import type { Contact } from '../types/contact'
 
@@ -21,7 +22,10 @@ import type { Contact } from '../types/contact'
 const push = vi.fn()
 
 vi.mock('@opencloud-eu/web-pkg', () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, replace }),
+  // The address book filter lives in the route, so the view reads a ref and
+  // writes through `replace`.
+  useRoute: () => route,
   // `user.id` and `accessToken` are not decoration: the view watches both, and
   // a missing id is how it recognises a logged-out session, at which point it
   // empties the contact store and renders its empty state instead of any rows.
@@ -30,6 +34,11 @@ vi.mock('@opencloud-eu/web-pkg', () => ({
 }))
 
 const loadContacts = vi.fn(() => Promise.resolve([]))
+
+const route = ref({ query: {} as Record<string, string> })
+const replace = vi.fn((to: { query: Record<string, string> }) => {
+  route.value = { query: to.query }
+})
 
 vi.mock('../composables/useCardDAV', async () => {
   // Real refs, not `{ value: false }`: the template unwraps a ref and reads a

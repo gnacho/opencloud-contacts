@@ -8,9 +8,42 @@
  */
 
 import type { Contact } from '../types/contact'
+// Imported from the prm module because that is where it was written, not
+// because it belongs to it: it is the collection part of a CardDAV href and
+// nothing about it is personal-CRM. Moving it would touch the module, the
+// journal view and four specs, which is not a change to make inside a feature.
+import { bookFromHref } from './prm-client'
 
 /** The columns the table can sort by. */
 export type SortKey = 'displayName' | 'organization' | 'email' | 'phone'
+
+/**
+ * Whether a contact lives in a given address book.
+ *
+ * The book is a collection path ("/carddav/u-1/work/"), which is what
+ * `collectionPathOf` makes of a book's URL and what `bookFromHref` makes of a
+ * contact's. Comparing paths rather than testing a prefix is the point: a book
+ * called "work" is a prefix of one called "work-archive", so `startsWith` puts
+ * the archive inside the book it is an archive of.
+ *
+ * A contact with no href has never been stored and belongs to no book, so it
+ * is in none of them rather than in all of them.
+ */
+export function inBook(contact: Contact, book: string): boolean {
+  return bookFromHref(contact.href) === book
+}
+
+/**
+ * The contacts of one address book, or all of them when no book is named.
+ *
+ * The empty string means "every book" rather than "the book with no name":
+ * that is the state the view starts in, and the one the route carries when
+ * there is no `book` parameter.
+ */
+export function contactsInBook(contacts: Contact[], book: string): Contact[] {
+  if (!book) return contacts
+  return contacts.filter((c) => inBook(c, book))
+}
 
 /**
  * The string a contact is sorted by under a given column.

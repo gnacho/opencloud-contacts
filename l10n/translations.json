@@ -449,6 +449,7 @@
     "The server rejected the request (%{detail}).": "El servidor ha rechazado la petición (%{detail}).",
     "Their part in it": "Su papel",
     "They owe me": "Me debe",
+    "This address book is empty.": "Esta libreta de direcciones está vacía.",
     "this contact": "este contacto",
     "This contact has a birthday on their card: %{date}.": "Este contacto tiene un cumpleaños en su ficha: %{date}.",
     "This contact was changed on the server or on another device. Reload the contacts and apply your changes again.": "Este contacto se ha modificado en el servidor o en otro dispositivo. Recarga los contactos y vuelve a aplicar tus cambios.",

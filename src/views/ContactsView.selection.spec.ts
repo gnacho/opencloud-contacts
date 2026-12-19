@@ -16,8 +16,16 @@ import type { Contact } from '../types/contact'
 // The view needs the host's router and user/auth stores, and its CardDAV
 // composable talks to the network, so both are replaced. The contact store is
 // real: tests drive it through setContacts and read back the shared state.
+// The route carries the address book filter, so it has to be a ref the view can
+// read and a `replace` it can call; `useRoute` returns one in web-pkg.
+const route = ref({ query: {} as Record<string, string> })
+const replace = vi.fn((to: { query: Record<string, string> }) => {
+  route.value = { query: to.query }
+})
+
 vi.mock('@opencloud-eu/web-pkg', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace }),
+  useRoute: () => route,
   useUserStore: () => ({ user: { id: 'user-1' } }),
   useAuthStore: () => ({ accessToken: 'token' })
 }))
@@ -54,6 +62,7 @@ function fakeCardDAV(over: Record<string, unknown> = {}) {
     // The address-book picker is rendered during setup, so these have to be
     // refs: the template reads `.length` and the view dies at mount otherwise.
     addressBooks: ref<{ href: string; displayName: string }[]>([]),
+    bookNames: ref<Record<string, string>>({}),
     defaultBook: ref<{ href: string; displayName: string } | null>(null),
     setDefaultBook: vi.fn(),
     ...over
@@ -64,6 +73,10 @@ beforeEach(() => {
   carddav.impl = fakeCardDAV()
   store.setContacts([])
   store.setNavigationList([])
+  // The filter lives in the route, so it outlives a remount: without this a
+  // test that picks a book leaves every later one looking at that book.
+  route.value = { query: {} }
+  replace.mockClear()
 })
 
 const mountView = () => mountWithGettext(ContactsView)
@@ -379,5 +392,143 @@ describe('ContactsView - declining to delete everything', () => {
 
     await dialog.find('.oc-modal-body-actions-cancel').trigger('click')
     expect(wrapper.find('.oc-modal').exists()).toBe(false)
+  })
+})
+
+describe('ContactsView - looking at one address book', () => {
+  const inBook = (uid: string, book: string): Contact => ({
+    uid,
+    href: `/carddav/u-1/${book}/${uid}.vcf`,
+    displayName: uid,
+    emails: [],
+    phones: [],
+    addresses: [],
+    raw: ''
+  })
+
+  /** Two books with one person each, which is the smallest case with a choice. */
+  function twoBooks() {
+    carddav.impl = fakeCardDAV({
+      addressBooks: ref([
+        { href: 'https://cloud.test/carddav/u-1/work/', displayName: 'Work' },
+        { href: 'https://cloud.test/carddav/u-1/home/', displayName: 'Home' }
+      ])
+    })
+    store.setContacts([
+      inBook('ada', 'work'),
+      inBook('charles', 'home'),
+      // A group card lives in a book like any other card, and it is rendered by
+      // a different branch of the template, so filtering it is a second thing
+      // that can be forgotten.
+      { ...inBook('colleagues', 'work'), kind: 'group', members: [] },
+      { ...inBook('family', 'home'), kind: 'group', members: [] }
+    ])
+  }
+
+  it('shows every contact until a book is picked', () => {
+    twoBooks()
+    const text = mountView().text()
+
+    expect(text).toContain('ada')
+    expect(text).toContain('charles')
+  })
+
+  it('shows only the contacts of the book named in the route', () => {
+    twoBooks()
+    route.value = { query: { book: '/carddav/u-1/work/' } }
+    const text = mountView().text()
+
+    expect(text).toContain('ada')
+    expect(text).not.toContain('charles')
+  })
+
+  it('filters the group cards by book as well, not just the people', () => {
+    twoBooks()
+    route.value = { query: { book: '/carddav/u-1/work/' } }
+    const text = mountView().text()
+
+    expect(text).toContain('colleagues')
+    expect(text).not.toContain('family')
+  })
+
+  it('writes the book into the route when a tab is clicked, rather than into a ref', async () => {
+    // The route is what makes this a place: a reload, a bookmark and the way
+    // back from a contact's detail page all have to land on the same book.
+    twoBooks()
+    const wrapper = mountView()
+    await wrapper.findAll('.book-tab')[1].trigger('click')
+
+    expect(replace).toHaveBeenCalledWith({ query: { book: '/carddav/u-1/work/' } })
+  })
+
+  it('drops the parameter rather than emptying it for all contacts', async () => {
+    twoBooks()
+    route.value = { query: { book: '/carddav/u-1/work/' } }
+    const wrapper = mountView()
+    await wrapper.findAll('.book-tab')[0].trigger('click')
+
+    expect(replace).toHaveBeenCalledWith({ query: {} })
+  })
+
+  it('keeps the rest of the query, so a filter does not drop a search', async () => {
+    twoBooks()
+    route.value = { query: { q: 'ada' } }
+    const wrapper = mountView()
+    await wrapper.findAll('.book-tab')[1].trigger('click')
+
+    expect(replace).toHaveBeenCalledWith({ query: { q: 'ada', book: '/carddav/u-1/work/' } })
+  })
+
+  it('counts each book over the whole store, not over what is on screen', () => {
+    // The count is there to answer "which book is this contact in", so it
+    // cannot change as the user moves between books.
+    twoBooks()
+    route.value = { query: { book: '/carddav/u-1/work/' } }
+    const labels = mountView()
+      .findAll('.book-tab')
+      .map((b) => b.text())
+
+    // Four cards in two books: a person and a group card in each. The group
+    // cards count too, because the question is which book a card is in.
+    expect(labels).toEqual(['All contacts 4', 'Work 2', 'Home 2'])
+  })
+
+  it('hides the tabs for a single book, which is not a choice', () => {
+    carddav.impl = fakeCardDAV({
+      addressBooks: ref([{ href: 'https://cloud.test/carddav/u-1/work/', displayName: 'Work' }])
+    })
+    store.setContacts([inBook('ada', 'work')])
+
+    expect(mountView().find('.book-tabs').exists()).toBe(false)
+  })
+
+  it('says the book is empty rather than that no contact was found', () => {
+    twoBooks()
+    route.value = { query: { book: '/carddav/u-1/empty/' } }
+
+    expect(mountView().text()).toContain('This address book is empty.')
+  })
+
+  it('still shows the tabs when the book it is showing is empty', () => {
+    // Otherwise the only way out of an empty book is the browser's back
+    // button, which is not where the user put themselves.
+    twoBooks()
+    route.value = { query: { book: '/carddav/u-1/empty/' } }
+
+    expect(mountView().findAll('.book-tab')).toHaveLength(3)
+  })
+
+  it('clears the selection when the book changes', async () => {
+    // The same hazard as a search: every row the selection was made against is
+    // gone, and a checkbox nobody can see is how the wrong people get deleted.
+    twoBooks()
+    const wrapper = mountView()
+    await wrapper.find('tbody input[type="checkbox"]').trigger('click')
+    expect(wrapper.text()).toContain('1 contact selected')
+
+    route.value = { query: { book: '/carddav/u-1/work/' } }
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).not.toContain('contact selected')
   })
 })
