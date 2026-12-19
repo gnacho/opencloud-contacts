@@ -579,7 +579,7 @@ function contactSortValue(c: Contact): string {
 const filteredContacts = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
 
-  let list = q
+  const list = q
     ? contacts.value.filter((c) => {
         return (
           c.displayName.toLowerCase().includes(q) ||

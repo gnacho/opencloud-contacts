@@ -151,7 +151,7 @@ import AvatarUpload from './AvatarUpload.vue'
 const emit = defineEmits<{ (e: 'close'): void; (e: 'created', contact: Contact): void }>()
 
 const { $gettext } = useGettext()
-const { putContact, loadContacts } = useCardDAV()
+const { putContact } = useCardDAV()
 const { contacts, knownGroups, setContacts } = useContactStore()
 
 const saving = ref(false)
@@ -180,7 +180,6 @@ function syncDisplayName() {
   if (displayNameManual.value) return
   form.displayName = [form.firstName, form.lastName].filter(Boolean).join(' ')
 }
-
 
 async function save() {
   saving.value = true

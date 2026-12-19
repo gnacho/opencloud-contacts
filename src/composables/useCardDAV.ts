@@ -240,7 +240,7 @@ export function useCardDAV() {
     })
 
     tokenRequestsInFlight.set(userId, request)
-    return request
+    return await request
   }
 
   /**

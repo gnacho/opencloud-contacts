@@ -207,12 +207,6 @@ const currentIndex = computed(() => navList.value.findIndex((c) => c.uid === cur
 
 const accentColor = computed(() => stringToColor(contact.value?.displayName ?? ''))
 
-const primaryAddress = computed(() => {
-  const a = contact.value?.addresses[0]
-  if (!a) return null
-  return [a.city, a.country].filter(Boolean).join(', ')
-})
-
 function goBack() {
   router.push(`/${APP_ID}/list`)
 }
@@ -239,7 +233,6 @@ function downloadVCard() {
   a.click()
   URL.revokeObjectURL(url)
 }
-
 
 async function confirmDelete() {
   const c = contact.value
