@@ -116,7 +116,7 @@
           <oc-button appearance="outline" @click="showEdit = true">
             <oc-icon name="edit" size="small" />{{ $gettext('Edit') }}
           </oc-button>
-          <oc-button appearance="outline" variation="danger" @click="confirmDelete">
+          <oc-button appearance="outline" variation="danger" @click="showDeleteConfirm = true">
             <oc-icon name="delete-bin" size="small" />{{ $gettext('Delete') }}
           </oc-button>
         </div>
@@ -153,6 +153,23 @@
         @close="showEdit = false"
         @saved="onSaved"
       />
+
+      <!-- Delete confirmation -->
+      <oc-modal
+        v-if="showDeleteConfirm"
+        :title="$gettext('Delete contact')"
+        :button-cancel-text="$gettext('Cancel')"
+        :button-confirm-text="deleting ? $gettext('Deleting…') : $gettext('Delete')"
+        :button-confirm-disabled="deleting"
+        variation="danger"
+        @cancel="showDeleteConfirm = false"
+        @confirm="confirmDelete"
+      >
+        <template #content>
+          <p>{{ $gettext('Delete "%{name}"?', { name: contact.displayName }) }}</p>
+          <p v-if="deleteError" class="delete-error">{{ deleteError }}</p>
+        </template>
+      </oc-modal>
     </template>
 
     <footer class="contacts-footer">
@@ -187,7 +204,9 @@ const { navigationList, contacts, findByUid, setContacts, setNavigationList } = 
 const { deleteContactEntry, loadContacts, loading } = useCardDAV()
 
 const showEdit = ref(false)
+const showDeleteConfirm = ref(false)
 const deleting = ref(false)
+const deleteError = ref('')
 
 function uidFromPath(path: string): string {
   const parts = path.split('/contact/')
@@ -277,18 +296,19 @@ function downloadVCard() {
 async function confirmDelete() {
   const c = contact.value
   if (!c) return
-  if (!window.confirm($gettext('Delete "%{name}"?', { name: c.displayName }))) return
 
   deleting.value = true
+  deleteError.value = ''
   try {
     if (!c.href) throw new Error('No CardDAV URL')
     await deleteContactEntry(c.href, c.etag)
     // Remove from both stores so prev/next navigation stays consistent
     setContacts(contacts.value.filter((x) => x.uid !== c.uid))
     setNavigationList(navigationList.value.filter((x) => x.uid !== c.uid))
+    showDeleteConfirm.value = false
     router.push(`/${APP_ID}/list`)
   } catch (err) {
-    window.alert(err instanceof Error ? err.message : String(err))
+    deleteError.value = err instanceof Error ? err.message : String(err)
   } finally {
     deleting.value = false
   }
@@ -409,6 +429,10 @@ function avatarStyle(c: Contact): Record<string, string> {
   color: var(--oc-color-text-muted);
   min-width: 4rem;
   text-align: center;
+}
+
+.delete-error {
+  color: var(--oc-color-swatch-danger-default);
 }
 
 /* --- Business Card --- */

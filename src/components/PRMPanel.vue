@@ -15,15 +15,18 @@
       <oc-button appearance="raw" @click="reload">{{ $gettext('Retry') }}</oc-button>
     </p>
 
-    <nav class="prm-tabs" role="tablist">
+    <nav class="prm-tabs" role="tablist" @keydown="onTabKeydown">
       <button
         v-for="tab in tabs"
+        :id="`prm-tab-${tab.id}`"
         :key="tab.id"
         type="button"
         role="tab"
         class="prm-tab"
         :class="{ 'prm-tab--active': active === tab.id }"
         :aria-selected="active === tab.id"
+        :aria-controls="'prm-panel'"
+        :tabindex="active === tab.id ? 0 : -1"
         @click="active = tab.id"
       >
         {{ tab.label }}
@@ -31,7 +34,7 @@
       </button>
     </nav>
 
-    <div class="prm-panel-body" role="tabpanel">
+    <div id="prm-panel" class="prm-panel-body" role="tabpanel" :aria-labelledby="`prm-tab-${active}`" tabindex="0">
       <template v-if="active === 'overview'">
         <dl class="prm-facts">
           <div class="prm-fact">
@@ -291,6 +294,35 @@ const tabs = computed<Array<{ id: TabId; label: string; count: number }>>(() => 
 const lifeEventCount = computed(() =>
   prm.lifeEventsLoaded.value ? prm.lifeEvents.value.length : (prm.summary.value?.life_events ?? 0)
 )
+
+/**
+ * Arrow keys walk the tabs with automatic activation, as the WAI-ARIA
+ * Authoring Practices prescribe: the selection moves with the focus, so the
+ * panel follows without a second action. Home and End jump to the ends. Mouse
+ * users click a tab exactly as before.
+ */
+function activate(tab: TabId) {
+  active.value = tab
+  document.getElementById(`prm-tab-${tab}`)?.focus()
+}
+
+function onTabKeydown(event: KeyboardEvent) {
+  const ids = tabs.value.map((t) => t.id)
+  const at = ids.indexOf(active.value)
+  let next: number | undefined
+  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+    next = (at + 1) % ids.length
+  } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+    next = (at - 1 + ids.length) % ids.length
+  } else if (event.key === 'Home') {
+    next = 0
+  } else if (event.key === 'End') {
+    next = ids.length - 1
+  }
+  if (next === undefined) return
+  event.preventDefault()
+  activate(ids[next])
+}
 
 /**
  * What is pending across the three belonging collections: read from the

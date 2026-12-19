@@ -447,4 +447,57 @@ describe('PRMPanel', () => {
       'Pertenencias'
     ])
   })
+
+  it('exposes the tabs as a WAI-ARIA tabs pattern', () => {
+    const wrapper = mountPanel()
+
+    for (const tab of wrapper.findAll('.prm-tab')) {
+      expect(tab.attributes('role')).toBe('tab')
+      expect(tab.attributes('id')).toMatch(/^prm-tab-/)
+      expect(tab.attributes('aria-controls')).toBe('prm-panel')
+    }
+
+    const panel = wrapper.find('.prm-panel-body')
+    expect(panel.attributes('role')).toBe('tabpanel')
+    expect(panel.attributes('id')).toBe('prm-panel')
+    expect(panel.attributes('aria-labelledby')).toBe('prm-tab-overview')
+  })
+
+  it('keeps focus on the active tab only', async () => {
+    const wrapper = mountPanel()
+    const tabs = () => wrapper.findAll('.prm-tab')
+
+    expect(tabs()[0].attributes('tabindex')).toBe('0')
+    for (const tab of tabs().slice(1)) {
+      expect(tab.attributes('tabindex')).toBe('-1')
+    }
+
+    await tabs()[2].trigger('click')
+    expect(tabs()[2].attributes('tabindex')).toBe('0')
+    expect(tabs()[0].attributes('tabindex')).toBe('-1')
+  })
+
+  it('moves selection and focus with the arrow keys, wrapping at the ends', async () => {
+    const wrapper = mountPanel()
+    const tabs = () => wrapper.findAll('.prm-tab')
+
+    // Left from the first tab wraps around to the last.
+    await tabs()[0].trigger('keydown', { key: 'ArrowLeft' })
+    expect(tabs()[7].attributes('aria-selected')).toBe('true')
+    expect(document.activeElement?.id).toBe('prm-tab-belongings')
+
+    // Right from the last tab wraps around to the first.
+    await tabs()[7].trigger('keydown', { key: 'ArrowRight' })
+    expect(tabs()[0].attributes('aria-selected')).toBe('true')
+
+    // Right walks forward one tab.
+    await tabs()[0].trigger('keydown', { key: 'ArrowRight' })
+    expect(tabs()[1].attributes('aria-selected')).toBe('true')
+
+    // Home and End jump to the ends.
+    await tabs()[0].trigger('keydown', { key: 'End' })
+    expect(tabs()[7].attributes('aria-selected')).toBe('true')
+    await tabs()[0].trigger('keydown', { key: 'Home' })
+    expect(tabs()[0].attributes('aria-selected')).toBe('true')
+  })
 })
