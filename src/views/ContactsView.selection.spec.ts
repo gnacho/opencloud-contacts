@@ -359,3 +359,25 @@ describe('ContactsView - what a failed load says', () => {
     expect(text).not.toContain('evil.example')
   })
 })
+
+// ---------------------------------------------------------------------------
+// Issue #90: the two destructive dialogs of the app passed `button-cancel-text`
+// and nothing else. OcModal v8.3.0 gates the textual cancel button on
+// `showCancelAction`, so the label was dead and the only way to decline was the
+// cross in the header - on the one dialog that empties the address book.
+// ---------------------------------------------------------------------------
+
+describe('ContactsView - declining to delete everything', () => {
+  it('offers a Cancel button, not only the cross in the corner', async () => {
+    store.setContacts([person('a', { displayName: 'Ana' })])
+    const wrapper = mountView()
+    await wrapper.find('.contacts-delete-all').trigger('click')
+
+    const dialog = wrapper.find('.oc-modal')
+    expect(dialog.exists()).toBe(true)
+    expect(dialog.find('.oc-modal-body-actions-cancel').text()).toBe('Cancel')
+
+    await dialog.find('.oc-modal-body-actions-cancel').trigger('click')
+    expect(wrapper.find('.oc-modal').exists()).toBe(false)
+  })
+})
