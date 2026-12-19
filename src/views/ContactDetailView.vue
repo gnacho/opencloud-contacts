@@ -81,7 +81,7 @@
             $gettext('Editing groups is not supported yet.')
           }}</span>
           <div class="bcard-toolbar-spacer" />
-          <oc-button appearance="outline" variation="danger" @click="confirmDelete">
+          <oc-button appearance="outline" class="btn-destructive" @click="confirmDelete">
             <oc-icon name="delete-bin" size="small" />{{ $gettext('Delete') }}
           </oc-button>
         </div>
@@ -171,7 +171,7 @@
           <oc-button appearance="outline" @click="showEdit = true">
             <oc-icon name="edit" size="small" />{{ $gettext('Edit') }}
           </oc-button>
-          <oc-button appearance="outline" variation="danger" @click="showDeleteConfirm = true">
+          <oc-button appearance="outline" class="btn-destructive" @click="showDeleteConfirm = true">
             <oc-icon name="delete-bin" size="small" />{{ $gettext('Delete') }}
           </oc-button>
         </div>
@@ -216,7 +216,7 @@
         :button-cancel-text="$gettext('Cancel')"
         :button-confirm-text="deleting ? $gettext('Deleting…') : $gettext('Delete')"
         :button-confirm-disabled="deleting"
-        variation="danger"
+        element-class="modal-destructive"
         @cancel="showDeleteConfirm = false"
         @confirm="confirmDelete"
       >

@@ -145,7 +145,7 @@
           :aria-label="$gettext('Delete all contacts')"
           :title="$gettext('Delete all contacts')"
           appearance="raw"
-          class="contacts-delete-all"
+          class="contacts-delete-all btn-destructive"
           @click="showDeleteAll = true"
         >
           <oc-icon name="delete-bin" />
@@ -188,7 +188,7 @@
       :button-cancel-text="$gettext('Cancel')"
       :button-confirm-text="deleting ? $gettext('Deleting…') : $gettext('Delete all')"
       :button-confirm-disabled="deleting"
-      variation="danger"
+      element-class="modal-destructive"
       @cancel="showDeleteAll = false"
       @confirm="deleteAll"
     >
@@ -219,6 +219,7 @@
       :title="$gettext('Delete selected contacts')"
       :button-confirm-text="deletingSelected ? $gettext('Deleting…') : $gettext('Delete')"
       :button-confirm-disabled="deletingSelected"
+      element-class="modal-destructive"
       show-cancel-action
       @cancel="showDeleteSelected = false"
       @confirm="deleteSelected"
@@ -257,7 +258,7 @@
       </oc-button>
       <oc-button
         appearance="filled"
-        variation="danger"
+        class="btn-destructive"
         size="small"
         @click="showDeleteSelected = true"
       >
@@ -270,7 +271,6 @@
     <oc-info-drop
       v-if="error"
       class="contacts-error"
-      variation="danger"
       :title="$gettext('Could not load contacts')"
       :text="error"
     />
