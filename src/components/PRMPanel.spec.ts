@@ -481,13 +481,20 @@ describe('PRMPanel', () => {
     const wrapper = mountPanel()
     const tabs = () => wrapper.findAll('.prm-tab')
 
+    // Derived, not hard-coded: the panel grows a tab every time the PRM module
+    // grows a section, and a test that counted them had to be edited for a
+    // change that has nothing to do with the keyboard.
+    const last = tabs().length - 1
+    expect(last).toBeGreaterThan(1) // wrapping is only meaningful with 3 or more
+    const lastId = tabs()[last].attributes('id')
+
     // Left from the first tab wraps around to the last.
     await tabs()[0].trigger('keydown', { key: 'ArrowLeft' })
-    expect(tabs()[7].attributes('aria-selected')).toBe('true')
-    expect(document.activeElement?.id).toBe('prm-tab-belongings')
+    expect(tabs()[last].attributes('aria-selected')).toBe('true')
+    expect(document.activeElement?.id).toBe(lastId)
 
     // Right from the last tab wraps around to the first.
-    await tabs()[7].trigger('keydown', { key: 'ArrowRight' })
+    await tabs()[last].trigger('keydown', { key: 'ArrowRight' })
     expect(tabs()[0].attributes('aria-selected')).toBe('true')
 
     // Right walks forward one tab.
@@ -496,7 +503,7 @@ describe('PRMPanel', () => {
 
     // Home and End jump to the ends.
     await tabs()[0].trigger('keydown', { key: 'End' })
-    expect(tabs()[7].attributes('aria-selected')).toBe('true')
+    expect(tabs()[last].attributes('aria-selected')).toBe('true')
     await tabs()[0].trigger('keydown', { key: 'Home' })
     expect(tabs()[0].attributes('aria-selected')).toBe('true')
   })
