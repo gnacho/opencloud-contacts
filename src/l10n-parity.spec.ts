@@ -24,8 +24,12 @@ const STRING_LITERAL = String.raw`'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|\`((?:
 // $gettext('one'), with any of the three quote styles.
 const GETTEXT = new RegExp(String.raw`\$gettext\(\s*(?:${STRING_LITERAL})`, 'g')
 
-// $ngettext('one', 'many', n): the singular and the plural are both shown, so
-// both have to exist in the Spanish file.
+// $ngettext('one', 'many', n). Only the singular is a lookup key: vue3-gettext
+// 4.0.1 resolves `translations[languageKey][msgid]` and nothing else, and uses
+// the plural argument purely as the English fallback when no entry is found
+// (`getTranslation` in vue3-gettext/dist/index.js). An entry keyed by the
+// plural would never be read, so requiring one would be a gate against a fact
+// that does not hold.
 const NGETTEXT = new RegExp(
   String.raw`\$ngettext\(\s*(?:${STRING_LITERAL})\s*,\s*(?:${STRING_LITERAL})`,
   'g'
@@ -38,15 +42,19 @@ function literal(match: RegExpMatchArray, groupOffset: number): string {
   return (raw ?? '').replace(/\\(.)/g, '$1')
 }
 
-/** Every translatable string in a source file: the $gettext argument and both
- *  $ngettext arguments. Exported so the extraction itself can be unit tested. */
+/** Every msgid a source file looks up: the $gettext argument and the singular
+ *  $ngettext argument. Exported so the extraction itself can be unit tested. */
 export function extractCalls(text: string): string[] {
   const out: string[] = []
   for (const m of text.matchAll(GETTEXT)) out.push(literal(m, 1))
-  for (const m of text.matchAll(NGETTEXT)) {
-    out.push(literal(m, 1), literal(m, 4))
-  }
+  for (const m of text.matchAll(NGETTEXT)) out.push(literal(m, 1))
   return out
+}
+
+/** The msgids a file asks for in the plural, which need two forms rather than
+ *  one string. */
+export function extractPluralCalls(text: string): string[] {
+  return [...text.matchAll(NGETTEXT)].map((m) => literal(m, 1))
 }
 
 function sources(dir: string): string[] {
@@ -93,6 +101,25 @@ describe('Spanish translations', () => {
     const orphans = Object.keys(es).filter((msgid) => !used.has(msgid))
     expect(orphans, 'translations with no string in the sources').toEqual([])
   })
+
+  it('give every plural string both of its forms', () => {
+    // A $ngettext msgid translated with a plain string renders the singular for
+    // every count, which in Spanish is a grammatical error rather than a
+    // cosmetic one: "2 contacto seleccionado".
+    const es = (translations as Record<string, Record<string, unknown>>).es
+    const wrong: string[] = []
+
+    for (const file of sources(SRC)) {
+      for (const msgid of extractPluralCalls(readFileSync(file, 'utf8'))) {
+        const entry = es[msgid]
+        if (!Array.isArray(entry) || entry.length !== 2 || entry.some((f) => !f)) {
+          wrong.push(`${relative(SRC, file)}: ${msgid}`)
+        }
+      }
+    }
+
+    expect(wrong, 'plural strings without two Spanish forms').toEqual([])
+  })
 })
 
 describe('extractCalls', () => {
@@ -104,8 +131,14 @@ describe('extractCalls', () => {
     ])
   })
 
-  it('reads both $ngettext arguments', () => {
-    expect(extractCalls("$ngettext('one dog', 'many dogs', n)")).toEqual(['one dog', 'many dogs'])
+  it('reads the singular of an $ngettext call, which is the lookup key', () => {
+    expect(extractCalls("$ngettext('one dog', 'many dogs', n)")).toEqual(['one dog'])
+  })
+
+  it('reports the plural calls separately, so their two forms can be checked', () => {
+    expect(extractPluralCalls("$gettext('x') $ngettext('one dog', 'many dogs', n)")).toEqual([
+      'one dog'
+    ])
   })
 
   it('unescapes a quote inside a msgid', () => {

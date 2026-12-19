@@ -298,11 +298,7 @@
     <!-- Groups + people -->
     <template v-else>
       <!-- Group cards (KIND:group): a container of members, not a person -->
-      <section
-        v-if="filteredGroups.length"
-        class="groups-section"
-        :aria-label="$gettext('Groups')"
-      >
+      <section v-if="filteredGroups.length" class="groups-section" :aria-label="$gettext('Groups')">
         <h2 class="groups-title">{{ $gettext('Groups') }}</h2>
         <ul class="groups-list">
           <li v-for="group in filteredGroups" :key="group.uid" class="group-item">

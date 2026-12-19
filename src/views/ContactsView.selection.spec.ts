@@ -165,7 +165,7 @@ describe('ContactsView - bulk delete', () => {
     await deleteButton!.trigger('click')
 
     expect(wrapper.find('.oc-modal').exists()).toBe(true)
-    await wrapper.find('.oc-modal-confirm').trigger('click')
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
     await flushPromises()
 
     const items = (impl.deleteContactsBatch as ReturnType<typeof vi.fn>).mock.calls[0][0]
@@ -194,7 +194,7 @@ describe('ContactsView - bulk delete', () => {
       .findAll('.selection-bar button')
       .find((b) => b.text().includes('Delete'))!
       .trigger('click')
-    await wrapper.find('.oc-modal-confirm').trigger('click')
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
     await flushPromises()
 
     // The succeeded one is gone, the failed one is still there and still selected.
