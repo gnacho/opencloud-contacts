@@ -50,7 +50,9 @@ describe('contactToVCard', () => {
       makeContact({
         emails: [{ value: 'jane@example.com', type: 'WORK,INTERNET' }],
         phones: [{ value: '+49 123', type: 'CELL' }],
-        addresses: [{ street: 'Main St 1', city: 'Berlin', postalCode: '10115', country: 'DE', type: 'HOME' }],
+        addresses: [
+          { street: 'Main St 1', city: 'Berlin', postalCode: '10115', country: 'DE', type: 'HOME' }
+        ],
         websites: ['https://example.com'],
         birthday: '1990-04-03'
       })
@@ -103,7 +105,7 @@ describe('contactToVCard', () => {
         organization: 'ACME',
         department: 'Engineering',
         custom1: 'foo',
-        custom3: 'bar',
+        custom3: 'bar'
       })
     )
 
@@ -127,21 +129,28 @@ describe('contactToVCard + parseVCard roundtrip', () => {
       title: 'Engineer',
       emails: [
         { value: 'jane@work.com', type: 'WORK' },
-        { value: 'jane@home.com', type: 'HOME' },
+        { value: 'jane@home.com', type: 'HOME' }
       ],
       phones: [
         { value: '+49123', type: 'CELL' },
-        { value: '+49456', type: 'WORK' },
+        { value: '+49456', type: 'WORK' }
       ],
       addresses: [
-        { street: 'Main St 1\nApt 2', city: 'Berlin', region: 'BE', postalCode: '10115', country: 'DE', type: 'HOME' },
+        {
+          street: 'Main St 1\nApt 2',
+          city: 'Berlin',
+          region: 'BE',
+          postalCode: '10115',
+          country: 'DE',
+          type: 'HOME'
+        }
       ],
       websites: ['https://example.com'],
       birthday: '1990-04-03',
       categories: ['Alle', 'Friends'],
       custom1: 'alpha',
       custom2: 'beta',
-      note: 'Line 1\nLine 2',
+      note: 'Line 1\nLine 2'
     })
 
     const vcard = contactToVCard(original)
@@ -169,7 +178,10 @@ describe('contactToVCard + parseVCard roundtrip', () => {
 
 describe('contactToVCard property injection', () => {
   const propertyNames = (vcard: string) =>
-    vcard.split('\r\n').filter((l) => !l.startsWith(' ')).map((l) => l.split(/[;:]/)[0])
+    vcard
+      .split('\r\n')
+      .filter((l) => !l.startsWith(' '))
+      .map((l) => l.split(/[;:]/)[0])
 
   it('escapes newlines in the UID', () => {
     const vcard = contactToVCard(makeContact({ uid: 'abc\nX-EVIL:1' }))

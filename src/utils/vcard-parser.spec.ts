@@ -5,7 +5,15 @@ import { contactToVCard } from './vcard-builder'
 describe('parseVCard', () => {
   it('parses a minimal contact', () => {
     const contact = parseVCard(
-      ['BEGIN:VCARD', 'VERSION:3.0', 'UID:abc-123', 'FN:Jane Doe', 'N:Doe;Jane;;;', 'EMAIL:jane@example.com', 'END:VCARD'].join('\r\n'),
+      [
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'UID:abc-123',
+        'FN:Jane Doe',
+        'N:Doe;Jane;;;',
+        'EMAIL:jane@example.com',
+        'END:VCARD'
+      ].join('\r\n'),
       'fallback-id'
     )
 
@@ -59,16 +67,34 @@ describe('parseVCard', () => {
 
   it('accepts inline base64 photos and rejects external photo URIs', () => {
     const base64Contact = parseVCard(
-      ['BEGIN:VCARD', 'VERSION:3.0', 'FN:Jane Doe', 'PHOTO;ENCODING=BASE64;TYPE=JPEG:AAABBB', 'END:VCARD'].join('\r\n'),
+      [
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'FN:Jane Doe',
+        'PHOTO;ENCODING=BASE64;TYPE=JPEG:AAABBB',
+        'END:VCARD'
+      ].join('\r\n'),
       'fallback-id'
     )
     const dataUriContact = parseVCard(
-      ['BEGIN:VCARD', 'VERSION:3.0', 'FN:Jane Doe', 'PHOTO;VALUE=URI:data:image/png;base64,CCCDDD', 'END:VCARD'].join('\r\n'),
+      [
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'FN:Jane Doe',
+        'PHOTO;VALUE=URI:data:image/png;base64,CCCDDD',
+        'END:VCARD'
+      ].join('\r\n'),
       'fallback-id'
     )
     // External http URLs must be discarded to prevent third-party tracking
     const externalUriContact = parseVCard(
-      ['BEGIN:VCARD', 'VERSION:3.0', 'FN:Jane Doe', 'PHOTO;VALUE=URI:https://example.com/avatar.jpg', 'END:VCARD'].join('\r\n'),
+      [
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'FN:Jane Doe',
+        'PHOTO;VALUE=URI:https://example.com/avatar.jpg',
+        'END:VCARD'
+      ].join('\r\n'),
       'fallback-id'
     )
 
@@ -79,7 +105,13 @@ describe('parseVCard', () => {
 
   it('uses only the first TYPE value when PHOTO has multiple TYPE tokens', () => {
     const contact = parseVCard(
-      ['BEGIN:VCARD', 'VERSION:3.0', 'FN:Jane Doe', 'PHOTO;ENCODING=BASE64;TYPE=JPEG,PNG:AAABBB', 'END:VCARD'].join('\r\n'),
+      [
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'FN:Jane Doe',
+        'PHOTO;ENCODING=BASE64;TYPE=JPEG,PNG:AAABBB',
+        'END:VCARD'
+      ].join('\r\n'),
       'fallback-id'
     )
     expect(contact.photoUrl).toBe('data:image/jpeg;base64,AAABBB')
@@ -176,7 +208,7 @@ describe('parseVCard — grouped properties', () => {
     'item4.ADR;type=HOME:;;Main St 1;Berlin;;10115;DE',
     'item5.NOTE:Met at the conference',
     'TEL;type=WORK:+34 900 000 000',
-    'END:VCARD',
+    'END:VCARD'
   ].join('\r\n')
 
   it('reads every grouped property', () => {
@@ -208,7 +240,7 @@ describe('parseVCard — grouped properties', () => {
         'FN:Group Test',
         'com.apple.abcdef.TEL;type=CELL:+34 611 222 333',
         'item1.X-ABLabel:_$!<Custom>!$_',
-        'END:VCARD',
+        'END:VCARD'
       ].join('\r\n'),
       'fallback-id'
     )
@@ -299,9 +331,13 @@ describe('parseVCard — repeated parameters', () => {
 describe('parseVCard — vCard 4.0 tel URIs and full ADR', () => {
   it('strips the tel: scheme from a VALUE=uri phone, leaving PREF as no type', () => {
     const contact = parseVCard(
-      ['BEGIN:VCARD', 'VERSION:4.0', 'FN:Jane', 'TEL;PREF=1;VALUE=uri:tel:+34600111222', 'END:VCARD'].join(
-        '\r\n'
-      ),
+      [
+        'BEGIN:VCARD',
+        'VERSION:4.0',
+        'FN:Jane',
+        'TEL;PREF=1;VALUE=uri:tel:+34600111222',
+        'END:VCARD'
+      ].join('\r\n'),
       'fallback-id'
     )
 
@@ -339,7 +375,9 @@ describe('parseVCard — vCard 4.0 tel URIs and full ADR', () => {
         type: 'HOME'
       }
     ])
-    expect(contactToVCard(contact)).toContain('ADR;TYPE=HOME:PO Box 5;Apt 3;Main St 1;Berlin;;10115;DE')
+    expect(contactToVCard(contact)).toContain(
+      'ADR;TYPE=HOME:PO Box 5;Apt 3;Main St 1;Berlin;;10115;DE'
+    )
   })
 
   it('keeps a vCard 3.0 ADR intact through a round-trip', () => {
@@ -353,7 +391,9 @@ describe('parseVCard — vCard 4.0 tel URIs and full ADR', () => {
     const contact = parseVCard(raw, 'fallback-id')
 
     expect(contact.addresses[0]).toMatchObject({ poBox: 'Box 1', extended: 'Floor 2' })
-    expect(contactToVCard(contact)).toContain('ADR;TYPE=WORK:Box 1;Floor 2;Street 3;City;ST;12345;US')
+    expect(contactToVCard(contact)).toContain(
+      'ADR;TYPE=WORK:Box 1;Floor 2;Street 3;City;ST;12345;US'
+    )
   })
 })
 
@@ -454,4 +494,3 @@ describe('parseAddressBookPropfind', () => {
     expect(result).toEqual(['/carddav/users/frank/contacts/'])
   })
 })
-

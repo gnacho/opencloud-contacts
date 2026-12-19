@@ -10,8 +10,10 @@
     "type-check": "vue-tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint . --fix",
-    "format": "prettier --write src/"
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write src/",
+    "format:check": "prettier --check src/"
   },
   "dependencies": {
     "@opencloud-eu/extension-sdk": "^8.0.0",
@@ -21,7 +23,11 @@
     "vue-router": "^5.3.1"
   },
   "devDependencies": {
+    "@opencloud-eu/eslint-config": "^9.0.0",
+    "@opencloud-eu/prettier-config": "^9.0.0",
     "@opencloud-eu/tsconfig": "^8.0.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
     "typescript": "^6.0.3",
     "vite": "^8.3.2",
     "vitest": "^5.0.3",

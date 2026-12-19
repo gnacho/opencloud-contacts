@@ -7,7 +7,7 @@ describe('parseThunderbirdCSV', () => {
   it('parses comma-separated Thunderbird CSV', () => {
     const csv = [
       'First Name,Last Name,Display Name,Primary Email',
-      'John,Doe,John Doe,john@example.com',
+      'John,Doe,John Doe,john@example.com'
     ].join('\r\n')
     const contacts = parseThunderbirdCSV(csv)
     expect(contacts).toHaveLength(1)
@@ -18,7 +18,7 @@ describe('parseThunderbirdCSV', () => {
   it('parses semicolon-separated CSV (German Thunderbird locale)', () => {
     const csv = [
       'Vorname;Nachname;Anzeigename;Primäre E-Mail-Adresse',
-      'Hans;Müller;Hans Müller;hans@example.de',
+      'Hans;Müller;Hans Müller;hans@example.de'
     ].join('\r\n')
     const contacts = parseThunderbirdCSV(csv)
     expect(contacts).toHaveLength(1)
@@ -27,11 +27,9 @@ describe('parseThunderbirdCSV', () => {
   })
 
   it('skips rows with no identifying data', () => {
-    const csv = [
-      'First Name,Last Name,Primary Email',
-      ',,',
-      'Jane,Doe,jane@example.com',
-    ].join('\r\n')
+    const csv = ['First Name,Last Name,Primary Email', ',,', 'Jane,Doe,jane@example.com'].join(
+      '\r\n'
+    )
     const contacts = parseThunderbirdCSV(csv)
     expect(contacts).toHaveLength(1)
     expect(contacts[0].firstName).toBe('Jane')
@@ -45,12 +43,22 @@ describe('csvContactToVCard', () => {
   })
 
   it('serializes department into ORG field', () => {
-    const { vcard } = csvContactToVCard({ ...emptyContact(), firstName: 'A', organization: 'ACME', department: 'IT' })
+    const { vcard } = csvContactToVCard({
+      ...emptyContact(),
+      firstName: 'A',
+      organization: 'ACME',
+      department: 'IT'
+    })
     expect(vcard).toContain('ORG:ACME;IT')
   })
 
   it('serializes custom fields as X-CUSTOMn', () => {
-    const { vcard } = csvContactToVCard({ ...emptyContact(), firstName: 'A', custom1: 'foo', custom3: 'bar' })
+    const { vcard } = csvContactToVCard({
+      ...emptyContact(),
+      firstName: 'A',
+      custom1: 'foo',
+      custom3: 'bar'
+    })
     expect(vcard).toContain('X-CUSTOM1:foo')
     expect(vcard).toContain('X-CUSTOM3:bar')
   })
@@ -73,7 +81,13 @@ describe('csvContactToVCard', () => {
   })
 
   it('ignores a non-numeric birth year instead of injecting it', () => {
-    const c = { ...emptyContact(), firstName: 'A', birthYear: '1990\r\nX-EVIL:1', birthMonth: '4', birthDay: '3' }
+    const c = {
+      ...emptyContact(),
+      firstName: 'A',
+      birthYear: '1990\r\nX-EVIL:1',
+      birthMonth: '4',
+      birthDay: '3'
+    }
     const { vcard } = csvContactToVCard(c)
     expect(vcard).not.toContain('BDAY')
     expect(vcard).not.toContain('X-EVIL')
@@ -82,16 +96,42 @@ describe('csvContactToVCard', () => {
 
 function emptyContact() {
   return {
-    firstName: '', lastName: '', displayName: '', nickname: '',
-    email1: '', email2: '',
-    telWork: '', telHome: '', fax: '', pager: '', mobile: '',
-    homeStreet: '', homeStreet2: '', homeCity: '', homeState: '', homeZip: '', homeCountry: '',
-    workStreet: '', workStreet2: '', workCity: '', workState: '', workZip: '', workCountry: '',
-    title: '', department: '', organization: '',
-    website1: '', website2: '',
-    birthYear: '', birthMonth: '', birthDay: '',
-    custom1: '', custom2: '', custom3: '', custom4: '',
-    notes: '',
+    firstName: '',
+    lastName: '',
+    displayName: '',
+    nickname: '',
+    email1: '',
+    email2: '',
+    telWork: '',
+    telHome: '',
+    fax: '',
+    pager: '',
+    mobile: '',
+    homeStreet: '',
+    homeStreet2: '',
+    homeCity: '',
+    homeState: '',
+    homeZip: '',
+    homeCountry: '',
+    workStreet: '',
+    workStreet2: '',
+    workCity: '',
+    workState: '',
+    workZip: '',
+    workCountry: '',
+    title: '',
+    department: '',
+    organization: '',
+    website1: '',
+    website2: '',
+    birthYear: '',
+    birthMonth: '',
+    birthDay: '',
+    custom1: '',
+    custom2: '',
+    custom3: '',
+    custom4: '',
+    notes: ''
   }
 }
 

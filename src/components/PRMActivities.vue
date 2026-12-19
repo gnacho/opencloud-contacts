@@ -1,6 +1,5 @@
 <template>
   <div class="prm-activities">
-
     <form class="prm-activity-form" @submit.prevent="submit">
       <select v-model="form.kind" class="oc-text-input prm-kind" :aria-label="$gettext('Kind')">
         <option value="call">{{ $gettext('Call') }}</option>
@@ -16,11 +15,18 @@
         class="oc-text-input prm-grow"
         :placeholder="$gettext('What did you talk about?')"
       />
-      <input v-model="form.date" type="date" class="oc-text-input prm-day" :aria-label="$gettext('When')" />
+      <input
+        v-model="form.date"
+        type="date"
+        class="oc-text-input prm-day"
+        :aria-label="$gettext('When')"
+      />
       <oc-button type="submit" appearance="filled" :disabled="!form.summary.trim() || busy">
         {{ editingId ? $gettext('Save') : $gettext('Log it') }}
       </oc-button>
-      <oc-button v-if="editingId" appearance="raw" @click="cancel">{{ $gettext('Cancel') }}</oc-button>
+      <oc-button v-if="editingId" appearance="raw" @click="cancel">{{
+        $gettext('Cancel')
+      }}</oc-button>
       <!-- The long form only appears once there is something to detail, so
            logging a quick call stays a single line. -->
       <textarea
@@ -52,14 +58,18 @@
         </oc-button>
       </li>
     </ul>
-
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { dateInputToUnix, formatInstant, formatInstantLong, unixToDateInput } from '../utils/prm-format'
+import {
+  dateInputToUnix,
+  formatInstant,
+  formatInstantLong,
+  unixToDateInput
+} from '../utils/prm-format'
 import type { ActivityInput, ActivityKind, PRMActivity } from '../types/prm'
 
 const props = defineProps<{ activities: PRMActivity[]; busy?: boolean }>()
@@ -153,7 +163,8 @@ function submit() {
 }
 
 function remove(activity: PRMActivity) {
-  if (!window.confirm($gettext('Delete the interaction "%{label}"?', { label: activity.summary }))) return
+  if (!window.confirm($gettext('Delete the interaction "%{label}"?', { label: activity.summary })))
+    return
   emit('remove', activity.id)
 }
 </script>

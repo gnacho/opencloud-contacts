@@ -153,7 +153,9 @@ export function usePRM() {
     if (!timelineCursor.value || timelineLoading.value) return
     timelineLoading.value = true
     try {
-      const page = await guard(() => api().timeline(book, contact, timelineCursor.value, TIMELINE_PAGE))
+      const page = await guard(() =>
+        api().timeline(book, contact, timelineCursor.value, TIMELINE_PAGE)
+      )
       if (page) {
         timeline.value = [...timeline.value, ...page.entries]
         timelineCursor.value = page.next
@@ -233,35 +235,47 @@ export function usePRM() {
     load,
     loadMoreTimeline,
 
-    addNote: (input: NoteInput) => mutate(() => api().createNote(book, contact, input), reloadNotes),
-    editNote: (id: number, input: NoteInput) => mutate(() => api().updateNote(id, input), reloadNotes),
+    addNote: (input: NoteInput) =>
+      mutate(() => api().createNote(book, contact, input), reloadNotes),
+    editNote: (id: number, input: NoteInput) =>
+      mutate(() => api().updateNote(id, input), reloadNotes),
     removeNote: (id: number) => mutate(() => api().deleteNote(id), reloadNotes),
 
-    addDate: (input: DateInput) => mutate(() => api().createDate(book, contact, input), reloadDates),
-    editDate: (id: number, input: DateInput) => mutate(() => api().updateDate(id, input), reloadDates),
+    addDate: (input: DateInput) =>
+      mutate(() => api().createDate(book, contact, input), reloadDates),
+    editDate: (id: number, input: DateInput) =>
+      mutate(() => api().updateDate(id, input), reloadDates),
     removeDate: (id: number) => mutate(() => api().deleteDate(id), reloadDates),
 
-    addReminder: (input: ReminderInput) => mutate(() => api().createReminder(book, contact, input), reloadReminders),
-    editReminder: (id: number, input: ReminderInput) => mutate(() => api().updateReminder(id, input), reloadReminders),
+    addReminder: (input: ReminderInput) =>
+      mutate(() => api().createReminder(book, contact, input), reloadReminders),
+    editReminder: (id: number, input: ReminderInput) =>
+      mutate(() => api().updateReminder(id, input), reloadReminders),
     removeReminder: (id: number) => mutate(() => api().deleteReminder(id), reloadReminders),
     dismissReminder: (id: number) => mutate(() => api().dismissReminder(id), reloadReminders),
 
-    addActivity: (input: ActivityInput) => mutate(() => api().createActivity(book, contact, input), reloadActivities),
-    editActivity: (id: number, input: ActivityInput) => mutate(() => api().updateActivity(id, input), reloadActivities),
+    addActivity: (input: ActivityInput) =>
+      mutate(() => api().createActivity(book, contact, input), reloadActivities),
+    editActivity: (id: number, input: ActivityInput) =>
+      mutate(() => api().updateActivity(id, input), reloadActivities),
     removeActivity: (id: number) => mutate(() => api().deleteActivity(id), reloadActivities),
 
-    addTask: (input: TaskInput) => mutate(() => api().createTask(book, contact, input), reloadTasks),
-    editTask: (id: number, input: TaskInput) => mutate(() => api().updateTask(id, input), reloadTasks),
+    addTask: (input: TaskInput) =>
+      mutate(() => api().createTask(book, contact, input), reloadTasks),
+    editTask: (id: number, input: TaskInput) =>
+      mutate(() => api().updateTask(id, input), reloadTasks),
     removeTask: (id: number) => mutate(() => api().deleteTask(id), reloadTasks),
     /** Mark a task done or open again; the module stores it as a timestamp. */
-    toggleTask: (task: PRMTask) => mutate(
-      () => api().updateTask(task.id, {
-        title: task.title,
-        description: task.description,
-        due_at: task.due_at,
-        completed_at: task.completed_at ? null : Math.floor(Date.now() / 1000)
-      }),
-      reloadTasks
-    )
+    toggleTask: (task: PRMTask) =>
+      mutate(
+        () =>
+          api().updateTask(task.id, {
+            title: task.title,
+            description: task.description,
+            due_at: task.due_at,
+            completed_at: task.completed_at ? null : Math.floor(Date.now() / 1000)
+          }),
+        reloadTasks
+      )
   }
 }

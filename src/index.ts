@@ -1,6 +1,5 @@
 import {
   defineWebApplication,
-  ApplicationSetupOptions,
   Extension,
   AppMenuItemExtension,
   AppNavigationItem
@@ -14,7 +13,7 @@ import { APP_ID } from './config'
 import translations from '../l10n/translations.json'
 
 export default defineWebApplication({
-  setup(args) {
+  setup() {
     const { $gettext } = useGettext()
 
     const appInfo = {
@@ -49,7 +48,7 @@ export default defineWebApplication({
       }
     ]
 
-    const extensions = ({ applicationConfig }: ApplicationSetupOptions) => {
+    const extensions = () => {
       return computed<Extension[]>(() => {
         const menuItems: AppMenuItemExtension[] = [
           {
@@ -81,7 +80,7 @@ export default defineWebApplication({
       routes,
       navItems,
       translations,
-      extensions: extensions(args)
+      extensions: extensions()
     }
   }
 })

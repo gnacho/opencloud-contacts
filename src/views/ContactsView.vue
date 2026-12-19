@@ -143,18 +143,10 @@
     </div>
 
     <!-- New contact dialog -->
-    <new-contact-dialog
-      v-if="showNew"
-      @close="showNew = false"
-      @created="onCreated"
-    />
+    <new-contact-dialog v-if="showNew" @close="showNew = false" @created="onCreated" />
 
     <!-- Import dialog -->
-    <import-dialog
-      v-if="showImport"
-      @close="showImport = false"
-      @done="onImportDone"
-    />
+    <import-dialog v-if="showImport" @close="showImport = false" @done="onImportDone" />
 
     <!-- Duplicates dialog -->
     <duplicates-dialog
@@ -176,10 +168,19 @@
       @confirm="deleteAll"
     >
       <template #content>
-        <p>{{ $gettext('This will permanently delete all %{n} contacts. This cannot be undone.', { n: contacts.length }) }}</p>
+        <p>
+          {{
+            $gettext('This will permanently delete all %{n} contacts. This cannot be undone.', {
+              n: contacts.length
+            })
+          }}
+        </p>
         <div v-if="deleting" class="delete-progress">
           <div class="progress-bar">
-            <div class="progress-fill" :style="{ width: deleteTotal ? (deleteDone / deleteTotal * 100) + '%' : '0%' }" />
+            <div
+              class="progress-fill"
+              :style="{ width: deleteTotal ? (deleteDone / deleteTotal) * 100 + '%' : '0%' }"
+            />
           </div>
           <p class="progress-label">{{ deleteDone }} / {{ deleteTotal }}</p>
         </div>
@@ -214,12 +215,7 @@
     </div>
 
     <!-- Card grid -->
-    <div
-      v-else-if="viewMode === 'cards'"
-      class="contacts-cards"
-      role="list"
-      aria-label="Contacts"
-    >
+    <div v-else-if="viewMode === 'cards'" class="contacts-cards" role="list" aria-label="Contacts">
       <article
         v-for="contact in filteredContacts"
         :key="contact.uid"
@@ -230,7 +226,11 @@
         @keyup.enter="openContact(contact)"
       >
         <div class="card-head">
-          <div class="avatar avatar-lg" :style="avatarStyle(contact)" :aria-hidden="!!contact.photoUrl">
+          <div
+            class="avatar avatar-lg"
+            :style="avatarStyle(contact)"
+            :aria-hidden="!!contact.photoUrl"
+          >
             <img
               v-if="contact.photoUrl"
               :src="contact.photoUrl"
@@ -268,7 +268,9 @@
         </div>
 
         <div v-if="contact.categories?.length" class="contact-categories card-categories">
-          <span v-for="cat in contact.categories" :key="cat" class="contact-category-chip">{{ cat }}</span>
+          <span v-for="cat in contact.categories" :key="cat" class="contact-category-chip">{{
+            cat
+          }}</span>
         </div>
       </article>
     </div>
@@ -283,7 +285,13 @@
               v-for="col in columns"
               :key="col.key"
               :class="col.sortable === false ? '' : 'col-sortable'"
-              :aria-sort="col.sortable !== false && sortKey === col.key ? (sortAsc ? 'ascending' : 'descending') : 'none'"
+              :aria-sort="
+                col.sortable !== false && sortKey === col.key
+                  ? sortAsc
+                    ? 'ascending'
+                    : 'descending'
+                  : 'none'
+              "
               @click="col.sortable !== false && setSort(col.key as typeof sortKey)"
             >
               <span class="col-label">
@@ -329,7 +337,9 @@
             <!-- Groups -->
             <td class="col-groups">
               <span v-if="contact.categories?.length" class="contact-categories">
-                <span v-for="cat in contact.categories" :key="cat" class="contact-category-chip">{{ cat }}</span>
+                <span v-for="cat in contact.categories" :key="cat" class="contact-category-chip">{{
+                  cat
+                }}</span>
               </span>
               <span v-else class="text-muted">–</span>
             </td>
@@ -368,9 +378,12 @@
     </div>
 
     <footer class="contacts-footer">
-      © 2026 <a href="https://linux-nerds.org" target="_blank" rel="noopener noreferrer">linux-nerds.org</a> · {{ $gettext('Contacts') }} v{{ appVersion }}
+      © 2026
+      <a href="https://linux-nerds.org" target="_blank" rel="noopener noreferrer"
+        >linux-nerds.org</a
+      >
+      · {{ $gettext('Contacts') }} v{{ appVersion }}
     </footer>
-
   </div>
 </template>
 
@@ -393,7 +406,8 @@ import { findDuplicates } from '../utils/duplicates'
 import type { DuplicateGroup } from '../utils/duplicates'
 
 const { $gettext } = useGettext()
-const { loading, error, loadContacts, updateContactsBatch, deleteAllContacts, discardAppTokens } = useCardDAV()
+const { loading, error, loadContacts, updateContactsBatch, deleteAllContacts, discardAppTokens } =
+  useCardDAV()
 const { contacts, knownGroups, setNavigationList, setContacts } = useContactStore()
 const router = useRouter()
 
@@ -420,13 +434,17 @@ async function setDefaultGroup() {
     }))
 
     const items = updated.map((c) => ({ href: c.href!, vcard: contactToVCard(c), etag: c.etag }))
-    const results = await updateContactsBatch(items, (done) => { groupDone.value = done })
+    const results = await updateContactsBatch(items, (done) => {
+      groupDone.value = done
+    })
 
     // Only apply updates that succeeded on the server
     const succeeded = results.filter((r) => !r.error && !r.conflict)
     const failed = results.filter((r) => r.error)
     const conflicts = results.filter((r) => r.conflict)
-    const byHref = new Map(updated.filter((c) => succeeded.some((r) => r.href === c.href!)).map((c) => [c.href!, c]))
+    const byHref = new Map(
+      updated.filter((c) => succeeded.some((r) => r.href === c.href!)).map((c) => [c.href!, c])
+    )
     const etagByHref = new Map(succeeded.filter((r) => r.etag).map((r) => [r.href, r.etag!]))
     setContacts(
       contacts.value.map((c) => {
@@ -579,7 +597,7 @@ function contactSortValue(c: Contact): string {
 const filteredContacts = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
 
-  let list = q
+  const list = q
     ? contacts.value.filter((c) => {
         return (
           c.displayName.toLowerCase().includes(q) ||
@@ -604,8 +622,16 @@ const filteredContacts = computed(() => {
 /** Consistent color from string */
 function stringToColor(str: string): string {
   const palette = [
-    '#0063BE', '#006F67', '#9B4D00', '#7B2D8B', '#C31F39',
-    '#00647A', '#4A6741', '#7A4700', '#2B5EA7', '#8A3B6B'
+    '#0063BE',
+    '#006F67',
+    '#9B4D00',
+    '#7B2D8B',
+    '#C31F39',
+    '#00647A',
+    '#4A6741',
+    '#7A4700',
+    '#2B5EA7',
+    '#8A3B6B'
   ]
   let hash = 0
   for (let i = 0; i < str.length; i++) {
@@ -963,7 +989,9 @@ watch(
   cursor: pointer;
   background: transparent;
   color: var(--oc-color-text-muted);
-  transition: background 0.12s, color 0.12s;
+  transition:
+    background 0.12s,
+    color 0.12s;
 }
 
 .view-switch-button:hover {
@@ -999,7 +1027,9 @@ watch(
   border: 1px solid var(--oc-color-border);
   border-radius: 0.5rem;
   cursor: pointer;
-  transition: background 0.12s, border-color 0.12s;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
 }
 
 .contact-card:hover,

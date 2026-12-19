@@ -18,6 +18,25 @@ All notable changes to this project will be documented in this file.
   component and fails when a tag does not match the name it was imported
   under, or when a component is imported and never used
 
+### Changed
+- `pnpm lint` and `pnpm format` actually run. Neither eslint nor prettier was
+  installed and there was no configuration for either, so both scripts failed
+  on a clean checkout; they now use the same house setup as the other OpenCloud
+  extensions, ignoring generated code. `lint` reports and `lint:fix` edits,
+  rather than a lint script that silently rewrote files. The findings it had
+  never been able to report are fixed: two pieces of dead code, an unused setup
+  parameter, an `async` function with nothing to await, and a `let` that is
+  never reassigned. `src` is formatted for the first time
+- Tagging a release no longer publishes a mismatched version. The workflow
+  refuses a tag whose version does not match `package.json`, which is where the
+  version in the apps menu comes from; `src/manifest.json` is reduced to the
+  only field the build does not overwrite, because it still declared `0.5.0`
+  while the published app was `0.5.1`
+- Tagging a release no longer publishes without checks. The workflow gained a
+  job that runs lint, formatting, types and tests, and the publishing job
+  depends on it; until now a tag was built and uploaded unconditionally, which
+  is how an empty bundle could have been released
+
 ### Added
 - Relationship panel in the contact detail view: notes, important dates with
   their reminders, logged interactions, tasks and a merged timeline, in the

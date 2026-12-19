@@ -46,7 +46,7 @@ import { ref, computed } from 'vue'
 import { useGettext } from 'vue3-gettext'
 
 const props = defineProps<{
-  modelValue: string   // data URI or empty
+  modelValue: string // data URI or empty
   displayName: string
 }>()
 
@@ -56,8 +56,16 @@ const { $gettext } = useGettext()
 const fileInput = ref<HTMLInputElement | null>(null)
 
 const palette = [
-  '#0063BE', '#006F67', '#9B4D00', '#7B2D8B', '#C31F39',
-  '#00647A', '#4A6741', '#7A4700', '#2B5EA7', '#8A3B6B'
+  '#0063BE',
+  '#006F67',
+  '#9B4D00',
+  '#7B2D8B',
+  '#C31F39',
+  '#00647A',
+  '#4A6741',
+  '#7A4700',
+  '#2B5EA7',
+  '#8A3B6B'
 ]
 
 function stringToColor(str: string): string {
@@ -93,11 +101,15 @@ function onFile(event: Event) {
   const outMime = hasAlpha ? 'image/png' : 'image/jpeg'
 
   const reader = new FileReader()
-  reader.onerror = () => { uploadError.value = $gettext('Could not read file.') }
+  reader.onerror = () => {
+    uploadError.value = $gettext('Could not read file.')
+  }
   reader.onload = (e) => {
     const dataUrl = e.target?.result as string
     const img = new Image()
-    img.onerror = () => { uploadError.value = $gettext('Invalid image file.') }
+    img.onerror = () => {
+      uploadError.value = $gettext('Invalid image file.')
+    }
     img.onload = () => {
       const MAX = 256
       const scale = Math.min(1, MAX / Math.max(img.width, img.height))
@@ -107,7 +119,10 @@ function onFile(event: Event) {
       canvas.width = w
       canvas.height = h
       const ctx = canvas.getContext('2d')
-      if (!ctx) { uploadError.value = $gettext('Could not process image.'); return }
+      if (!ctx) {
+        uploadError.value = $gettext('Could not process image.')
+        return
+      }
       ctx.drawImage(img, 0, 0, w, h)
       emit('update:modelValue', canvas.toDataURL(outMime, 0.9))
     }

@@ -2,7 +2,6 @@
   <!-- Absent backend: the module ships disabled, so rendering nothing at all
        leaves the app a plain address book instead of showing a broken box. -->
   <section v-if="prm.available.value !== false" class="prm-panel">
-
     <header class="prm-panel-head">
       <h2 class="prm-panel-title">
         <oc-icon name="heart-pulse" size="small" />
@@ -33,7 +32,6 @@
     </nav>
 
     <div class="prm-panel-body" role="tabpanel">
-
       <template v-if="active === 'overview'">
         <dl class="prm-facts">
           <div class="prm-fact">
@@ -49,11 +47,7 @@
             <dd>{{ openTaskCount }}</dd>
           </div>
         </dl>
-        <PRMTimeline
-          :entries="recent"
-          :has-more="false"
-          @more="prm.loadMoreTimeline()"
-        />
+        <PRMTimeline :entries="recent" :has-more="false" @more="prm.loadMoreTimeline()" />
       </template>
 
       <PRMTimeline
@@ -113,7 +107,6 @@
         @remove="prm.removeTask"
         @toggle="prm.toggleTask"
       />
-
     </div>
   </section>
 </template>

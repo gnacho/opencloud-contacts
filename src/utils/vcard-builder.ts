@@ -86,7 +86,7 @@ export function contactToVCard(contact: Contact): string {
       : esc(contact.organization ?? '')
     push(`ORG:${orgValue}`)
   }
-  if (contact.title)    push(`TITLE:${esc(contact.title)}`)
+  if (contact.title) push(`TITLE:${esc(contact.title)}`)
   if (contact.nickname) push(`NICKNAME:${esc(contact.nickname)}`)
 
   for (const addr of contact.addresses) {

@@ -15,7 +15,13 @@ describe('contactHref', () => {
 })
 
 describe('isSafeCardDAVPath', () => {
-  it('accepts a contact path', () => expect(isSafeCardDAVPath('/carddav/u1/book/c1.vcf')).toBe(true))
-  it.each(['/auth-app/tokens', '/carddav/%2e%2e/auth-app/tokens', '/carddav/u1/%2E%2E%2Fx', '/carddav/u1/a%2fb', '/carddav/u1/a%5cb'])(
-    'rejects %s', (p) => expect(isSafeCardDAVPath(p)).toBe(false))
+  it('accepts a contact path', () =>
+    expect(isSafeCardDAVPath('/carddav/u1/book/c1.vcf')).toBe(true))
+  it.each([
+    '/auth-app/tokens',
+    '/carddav/%2e%2e/auth-app/tokens',
+    '/carddav/u1/%2E%2E%2Fx',
+    '/carddav/u1/a%2fb',
+    '/carddav/u1/a%5cb'
+  ])('rejects %s', (p) => expect(isSafeCardDAVPath(p)).toBe(false))
 })

@@ -1,6 +1,5 @@
 <template>
   <div class="prm-timeline">
-
     <p v-if="!entries.length" class="prm-empty">{{ $gettext('Nothing has happened yet.') }}</p>
 
     <ol v-else class="prm-track">
@@ -26,7 +25,6 @@
         {{ loading ? $gettext('Loading…') : $gettext('Show older') }}
       </oc-button>
     </div>
-
   </div>
 </template>
 

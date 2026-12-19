@@ -1,6 +1,5 @@
 <template>
   <div class="prm-reminders">
-
     <form class="prm-reminder-form" @submit.prevent="submit">
       <input
         v-model="form.label"
@@ -8,8 +7,17 @@
         class="oc-text-input prm-grow"
         :placeholder="$gettext('What should you be reminded of?')"
       />
-      <input v-model="form.date" type="date" class="oc-text-input prm-day" :aria-label="$gettext('First occurrence')" />
-      <select v-model="form.frequency" class="oc-text-input prm-freq" :aria-label="$gettext('Repeat')">
+      <input
+        v-model="form.date"
+        type="date"
+        class="oc-text-input prm-day"
+        :aria-label="$gettext('First occurrence')"
+      />
+      <select
+        v-model="form.frequency"
+        class="oc-text-input prm-freq"
+        :aria-label="$gettext('Repeat')"
+      >
         <option value="once">{{ $gettext('Once') }}</option>
         <option value="daily">{{ $gettext('Daily') }}</option>
         <option value="weekly">{{ $gettext('Weekly') }}</option>
@@ -28,13 +36,20 @@
       <oc-button type="submit" appearance="filled" :disabled="!canSubmit || busy">
         {{ editingId ? $gettext('Save') : $gettext('Add reminder') }}
       </oc-button>
-      <oc-button v-if="editingId" appearance="raw" @click="cancel">{{ $gettext('Cancel') }}</oc-button>
+      <oc-button v-if="editingId" appearance="raw" @click="cancel">{{
+        $gettext('Cancel')
+      }}</oc-button>
     </form>
 
     <p v-if="!reminders.length" class="prm-empty">{{ $gettext('No reminders yet.') }}</p>
 
     <ul v-else class="prm-list">
-      <li v-for="reminder in sorted" :key="reminder.id" class="prm-reminder" :class="{ 'prm-reminder--due': isDue(reminder) }">
+      <li
+        v-for="reminder in sorted"
+        :key="reminder.id"
+        class="prm-reminder"
+        :class="{ 'prm-reminder--due': isDue(reminder) }"
+      >
         <oc-icon name="alarm" size="small" class="prm-reminder-icon" />
         <div class="prm-reminder-main">
           <span class="prm-reminder-label">{{ reminder.label }}</span>
@@ -56,7 +71,6 @@
         </oc-button>
       </li>
     </ul>
-
   </div>
 </template>
 
@@ -131,11 +145,17 @@ function frequencyLabel(reminder: PRMReminder): string {
     case 'daily':
       return reminder.recur_every === 1 ? $gettext('every day') : $gettext('every %{n} days', { n })
     case 'weekly':
-      return reminder.recur_every === 1 ? $gettext('every week') : $gettext('every %{n} weeks', { n })
+      return reminder.recur_every === 1
+        ? $gettext('every week')
+        : $gettext('every %{n} weeks', { n })
     case 'monthly':
-      return reminder.recur_every === 1 ? $gettext('every month') : $gettext('every %{n} months', { n })
+      return reminder.recur_every === 1
+        ? $gettext('every month')
+        : $gettext('every %{n} months', { n })
     case 'yearly':
-      return reminder.recur_every === 1 ? $gettext('every year') : $gettext('every %{n} years', { n })
+      return reminder.recur_every === 1
+        ? $gettext('every year')
+        : $gettext('every %{n} years', { n })
     default:
       return $gettext('once')
   }
@@ -197,7 +217,8 @@ function submit() {
 }
 
 function remove(reminder: PRMReminder) {
-  if (!window.confirm($gettext('Delete the reminder "%{label}"?', { label: reminder.label }))) return
+  if (!window.confirm($gettext('Delete the reminder "%{label}"?', { label: reminder.label })))
+    return
   emit('remove', reminder.id)
 }
 </script>

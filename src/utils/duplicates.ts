@@ -42,7 +42,10 @@ export function mergeContacts(selected: Contact[]): Contact {
   for (const c of selected) {
     for (const e of c.emails) {
       const key = e.value.toLowerCase()
-      if (!emailsSeen.has(key)) { emailsSeen.add(key); emails.push(e) }
+      if (!emailsSeen.has(key)) {
+        emailsSeen.add(key)
+        emails.push(e)
+      }
     }
   }
 
@@ -51,7 +54,10 @@ export function mergeContacts(selected: Contact[]): Contact {
   for (const c of selected) {
     for (const p of c.phones) {
       const key = p.value.replace(/\D/g, '')
-      if (!phonesSeen.has(key)) { phonesSeen.add(key); phones.push(p) }
+      if (!phonesSeen.has(key)) {
+        phonesSeen.add(key)
+        phones.push(p)
+      }
     }
   }
 
@@ -102,6 +108,6 @@ export function mergeContacts(selected: Contact[]): Contact {
     custom1: first('custom1'),
     custom2: first('custom2'),
     custom3: first('custom3'),
-    custom4: first('custom4'),
+    custom4: first('custom4')
   }
 }
