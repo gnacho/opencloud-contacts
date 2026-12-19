@@ -16,8 +16,38 @@ import translations from '../l10n/translations.json'
 
 const SRC = dirname(fileURLToPath(import.meta.url))
 
-/** Every $gettext('...') in a file, single quoted as the codebase writes them. */
-const CALL = /\$gettext\(\s*'((?:[^'\\]|\\.)*)'/g
+// A single-, double- or backtick-quoted string literal. Backtick literals with
+// `${...}` interpolation are deliberately not matched: a msgid must be a static
+// string the translation file can key on.
+const STRING_LITERAL = String.raw`'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|\`((?:[^\`\\]|\\.)*)\``
+
+// $gettext('one'), with any of the three quote styles.
+const GETTEXT = new RegExp(String.raw`\$gettext\(\s*(?:${STRING_LITERAL})`, 'g')
+
+// $ngettext('one', 'many', n): the singular and the plural are both shown, so
+// both have to exist in the Spanish file.
+const NGETTEXT = new RegExp(
+  String.raw`\$ngettext\(\s*(?:${STRING_LITERAL})\s*,\s*(?:${STRING_LITERAL})`,
+  'g'
+)
+
+/** The msgid captured at `groupOffset`: exactly one of the three quote groups
+ *  (single, double, backtick) is set, and its backslash escapes are undone. */
+function literal(match: RegExpMatchArray, groupOffset: number): string {
+  const raw = match[groupOffset] ?? match[groupOffset + 1] ?? match[groupOffset + 2]
+  return (raw ?? '').replace(/\\(.)/g, '$1')
+}
+
+/** Every translatable string in a source file: the $gettext argument and both
+ *  $ngettext arguments. Exported so the extraction itself can be unit tested. */
+export function extractCalls(text: string): string[] {
+  const out: string[] = []
+  for (const m of text.matchAll(GETTEXT)) out.push(literal(m, 1))
+  for (const m of text.matchAll(NGETTEXT)) {
+    out.push(literal(m, 1), literal(m, 4))
+  }
+  return out
+}
 
 function sources(dir: string): string[] {
   const out: string[] = []
@@ -42,8 +72,7 @@ describe('Spanish translations', () => {
 
     for (const file of sources(SRC)) {
       const text = readFileSync(file, 'utf8')
-      for (const match of text.matchAll(CALL)) {
-        const msgid = match[1].replace(/\\'/g, "'")
+      for (const msgid of extractCalls(text)) {
         if (!es[msgid]) missing.push(`${relative(SRC, file)}: ${msgid}`)
       }
     }
@@ -58,12 +87,31 @@ describe('Spanish translations', () => {
     const es = (translations as Record<string, Record<string, string>>).es
     const used = new Set<string>()
     for (const file of sources(SRC)) {
-      for (const match of readFileSync(file, 'utf8').matchAll(CALL)) {
-        used.add(match[1].replace(/\\'/g, "'"))
-      }
+      for (const msgid of extractCalls(readFileSync(file, 'utf8'))) used.add(msgid)
     }
 
     const orphans = Object.keys(es).filter((msgid) => !used.has(msgid))
     expect(orphans, 'translations with no string in the sources').toEqual([])
+  })
+})
+
+describe('extractCalls', () => {
+  it('reads single-, double- and backtick-quoted $gettext arguments', () => {
+    expect(extractCalls('$gettext(\'one\') $gettext("two") $gettext(`three`)')).toEqual([
+      'one',
+      'two',
+      'three'
+    ])
+  })
+
+  it('reads both $ngettext arguments', () => {
+    expect(extractCalls("$ngettext('one dog', 'many dogs', n)")).toEqual([
+      'one dog',
+      'many dogs'
+    ])
+  })
+
+  it('unescapes a quote inside a msgid', () => {
+    expect(extractCalls(String.raw`$gettext('Don\'t stop')`)).toEqual(["Don't stop"])
   })
 })

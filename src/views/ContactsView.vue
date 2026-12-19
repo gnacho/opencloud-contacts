@@ -419,7 +419,7 @@ const settingGroup = ref(false)
 const groupDone = ref(0)
 const groupTotal = ref(0)
 const groupError = ref<string | null>(null)
-const bulkGroup = ref('Alle')
+const bulkGroup = ref($gettext('All'))
 
 const contactsWithoutGroup = computed(() =>
   contacts.value.filter((c) => !c.categories?.length && c.href)

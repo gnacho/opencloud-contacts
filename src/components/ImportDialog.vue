@@ -191,7 +191,9 @@ async function startImport() {
 
   try {
     const group = defaultGroup.value.trim() || undefined
-    const items = parsedContacts.value.map((csvContact) => csvContactToVCard(csvContact, group))
+    const items = parsedContacts.value.map((csvContact) =>
+      csvContactToVCard(csvContact, group, $gettext)
+    )
 
     const results = await putContactsBatch(items, (done) => {
       doneCount.value = done

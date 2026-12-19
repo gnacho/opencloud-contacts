@@ -7,6 +7,13 @@
  * them back, so categories and phone types without a Thunderbird column
  * survive a round-trip. The photo is not exportable to CSV (no column can
  * carry binary data sanely); the vCard remains the lossless format.
+ *
+ * The header strings are a FILE FORMAT, not UI: Thunderbird keys on these
+ * exact German words to map columns when it re-imports the file, so they are
+ * intentionally left untranslated (the app's own UI is localised, the file it
+ * writes is not). Translating "Vorname" would break the round-trip with a
+ * German Thunderbird install and buys nothing for a Spanish one, which is why
+ * the i18n parity gate must never flag them.
  */
 
 import type { Contact } from '../types/contact'

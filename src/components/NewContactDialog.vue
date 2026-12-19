@@ -249,7 +249,7 @@ const form = reactive({
   phones: [] as { value: string; type: string }[],
   birthday: '',
   websites: [] as string[],
-  categories: ['Alle'] as string[],
+  categories: [$gettext('All')] as string[],
   note: '',
   photoUrl: ''
 })
@@ -276,7 +276,7 @@ async function save() {
     [form.firstName, form.lastName].filter(Boolean).join(' ') ||
     form.organization.trim() ||
     form.emails[0]?.value.trim() ||
-    'Unknown'
+    $gettext('Unknown')
 
   const newContact: Contact = {
     uid,

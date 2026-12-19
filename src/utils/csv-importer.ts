@@ -1,4 +1,5 @@
 import { newUid } from './uid'
+import type { Translate } from './relationship-labels'
 
 /**
  * Thunderbird CSV import (German + English column headers)
@@ -390,7 +391,8 @@ function foldLine(line: string): string {
 
 export function csvContactToVCard(
   c: CsvContact,
-  defaultCategory?: string
+  defaultCategory: string | undefined,
+  $gettext: Translate
 ): { uid: string; vcard: string } {
   const uid = newUid()
   const out: string[] = ['BEGIN:VCARD', 'VERSION:3.0', `UID:${uid}`]
@@ -401,7 +403,7 @@ export function csvContactToVCard(
     [c.firstName, c.lastName].filter(Boolean).join(' ') ||
     c.organization ||
     c.email1 ||
-    'Unknown'
+    $gettext('Unknown')
   push(`FN:${escapeVCard(fn)}`)
   push(`N:${escapeVCard(c.lastName)};${escapeVCard(c.firstName)};;;`)
 
