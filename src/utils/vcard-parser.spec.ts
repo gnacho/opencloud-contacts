@@ -396,6 +396,50 @@ describe('parseVCard — vCard 4.0 tel URIs and full ADR', () => {
   })
 })
 
+describe('parseVCard - unknown parameters are not value types (issue #49)', () => {
+  it('does not treat LABEL, MEDIATYPE, ALTID, SORT-AS or PID as the type', () => {
+    const contact = parseVCard(
+      [
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'FN:Jane Doe',
+        'ADR;LABEL="Work address":;;Main St 1;Berlin;;10115;DE',
+        'TEL;MEDIATYPE=audio/basic:+49 123',
+        'EMAIL;ALTID=2:jane@example.com',
+        'TEL;SORT-AS="Doe":+49 456',
+        'EMAIL;PID=1.1:john@example.com',
+        'UID:unknown-params-001',
+        'END:VCARD'
+      ].join('\r\n'),
+      'fallback-id'
+    )
+
+    expect(contact.addresses[0].type).toBeUndefined()
+    expect(contact.phones[0].type).toBeUndefined()
+    expect(contact.emails[0].type).toBeUndefined()
+    expect(contact.phones[1].type).toBeUndefined()
+    expect(contact.emails[1].type).toBeUndefined()
+  })
+
+  it('still resolves real bare-flag types and never writes the unknown parameter as TYPE', () => {
+    const raw = [
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Jane Doe',
+      'ADR;LABEL="Work":;;Main St 1;Berlin;;10115;DE',
+      'TEL;CELL:+49 123',
+      'END:VCARD'
+    ].join('\r\n')
+    const contact = parseVCard(raw, 'fallback-id')
+    const rebuilt = contactToVCard(contact)
+
+    expect(contact.addresses[0].type).toBeUndefined() // LABEL is not a type
+    expect(contact.phones[0].type).toBe('CELL')
+    expect(rebuilt).not.toContain('TYPE=LABEL')
+    expect(rebuilt).toContain('TEL;TYPE=CELL:+49 123')
+  })
+})
+
 describe('parseCardDAVReport', () => {
   it('extracts href, etag and vcard payloads from namespaced report XML', () => {
     const xml = `
