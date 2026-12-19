@@ -74,6 +74,29 @@ describe('NewContactDialog', () => {
     expect(vcard).toContain('N:Pérez;Ana;;;')
   })
 
+  it('files the contact under no group at all', async () => {
+    // A group name is data, not interface: a translated default writes
+    // CATEGORIES:Todos on a Spanish install and CATEGORIES:All on an English
+    // one, for the same contact, and that value travels to every other client
+    // through the vCard. CardDAV requires no group, so the default is none and
+    // the user adds one deliberately.
+    const wrapper = mountWithGettext(NewContactDialog)
+    await fill(wrapper, 'First name', 'Ana')
+
+    await confirm(wrapper).trigger('click')
+    await vi.waitUntil(() => putContact.mock.calls.length > 0, { timeout: 2000 })
+
+    const [, vcard] = putContact.mock.calls[0] as unknown as [string, string]
+    expect(vcard).not.toContain('CATEGORIES')
+  })
+
+  it('offers no prefilled group row, so nothing is written by inaction', () => {
+    // The group repeater renders one input per entry in the form, so a default
+    // entry is also a visible row the user has to notice and delete.
+    const wrapper = mountWithGettext(NewContactDialog)
+    expect(wrapper.findAll('input[list="known-groups-new"]')).toHaveLength(0)
+  })
+
   it('reports a failed write instead of pretending the contact exists', async () => {
     putContact.mockRejectedValueOnce(new Error('507 Insufficient Storage'))
     const wrapper = mountWithGettext(NewContactDialog)
