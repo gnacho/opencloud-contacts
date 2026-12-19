@@ -275,7 +275,7 @@
       v-if="error"
       class="contacts-error"
       :title="$gettext('Could not load contacts')"
-      :text="error"
+      :text="errorMessage"
     />
 
     <!-- Loading -->
@@ -551,6 +551,7 @@ import { useContactStore } from '../composables/useContactStore'
 import { contactToVCard } from '../utils/vcard-builder'
 import { mailtoHref, telHref } from '../utils/links'
 import { exportContactsToCSV } from '../utils/csv-exporter'
+import { cardDAVMessage } from '../utils/carddav-error'
 import ImportDialog from '../components/ImportDialog.vue'
 import NewContactDialog from '../components/NewContactDialog.vue'
 import DuplicatesDialog from '../components/DuplicatesDialog.vue'
@@ -584,6 +585,11 @@ const {
   setContacts
 } = useContactStore()
 const router = useRouter()
+
+// The composable reports the error itself, not a sentence: what a 403 or a 507
+// should say depends on the language the app is running in, which only a
+// component knows.
+const errorMessage = computed(() => (error.value ? cardDAVMessage(error.value, $gettext) : ''))
 
 const settingGroup = ref(false)
 const groupDone = ref(0)
@@ -748,7 +754,7 @@ async function deleteAll() {
     showDeleteAll.value = false
   } catch (err) {
     // Do not clear local store — server state is uncertain
-    deleteError.value = err instanceof Error ? err.message : String(err)
+    deleteError.value = cardDAVMessage(err, $gettext)
   } finally {
     deleting.value = false
   }
@@ -877,7 +883,7 @@ async function deleteSelected() {
       showDeleteSelected.value = false
     }
   } catch (err) {
-    selectedError.value = err instanceof Error ? err.message : String(err)
+    selectedError.value = cardDAVMessage(err, $gettext)
   } finally {
     deletingSelected.value = false
   }

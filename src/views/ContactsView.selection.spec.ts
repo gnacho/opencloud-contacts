@@ -9,6 +9,7 @@ import { ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 
 import { mountWithGettext } from '../test-utils/mount'
+import { CardDAVError } from '../utils/carddav-error'
 import { useContactStore } from '../composables/useContactStore'
 import type { Contact } from '../types/contact'
 
@@ -43,7 +44,8 @@ function person(uid: string, over: Partial<Contact> = {}): Contact {
 function fakeCardDAV(over: Record<string, unknown> = {}) {
   return {
     loading: ref<boolean>(false),
-    error: ref<string | null>(null),
+    // The error itself, not a sentence: the view picks the wording.
+    error: ref<unknown>(null),
     loadContacts: vi.fn(),
     updateContactsBatch: vi.fn(),
     deleteAllContacts: vi.fn(),
@@ -313,5 +315,47 @@ describe('ContactsView - counts in Spanish', () => {
     await deleteSelection(wrapper)
 
     expect(wrapper.find('.delete-error').text()).toBe('No se han podido eliminar 2 contactos.')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Issue #73: a failed load used to put `err.message` on screen, so a Spanish
+// user read "PROPFIND failed: 403 Forbidden". The composable now reports the
+// error and the view says what it means, in the language it is running in.
+//
+// Asserted on the `text` attribute rather than on rendered text: the real
+// OcInfoDrop keeps its text behind a toggle, so what this view controls - and
+// all it controls - is the sentence it hands over.
+// ---------------------------------------------------------------------------
+
+describe('ContactsView - what a failed load says', () => {
+  const failWith = async (err: unknown) => {
+    const impl = carddav.impl as ReturnType<typeof fakeCardDAV>
+    const wrapper = mountWithGettext(ContactsView, undefined, { language: 'es' })
+    impl.error.value = err
+    await wrapper.vm.$nextTick()
+    return wrapper
+  }
+
+  it('translates the status instead of quoting the request', async () => {
+    const wrapper = await failWith(new CardDAVError('PROPFIND', 403, 'Forbidden'))
+
+    const drop = wrapper.find('.contacts-error')
+    expect(drop.exists()).toBe(true)
+    expect(drop.attributes('text')).toBe('El servidor lo ha rechazado: no tienes permiso para eso.')
+    expect(drop.attributes('text')).not.toContain('PROPFIND')
+  })
+
+  it('keeps a message meant for the console off the screen', async () => {
+    // One of useCardDAV's guard rails: a discovery response pointing at another
+    // origin. Nothing a user can act on, and it names a host it should not.
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = await failWith(
+      new Error('Rejected CardDAV URL with unexpected origin: https://evil.example')
+    )
+
+    const text = wrapper.find('.contacts-error').attributes('text')
+    expect(text).toBe('Algo ha fallado. Los detalles están en la consola del navegador.')
+    expect(text).not.toContain('evil.example')
   })
 })

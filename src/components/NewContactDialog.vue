@@ -244,6 +244,7 @@ import { useCardDAV } from '../composables/useCardDAV'
 import { useContactStore } from '../composables/useContactStore'
 import { contactToVCard } from '../utils/vcard-builder'
 import { newUid } from '../utils/uid'
+import { cardDAVMessage } from '../utils/carddav-error'
 import type { Contact } from '../types/contact'
 import AvatarUpload from './AvatarUpload.vue'
 
@@ -334,7 +335,7 @@ async function save() {
 
     emit('created', stored)
   } catch (err) {
-    saveError.value = err instanceof Error ? err.message : String(err)
+    saveError.value = cardDAVMessage(err, $gettext)
   } finally {
     saving.value = false
   }

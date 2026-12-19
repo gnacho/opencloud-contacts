@@ -83,6 +83,7 @@ import { useCardDAV } from '../composables/useCardDAV'
 import { useContactStore } from '../composables/useContactStore'
 import { collectionHrefOf } from '../utils/carddav-url'
 import { contactsToVCardFile } from '../utils/vcard-file'
+import { cardDAVMessage } from '../utils/carddav-error'
 import type { AddressBook } from '../types/contact'
 
 const emit = defineEmits<{ (e: 'close'): void }>()
@@ -123,7 +124,7 @@ async function create() {
     newName.value = ''
     await loadContacts()
   } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err)
+    error.value = cardDAVMessage(err, $gettext)
   } finally {
     busy.value = false
   }
@@ -144,7 +145,7 @@ async function rename(book: AddressBook) {
     renaming.value = null
     await loadContacts()
   } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err)
+    error.value = cardDAVMessage(err, $gettext)
   } finally {
     busy.value = false
   }
@@ -172,7 +173,7 @@ async function remove(book: AddressBook) {
     await deleteAddressBook(book.href)
     await loadContacts()
   } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err)
+    error.value = cardDAVMessage(err, $gettext)
   } finally {
     busy.value = false
   }

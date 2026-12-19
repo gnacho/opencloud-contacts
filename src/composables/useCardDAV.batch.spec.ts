@@ -7,6 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useContactStore } from './useContactStore'
+import type { CardDAVError } from '../utils/carddav-error'
 
 // The composable only needs the user id and the access token; the real package
 // drags the whole web runtime in.
@@ -82,7 +83,7 @@ describe('useCardDAV.deleteContactsBatch', () => {
     ])
 
     expect(results[0]).toEqual({ href: '/carddav/u-1/contacts/a.vcf' })
-    expect(results[1].error).toContain('500')
+    expect((results[1].error as CardDAVError).status).toBe(500)
     expect(results[2]).toEqual({ href: '/carddav/u-1/contacts/c.vcf' })
   })
 

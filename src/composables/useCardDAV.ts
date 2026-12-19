@@ -8,6 +8,7 @@ import { contactHref, isSafeCardDAVPath, isChildCollectionPath } from '../utils/
 import { useContactStore } from './useContactStore'
 import { useAddressBookStore } from './useAddressBookStore'
 import type { Contact, AddressBook } from '../types/contact'
+import { CardDAVError, davFailure, NoAddressBookError } from '../utils/carddav-error'
 
 /**
  * Thrown when an update is rejected with 412 Precondition Failed: the stored
@@ -204,7 +205,9 @@ export function useCardDAV() {
 
   const contacts = ref<Contact[]>([])
   const loading = ref(false)
-  const error = ref<string | null>(null)
+  // Kept as the error itself rather than a message: the wording is picked
+  // per language at display time, by `cardDAVMessage`.
+  const error = ref<unknown>(null)
 
   function getUsername(): string {
     const u = userStore.user
@@ -278,7 +281,7 @@ export function useCardDAV() {
       headers: { Authorization: `Bearer ${bearerToken}` }
     })
     if (!resp.ok) {
-      throw new Error(`Failed to create app token: ${resp.status} ${resp.statusText}`)
+      throw davFailure('App token request', resp)
     }
     const data = (await resp.json()) as { token: string }
     return data.token
@@ -347,7 +350,7 @@ export function useCardDAV() {
 
     if (!response.ok) {
       evictTokenOnAuthFailure(response.status)
-      throw new Error(`PROPFIND failed: ${response.status} ${response.statusText}`)
+      throw davFailure('PROPFIND', response)
     }
 
     const xml = await response.text()
@@ -386,7 +389,7 @@ export function useCardDAV() {
     const remembered = addressBookStore.defaultBook.value?.href
     if (remembered) return remembered
     const books = await discoverAddressBooks(appToken)
-    if (!books.length) throw new Error('No address book found')
+    if (!books.length) throw new NoAddressBookError()
     return books[0].href
   }
 
@@ -399,7 +402,7 @@ export function useCardDAV() {
 
     if (!response.ok) {
       evictTokenOnAuthFailure(response.status)
-      throw new Error(`REPORT failed for ${bookUrl}: ${response.status} ${response.statusText}`)
+      throw davFailure('REPORT', response, bookUrl)
     }
 
     const xml = await response.text()
@@ -459,11 +462,13 @@ export function useCardDAV() {
       if (epoch !== loadEpoch) return // stale — discard error from superseded load
       // If the cached token was manually revoked on the server, evictTokenOnAuthFailure
       // already removed it from the cache — retry once to get a fresh token.
-      const is401 = err instanceof Error && /40[13]/.test(err.message)
-      if (is401 && !retried) {
+      // Read off the status, not out of the message: matching /40[13]/ on an
+      // English sentence also matched a 413 and any href with 401 in it.
+      const authFailed = err instanceof CardDAVError && (err.status === 401 || err.status === 403)
+      if (authFailed && !retried) {
         return loadContacts(true)
       }
-      error.value = err instanceof Error ? err.message : String(err)
+      error.value = err
       console.error('[useCardDAV] Error loading contacts:', err)
     } finally {
       if (epoch === loadEpoch) loading.value = false
@@ -480,7 +485,7 @@ export function useCardDAV() {
     if (response.status === 412) throw new ContactConflictError(url)
     if (!response.ok && response.status !== 404) {
       evictTokenOnAuthFailure(response.status)
-      throw new Error(`DELETE failed for ${url}: ${response.status} ${response.statusText}`)
+      throw davFailure('DELETE', response, url)
     }
   }
 
@@ -502,9 +507,7 @@ export function useCardDAV() {
       })
       if (!response.ok) {
         evictTokenOnAuthFailure(response.status)
-        throw new Error(
-          `PROPFIND failed for ${book.href}: ${response.status} ${response.statusText}`
-        )
+        throw davFailure('PROPFIND', response, book.href)
       }
       const xml = await response.text()
       // Extract every href that is a resource (not a collection).
@@ -560,7 +563,7 @@ export function useCardDAV() {
 
     if (!response.ok && response.status !== 201 && response.status !== 204) {
       evictTokenOnAuthFailure(response.status)
-      throw new Error(`PUT failed for ${uid}: ${response.status} ${response.statusText}`)
+      throw davFailure('PUT', response, uid)
     }
 
     return url
@@ -574,10 +577,10 @@ export function useCardDAV() {
     items: { uid: string; vcard: string }[],
     onProgress?: (done: number, total: number) => void,
     bookUrl?: string
-  ): Promise<{ uid: string; href: string; error?: string }[]> {
+  ): Promise<{ uid: string; href: string; error?: unknown }[]> {
     const appToken = await getAppToken()
     const book = await resolveTargetBook(appToken, bookUrl)
-    const results: { uid: string; href: string; error?: string }[] = new Array(items.length)
+    const results: { uid: string; href: string; error?: unknown }[] = new Array(items.length)
     let completed = 0
 
     // Sliding window concurrency: keeps CONCURRENCY requests in-flight at all times.
@@ -601,15 +604,11 @@ export function useCardDAV() {
           })
           if (!response.ok && response.status !== 201 && response.status !== 204) {
             evictTokenOnAuthFailure(response.status)
-            throw new Error(`PUT failed: ${response.status} ${response.statusText}`)
+            throw davFailure('PUT', response)
           }
           results[index] = { uid, href: url }
         } catch (err) {
-          results[index] = {
-            uid,
-            href: url,
-            error: err instanceof Error ? err.message : String(err)
-          }
+          results[index] = { uid, href: url, error: err }
         }
         onProgress?.(++completed, items.length)
       }
@@ -624,9 +623,9 @@ export function useCardDAV() {
   async function updateContactsBatch(
     items: { href: string; vcard: string; etag?: string }[],
     onProgress?: (done: number, total: number) => void
-  ): Promise<{ href: string; etag?: string; error?: string; conflict?: boolean }[]> {
+  ): Promise<{ href: string; etag?: string; error?: unknown; conflict?: boolean }[]> {
     const appToken = await getAppToken()
-    const results: { href: string; etag?: string; error?: string; conflict?: boolean }[] =
+    const results: { href: string; etag?: string; error?: unknown; conflict?: boolean }[] =
       new Array(items.length)
     let completed = 0
 
@@ -650,12 +649,12 @@ export function useCardDAV() {
             results[index] = { href, conflict: true }
           } else if (!response.ok && response.status !== 201 && response.status !== 204) {
             evictTokenOnAuthFailure(response.status)
-            throw new Error(`PUT failed: ${response.status} ${response.statusText}`)
+            throw davFailure('PUT', response)
           } else {
             results[index] = { href, etag: response.headers.get('ETag') ?? undefined }
           }
         } catch (err) {
-          results[index] = { href, error: err instanceof Error ? err.message : String(err) }
+          results[index] = { href, error: err }
         }
         onProgress?.(++completed, items.length)
       }
@@ -687,7 +686,7 @@ export function useCardDAV() {
     if (response.status === 412) throw new ContactConflictError(href)
     if (!response.ok && response.status !== 201 && response.status !== 204) {
       evictTokenOnAuthFailure(response.status)
-      throw new Error(`PUT failed: ${response.status} ${response.statusText}`)
+      throw davFailure('PUT', response)
     }
     return response.headers.get('ETag') ?? undefined
   }
@@ -709,7 +708,7 @@ export function useCardDAV() {
     })
     if (!response.ok && response.status !== 201 && response.status !== 204) {
       evictTokenOnAuthFailure(response.status)
-      throw new Error(`MKCOL failed: ${response.status} ${response.statusText}`)
+      throw davFailure('MKCOL', response)
     }
     return url
   }
@@ -726,7 +725,7 @@ export function useCardDAV() {
     })
     if (!response.ok) {
       evictTokenOnAuthFailure(response.status)
-      throw new Error(`PROPPATCH failed: ${response.status} ${response.statusText}`)
+      throw davFailure('PROPPATCH', response)
     }
   }
 
@@ -750,7 +749,7 @@ export function useCardDAV() {
     })
     if (!response.ok && response.status !== 404) {
       evictTokenOnAuthFailure(response.status)
-      throw new Error(`DELETE failed: ${response.status} ${response.statusText}`)
+      throw davFailure('DELETE', response)
     }
   }
 
@@ -763,9 +762,9 @@ export function useCardDAV() {
   async function deleteContactsBatch(
     items: { href: string; etag?: string }[],
     onProgress?: (done: number, total: number) => void
-  ): Promise<{ href: string; error?: string; conflict?: boolean }[]> {
+  ): Promise<{ href: string; error?: unknown; conflict?: boolean }[]> {
     const appToken = await getAppToken()
-    const results: { href: string; error?: string; conflict?: boolean }[] = new Array(items.length)
+    const results: { href: string; error?: unknown; conflict?: boolean }[] = new Array(items.length)
     let completed = 0
 
     const CONCURRENCY = 20
@@ -782,10 +781,7 @@ export function useCardDAV() {
           if (err instanceof ContactConflictError) {
             results[index] = { href, conflict: true }
           } else {
-            results[index] = {
-              href,
-              error: err instanceof Error ? err.message : String(err)
-            }
+            results[index] = { href, error: err }
           }
         }
         onProgress?.(++completed, items.length)
