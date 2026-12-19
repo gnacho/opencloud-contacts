@@ -301,214 +301,32 @@
     <!-- Groups + people -->
     <template v-else>
       <!-- Group cards (KIND:group): a container of members, not a person -->
-      <section v-if="filteredGroups.length" class="groups-section" :aria-label="$gettext('Groups')">
-        <h2 class="groups-title">{{ $gettext('Groups') }}</h2>
-        <ul class="groups-list">
-          <li v-for="group in filteredGroups" :key="group.uid" class="group-item">
-            <button type="button" class="group-name" @click="openContact(group)">
-              {{ group.displayName }}
-            </button>
-            <span class="contact-badge">{{ $gettext('Group') }}</span>
-            <span class="group-members">
-              <template v-for="({ member, contact }, i) in groupMembers(group)" :key="member">
-                <button
-                  v-if="contact"
-                  type="button"
-                  class="group-member-link"
-                  @click="openContact(contact)"
-                >
-                  {{ contact.displayName }}
-                </button>
-                <span v-else class="group-member-unknown">{{ memberUid(member) }}</span>
-                <span v-if="i < (group.members?.length ?? 0) - 1" class="group-member-sep">, </span>
-              </template>
-            </span>
-          </li>
-        </ul>
-      </section>
+      <contact-groups-section
+        v-if="filteredGroups.length"
+        :groups="filteredGroups"
+        @open="openContact"
+      />
 
-      <!-- Card grid -->
-      <div
+      <!-- The same list, two ways: a grid of cards or a sortable table -->
+      <contacts-cards
         v-if="viewMode === 'cards' && filteredPeople.length"
-        class="contacts-cards"
-        role="group"
-        :aria-label="$gettext('Contacts')"
-      >
-        <article
-          v-for="contact in filteredPeople"
-          :key="contact.uid"
-          class="contact-card"
-          role="button"
-          tabindex="0"
-          @click="openContact(contact)"
-          @keyup.enter="openContact(contact)"
-          @keyup.space.prevent="openContact(contact)"
-        >
-          <input
-            type="checkbox"
-            class="card-select"
-            :checked="isSelected(contact.uid)"
-            :aria-label="$gettext('Select %{name}', { name: contact.displayName })"
-            @click.stop="toggleSelect(contact.uid, $event)"
-          />
-          <div class="card-head">
-            <contact-avatar :contact="contact" size="lg" />
-            <div class="card-title-block">
-              <span class="contact-name">{{ contact.displayName }}</span>
-              <span v-if="contact.title" class="contact-title">{{ contact.title }}</span>
-              <span v-if="contact.organization" class="card-org">{{ contact.organization }}</span>
-            </div>
-          </div>
+        :contacts="filteredPeople"
+        :selected="selectedSet"
+        @open="openContact"
+        @toggle-select="toggleSelect"
+      />
 
-          <div v-if="contact.emails.length || contact.phones.length" class="card-lines">
-            <a
-              v-if="contact.emails.length"
-              :href="mailtoHref(contact.emails[0].value)"
-              class="contact-link card-line"
-              @click.stop
-            >
-              <oc-icon name="mail" size="small" />
-              <span class="card-line-text">{{ contact.emails[0].value }}</span>
-            </a>
-            <a
-              v-if="contact.phones.length"
-              :href="telHref(contact.phones[0].value)"
-              class="contact-link card-line"
-              @click.stop
-            >
-              <oc-icon name="phone" size="small" />
-              <span class="card-line-text">{{ contact.phones[0].value }}</span>
-            </a>
-          </div>
-
-          <div v-if="contact.categories?.length" class="contact-categories card-categories">
-            <span v-for="cat in contact.categories" :key="cat" class="contact-category-chip">{{
-              cat
-            }}</span>
-          </div>
-        </article>
-      </div>
-
-      <!-- Contact table -->
-      <div v-else-if="filteredPeople.length" class="contacts-table-wrapper">
-        <table class="contacts-table">
-          <caption class="sr-only">
-            {{
-              $gettext('Contacts')
-            }}
-          </caption>
-          <thead>
-            <tr>
-              <th class="col-select">
-                <input
-                  type="checkbox"
-                  class="select-all-checkbox"
-                  :checked="allSelected"
-                  :indeterminate="someSelected"
-                  :aria-label="$gettext('Select all')"
-                  @change="toggleSelectAll"
-                />
-              </th>
-              <th class="col-avatar" aria-hidden="true"></th>
-              <th
-                v-for="col in columns"
-                :key="col.key"
-                :class="col.sortable === false ? '' : 'col-sortable'"
-                :aria-sort="
-                  col.sortable !== false && sortKey === col.key
-                    ? sortAsc
-                      ? 'ascending'
-                      : 'descending'
-                    : 'none'
-                "
-                @click="col.sortable !== false && setSort(col.key as typeof sortKey)"
-              >
-                <span class="col-label">
-                  {{ col.label }}
-                  <oc-icon
-                    v-if="col.sortable !== false && sortKey === col.key"
-                    :name="sortAsc ? 'arrow-up-s' : 'arrow-down-s'"
-                    size="small"
-                    class="col-sort-icon"
-                  />
-                </span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="contact in filteredPeople"
-              :key="contact.uid"
-              class="contact-row"
-              @click="openContact(contact)"
-            >
-              <!-- Select -->
-              <td class="col-select">
-                <input
-                  type="checkbox"
-                  :checked="isSelected(contact.uid)"
-                  :aria-label="$gettext('Select %{name}', { name: contact.displayName })"
-                  @click.stop="toggleSelect(contact.uid, $event)"
-                />
-              </td>
-              <!-- Avatar -->
-              <td class="col-avatar">
-                <contact-avatar :contact="contact" />
-              </td>
-
-              <!-- Name -->
-              <td class="col-name">
-                <button type="button" class="contact-name" @click.stop="openContact(contact)">
-                  {{ contact.displayName }}
-                </button>
-                <span v-if="contact.title" class="contact-title">{{ contact.title }}</span>
-              </td>
-
-              <!-- Groups -->
-              <td class="col-groups">
-                <span v-if="contact.categories?.length" class="contact-categories">
-                  <span
-                    v-for="cat in contact.categories"
-                    :key="cat"
-                    class="contact-category-chip"
-                    >{{ cat }}</span
-                  >
-                </span>
-                <span v-else class="text-muted">–</span>
-              </td>
-
-              <!-- Organisation -->
-              <td class="col-org">{{ contact.organization ?? '–' }}</td>
-
-              <!-- Primary email -->
-              <td class="col-email">
-                <a
-                  v-if="contact.emails.length"
-                  :href="mailtoHref(contact.emails[0].value)"
-                  class="contact-link"
-                  @click.stop
-                >
-                  {{ contact.emails[0].value }}
-                </a>
-                <span v-else class="text-muted">–</span>
-              </td>
-
-              <!-- Primary phone -->
-              <td class="col-phone">
-                <a
-                  v-if="contact.phones.length"
-                  :href="telHref(contact.phones[0].value)"
-                  class="contact-link"
-                  @click.stop
-                >
-                  {{ contact.phones[0].value }}
-                </a>
-                <span v-else class="text-muted">–</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <contacts-table
+        v-else-if="filteredPeople.length"
+        :contacts="filteredPeople"
+        :selected="selectedSet"
+        :sort-key="sortKey"
+        :sort-asc="sortAsc"
+        @open="openContact"
+        @toggle-select="toggleSelect"
+        @toggle-select-all="toggleSelectAll"
+        @sort="setSort"
+      />
     </template>
 
     <footer class="contacts-footer">
@@ -529,11 +347,13 @@ import { useGettext } from 'vue3-gettext'
 import { useCardDAV } from '../composables/useCardDAV'
 import { useContactStore } from '../composables/useContactStore'
 import { contactToVCard } from '../utils/vcard-builder'
-import { mailtoHref, telHref } from '../utils/links'
 import { exportContactsToCSV } from '../utils/csv-exporter'
 import { cardDAVMessage } from '../utils/carddav-error'
+import { visibleContacts, visibleGroups, type SortKey } from '../utils/contact-list'
 import { downloadText, todayStamp } from '../utils/download'
-import ContactAvatar from '../components/ContactAvatar.vue'
+import ContactsCards from '../components/ContactsCards.vue'
+import ContactsTable from '../components/ContactsTable.vue'
+import ContactGroupsSection from '../components/ContactGroupsSection.vue'
 import ImportDialog from '../components/ImportDialog.vue'
 import NewContactDialog from '../components/NewContactDialog.vue'
 import DuplicatesDialog from '../components/DuplicatesDialog.vue'
@@ -556,16 +376,7 @@ const {
   defaultBook,
   setDefaultBook
 } = useCardDAV()
-const {
-  contacts,
-  people,
-  groups,
-  knownGroups,
-  memberUid,
-  resolveMember,
-  setNavigationList,
-  setContacts
-} = useContactStore()
+const { contacts, people, groups, knownGroups, setNavigationList, setContacts } = useContactStore()
 const router = useRouter()
 
 // The composable reports the error itself, not a sentence: what a 403 or a 507
@@ -653,7 +464,7 @@ async function onMerged() {
 }
 
 const searchQuery = ref('')
-const sortKey = ref<'displayName' | 'organization' | 'email' | 'phone'>('displayName')
+const sortKey = ref<SortKey>('displayName')
 const sortAsc = ref(true)
 
 // The layout choice is per browser and remembered: the table stays the default,
@@ -756,13 +567,17 @@ const selectedContacts = computed(() =>
     .filter((c): c is Contact => !!c && !!c.href)
 )
 
-const allSelected = computed(
-  () => filteredPeople.value.length > 0 && filteredPeople.value.every((c) => isSelected(c.uid))
-)
-const someSelected = computed(() => selectedCount.value > 0 && !allSelected.value)
+/**
+ * The selection as a set, which is what the two presentations are handed.
+ *
+ * They used to call an `isSelected` that did an `includes` on an array, once
+ * per row per render: the length of the list squared, and the list is the
+ * whole address book.
+ */
+const selectedSet = computed(() => new Set(selectedUids.value))
 
 function isSelected(uid: string): boolean {
-  return selectedUids.value.includes(uid)
+  return selectedSet.value.has(uid)
 }
 
 function clearSelection() {
@@ -795,7 +610,9 @@ function toggleSelect(uid: string, event?: MouseEvent) {
 }
 
 function toggleSelectAll() {
-  if (allSelected.value) {
+  const allSelected =
+    filteredPeople.value.length > 0 && filteredPeople.value.every((c) => isSelected(c.uid))
+  if (allSelected) {
     clearSelection()
   } else {
     selectedUids.value = filteredPeople.value.map((c) => c.uid)
@@ -868,10 +685,6 @@ async function deleteSelected() {
 }
 
 /** A group's members resolved to their loaded contacts, in card order. */
-function groupMembers(group: Contact): { member: string; contact?: Contact }[] {
-  return (group.members ?? []).map((member) => ({ member, contact: resolveMember(member) }))
-}
-
 function onCreated(contact: Contact) {
   showNew.value = false
   openContact(contact)
@@ -882,15 +695,7 @@ function openContact(contact: Contact) {
   router.push(`/${APP_ID}/contact/${encodeURIComponent(contact.uid)}`)
 }
 
-const columns = computed(() => [
-  { key: 'displayName' as const, label: $gettext('Name') },
-  { key: 'groups' as const, label: $gettext('Groups'), sortable: false },
-  { key: 'organization' as const, label: $gettext('Organisation') },
-  { key: 'email' as const, label: $gettext('Email') },
-  { key: 'phone' as const, label: $gettext('Phone') }
-])
-
-function setSort(key: typeof sortKey.value) {
+function setSort(key: SortKey) {
   if (sortKey.value === key) {
     sortAsc.value = !sortAsc.value
   } else {
@@ -899,52 +704,17 @@ function setSort(key: typeof sortKey.value) {
   }
 }
 
-function contactSortValue(c: Contact): string {
-  switch (sortKey.value) {
-    case 'displayName':
-      return c.displayName.toLowerCase()
-    case 'organization':
-      return (c.organization ?? '').toLowerCase()
-    case 'email':
-      return (c.emails[0]?.value ?? '').toLowerCase()
-    case 'phone':
-      return (c.phones[0]?.value ?? '').toLowerCase()
-    default:
-      return ''
-  }
-}
-
-function matchesQuery(c: Contact, q: string): boolean {
-  return (
-    c.displayName.toLowerCase().includes(q) ||
-    c.organization?.toLowerCase().includes(q) ||
-    c.emails.some((e) => e.value.toLowerCase().includes(q)) ||
-    c.phones.some((p) => p.value.toLowerCase().includes(q)) ||
-    c.categories?.some((g) => g.toLowerCase().includes(q))
-  )
-}
-
 // The contact list shows people only; group cards are rendered in their own
 // section so a group is never mistaken for a person.
-const filteredPeople = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
-  const list = q ? people.value.filter((c) => matchesQuery(c, q)) : [...people.value]
-
-  list.sort((a, b) => {
-    const av = contactSortValue(a)
-    const bv = contactSortValue(b)
-    const cmp = av.localeCompare(bv, undefined, { sensitivity: 'base' })
-    return sortAsc.value ? cmp : -cmp
+const filteredPeople = computed(() =>
+  visibleContacts(people.value, {
+    query: searchQuery.value,
+    sortKey: sortKey.value,
+    sortAsc: sortAsc.value
   })
+)
 
-  return list
-})
-
-const filteredGroups = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
-  if (!q) return groups.value
-  return groups.value.filter((g) => g.displayName.toLowerCase().includes(q))
-})
+const filteredGroups = computed(() => visibleGroups(groups.value, searchQuery.value))
 
 const userStore = useUserStore()
 const authStore = useAuthStore()
@@ -1055,173 +825,10 @@ watch(
   margin-bottom: 1rem;
 }
 
-/* Visually hidden, still announced: the table caption labels the table for a
-   screen reader without adding a visible heading that repeats the page title. */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-/* --- Table --- */
-.contacts-table-wrapper {
-  overflow: auto;
-  flex: 1;
-  border-radius: 0.5rem;
-  border: 1px solid var(--oc-color-border);
-}
-
-.contacts-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-}
-
-.contacts-table thead {
-  position: sticky;
-  top: 0;
-  background: var(--oc-color-background-highlight);
-  z-index: 1;
-}
-
-.contacts-table th {
-  padding: 0.6rem 1rem;
-  text-align: left;
-  font-weight: 600;
-  color: var(--oc-color-text-muted);
-  border-bottom: 2px solid var(--oc-color-border);
-  white-space: nowrap;
-}
-
-.col-sortable {
-  cursor: pointer;
-  user-select: none;
-}
-
-.col-sortable:hover .col-label {
-  color: var(--oc-color-swatch-brand-default);
-}
-
-.col-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.col-avatar {
-  width: 3rem;
-  padding-left: 1rem;
-}
-
-/* --- Rows --- */
-.contact-row {
-  cursor: pointer;
-  border-bottom: 1px solid var(--oc-color-border);
-  transition: background 0.12s;
-}
-
-.contact-row:hover,
-.contact-row:focus {
-  background: var(--oc-color-background-highlight);
-  outline: none;
-}
-
-.contact-row td {
-  padding: 0.65rem 1rem;
-  vertical-align: middle;
-}
-
-/* --- Avatar --- */
-/* --- Name column --- */
-.col-name {
-  min-width: 14rem;
-}
-
-.contact-name {
-  display: block;
-  font-weight: 600;
-  color: var(--oc-color-text-default);
-}
-
-/* In the table the name is a real button, so the keyboard and the screen
-   reader get one control per row with the contact's name as its whole
-   accessible name. It is styled down to look like the text it replaced, but
-   it keeps a focus ring, since it is now the row's tab stop. */
-button.contact-name {
-  padding: 0;
-  text-align: left;
-  background: none;
-  border: none;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-button.contact-name:focus-visible {
-  outline: 2px solid var(--oc-color-swatch-primary-default);
-  outline-offset: 2px;
-}
-
-.contact-title {
-  display: block;
-  font-size: 0.78rem;
-  color: var(--oc-color-text-muted);
-  margin-top: 0.1rem;
-}
-
-.contact-categories {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  margin-top: 0.2rem;
-}
-
-.contact-category-chip {
-  display: inline-block;
-  padding: 0.1rem 0.45rem;
-  border-radius: 999px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  background: var(--oc-color-swatch-brand-default) !important;
-  color: #fff !important;
-  line-height: 1.6;
-}
-
-.contact-link {
-  color: var(--oc-color-swatch-brand-default);
-  text-decoration: none;
-}
-
-.contact-link:hover {
-  text-decoration: underline;
-}
-
 .group-progress {
   font-size: 0.85rem;
   color: var(--oc-color-text-muted);
   white-space: nowrap;
-}
-
-.text-muted {
-  color: var(--oc-color-text-muted);
-}
-
-.contact-badge {
-  display: inline-block;
-  margin-left: 0.4rem;
-  padding: 0 0.4rem;
-  border-radius: 4px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  background: var(--oc-color-background-highlight);
-  color: var(--oc-color-text-muted);
-  vertical-align: middle;
 }
 
 .bulk-group-input {
@@ -1332,90 +939,6 @@ button.contact-name:focus-visible {
   outline-offset: -2px;
 }
 
-/* --- Card grid --- */
-.contacts-cards {
-  flex: 1;
-  overflow: auto;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: 0.75rem;
-  align-content: start;
-  padding-bottom: 0.5rem;
-}
-
-.contact-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  padding: 0.9rem;
-  border: 1px solid var(--oc-color-border);
-  border-radius: 0.5rem;
-  cursor: pointer;
-  transition:
-    background 0.12s,
-    border-color 0.12s;
-}
-
-.contact-card:hover,
-.contact-card:focus {
-  background: var(--oc-color-background-highlight);
-  border-color: var(--oc-color-swatch-brand-default);
-  outline: none;
-}
-
-.card-head {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-width: 0;
-}
-
-.card-title-block {
-  min-width: 0;
-}
-
-.card-title-block .contact-name,
-.card-title-block .contact-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.card-org {
-  display: block;
-  margin-top: 0.1rem;
-  font-size: 0.78rem;
-  color: var(--oc-color-text-default);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.card-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-
-.card-line {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.8rem;
-  min-width: 0;
-}
-
-.card-line-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.card-categories {
-  margin-top: auto;
-}
-
 /* --- Selection --- */
 .selection-bar {
   display: flex;
@@ -1433,101 +956,5 @@ button.contact-name:focus-visible {
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--oc-color-text-default);
-}
-
-.col-select {
-  width: 2.25rem;
-  padding-left: 1rem;
-}
-
-.select-all-checkbox,
-.card-select {
-  width: 1rem;
-  height: 1rem;
-  cursor: pointer;
-  vertical-align: middle;
-}
-
-.card-select {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  z-index: 1;
-}
-
-/* --- Groups section --- */
-.groups-section {
-  margin-bottom: 1.5rem;
-}
-
-.groups-title {
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--oc-color-text-muted);
-  margin: 0 0 0.75rem;
-}
-
-.groups-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.group-item {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.75rem;
-  border: 1px solid var(--oc-color-border);
-  border-radius: 0.5rem;
-  background: var(--oc-color-background-highlight);
-  max-width: 100%;
-}
-
-.group-name {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--oc-color-text-default);
-  cursor: pointer;
-}
-
-.group-name:hover {
-  color: var(--oc-color-swatch-brand-default);
-  text-decoration: underline;
-}
-
-.group-members {
-  font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
-}
-
-.group-member-link {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  font-size: inherit;
-  color: var(--oc-color-swatch-brand-default);
-  cursor: pointer;
-  text-decoration: none;
-}
-
-.group-member-link:hover {
-  text-decoration: underline;
-}
-
-.group-member-unknown {
-  color: var(--oc-color-text-muted);
-}
-
-.group-member-sep {
-  color: var(--oc-color-text-muted);
 }
 </style>
