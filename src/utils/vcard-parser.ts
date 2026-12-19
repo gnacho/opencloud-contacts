@@ -146,6 +146,11 @@ function decodeBase64Photo(data: string, mimeType = 'image/jpeg'): string {
   return `data:${mimeType};base64,${clean}`
 }
 
+/** Appends a raw property line to the unrecognized list so the builder rewrites it. */
+function keepUnrecognized(contact: Contact, line: string): void {
+  contact.unrecognized = [...(contact.unrecognized ?? []), line]
+}
+
 /**
  * Parses a single vCard block (BEGIN:VCARD … END:VCARD) into a Contact object.
  */
@@ -281,8 +286,13 @@ export function parseVCard(raw: string, uid: string): Contact {
       case 'PHOTO': {
         // Only accept the first PHOTO property — skip subsequent ones so a
         // valid inline base64 photo (e.g. ENCODING=b from DAVx5) is not
-        // overwritten by a stale or broken second PHOTO line.
-        if (contact.photoUrl) break
+        // overwritten by a stale or broken second PHOTO line. Every skipped or
+        // rejected PHOTO line is preserved in unrecognized so saving cannot
+        // erase it from the server (issue #47).
+        if (contact.photoUrl) {
+          keepUnrecognized(contact, line)
+          break
+        }
         const valueType = params['VALUE']?.toUpperCase()
         if (encoding === 'B' || encoding === 'BASE64') {
           // Inline base64 — vCard 3.0 standard (ENCODING=b or ENCODING=BASE64)
@@ -294,7 +304,9 @@ export function parseVCard(raw: string, uid: string): Contact {
           // unescapeVCard fixes '\;' → ';' so the data URI stays valid.
           contact.photoUrl = unescapeVCard(decoded.trim())
         } else if (valueType === 'URI' || valueType === 'URL' || decoded.startsWith('http')) {
-          // External URL — discard to prevent third-party tracking requests
+          // External URL - never downloaded (avoids third-party tracking), but
+          // the raw line is kept so saving does not delete it.
+          keepUnrecognized(contact, line)
         } else {
           // Fallback: raw base64 without ENCODING param (some clients omit it).
           // Validate: only base64 chars, at least 50 chars to avoid false positives.
@@ -307,6 +319,8 @@ export function parseVCard(raw: string, uid: string): Contact {
                 : `image/${rawType.toLowerCase()}`
               : 'image/jpeg'
             contact.photoUrl = `data:${mediaType};base64,${clean}`
+          } else {
+            keepUnrecognized(contact, line)
           }
         }
         break

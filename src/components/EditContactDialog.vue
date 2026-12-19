@@ -357,6 +357,15 @@ async function save() {
     photoUrl: form.photoUrl || undefined
   }
 
+  // A freshly uploaded photo replaces any preserved PHOTO line: otherwise the
+  // saved card would carry both the new photo and the old preserved one (two
+  // contradictory PHOTO properties). See issue #47.
+  if (form.photoUrl && form.photoUrl !== (props.contact.photoUrl ?? '')) {
+    updated.unrecognized = (updated.unrecognized ?? []).filter(
+      (line) => !/^(?:[^:;]*\.)?PHOTO[;:]/i.test(line)
+    )
+  }
+
   try {
     // Belt-and-suspenders: the uid watcher closes the dialog when the route
     // switches contacts, but if a save was already in flight it must not land

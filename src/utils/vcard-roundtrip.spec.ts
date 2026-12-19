@@ -185,3 +185,52 @@ describe('vCard round-trip over a real-world corpus', () => {
     expect(model(roundTrip(raw))).toEqual(model(parsed))
   })
 })
+
+describe('PHOTO data-loss regression (issue #47)', () => {
+  it('keeps an external URL photo instead of erasing it on save', () => {
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Url Photo',
+      'PHOTO;VALUE=URI:https://example.com/avatar.jpg',
+      'UID:photo-url-001',
+      'END:VCARD'
+    )
+    const parsed = parseVCard(raw, 'fallback')
+    expect(parsed.photoUrl).toBeUndefined() // never downloaded (tracking)
+    const rebuilt = contactToVCard(parsed)
+    expect(rebuilt).toContain('PHOTO;VALUE=URI:https://example.com/avatar.jpg')
+  })
+
+  it('keeps a raw base64 photo that fails the inline heuristic', () => {
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Broken Photo',
+      'PHOTO:short',
+      'UID:photo-broken-001',
+      'END:VCARD'
+    )
+    const parsed = parseVCard(raw, 'fallback')
+    expect(parsed.photoUrl).toBeUndefined()
+    const rebuilt = contactToVCard(parsed)
+    expect(rebuilt).toContain('PHOTO:short')
+  })
+
+  it('keeps a second PHOTO line that the parser skips', () => {
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Two Photos',
+      'PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAAQABABAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACv/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==',
+      'PHOTO;VALUE=URI:https://example.com/second.jpg',
+      'UID:photo-two-001',
+      'END:VCARD'
+    )
+    const parsed = parseVCard(raw, 'fallback')
+    expect(parsed.photoUrl).toBeDefined() // first (inline) photo still wins
+    const rebuilt = contactToVCard(parsed)
+    expect(rebuilt).toContain('PHOTO;VALUE=URI:https://example.com/second.jpg')
+    expect(rebuilt).toContain('PHOTO;ENCODING=b;TYPE=JPEG:/9j/')
+  })
+})
