@@ -2,7 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.10.0] - 2026-12-19
+
+### Added
+- Select several contacts at once, in the table and in the grid: a checkbox
+  per row, a header checkbox for everyone currently visible, and shift+click
+  for a range over the filtered list. The selection is cleared whenever the
+  visible set changes - a search, a reload, a user switch - because a ticked
+  checkbox the user can no longer see is how the wrong people get deleted
+- Delete the selected contacts in one run. What the server actually deleted is
+  what leaves the list: a run where some fail removes the ones that went,
+  keeps the rest, and leaves exactly those still ticked to be retried
+- Group cards (`KIND:group` with `MEMBER`) are read and shown as groups rather
+  than as people
+- Address books can be managed from the app, and a contact no longer has to go
+  to whichever book happened to be discovered first
+- Import a `.vcf` holding several cards, which is the normal case rather than
+  the exception. Every card the importer could not use is reported with its
+  position and a reason instead of being dropped
+- Tests for the avatar picker, the last dialog component without any: what it
+  puts in the card, which is a resized re-encode of the file and not the file
+- Mount tests for every dialog. They had none, because the test harness did
+  not stub `oc-modal`, the root element of all of them, so mounting a dialog
+  rendered nothing and a test could pass while the screen was empty
 
 ### Fixed
 - Opening a contact whose photo the app cannot display and pressing Save
@@ -15,11 +37,28 @@ All notable changes to this project will be documented in this file.
   preview, so the dialog went back to the drop zone saying nothing at all
 - A file the parser read but found no contacts in was accepted in silence,
   which on screen is indistinguishable from the click not registering
+- An address book is labelled by its display name. The name was asked for in
+  the PROPFIND and then thrown away, so a book was labelled by the last
+  segment of its path: a renamed book kept showing the name the user had
+  replaced, and a default book showed `def-addressbook`
+- XML entities are decoded from the most specific down to the ampersand. The
+  ampersand went first, so a note whose literal text is `&lt;b&gt;` came back
+  as `<b>`: not what the user typed, and markup smuggled into a field that had
+  none. Collection paths are decoded too, since an undecoded one was sent
+  back on the next request, where it does not resolve
+- Contact rows and PRM tabs can be operated from the keyboard, and the delete
+  flow asks in the app's own dialog rather than through `window.confirm`
+- A table row is a row again. It had been given `role="button"`, which is not
+  allowed on `tr` and made the row's accessible name the whole row read out
+  before the user learned what the control did, with operable links inside a
+  control whose children were meant to be presentational
+- Three dialog props that do not exist in design system v8 and silently did
+  nothing: the cancel label, the dialog size, and the textual cancel button
+  that never appeared because it has to be asked for
 
-### Added
-- Tests for the avatar picker, the one dialog component still without any:
-  what it puts in the card, which is a resized re-encode of the file and not
-  the file
+### Changed
+- Dependencies updated, and the translation parity check now scans the call
+  shapes it was missing, so a string cannot ship untranslated unnoticed
 
 ## [0.9.0] - 2026-12-19
 
