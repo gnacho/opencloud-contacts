@@ -2,6 +2,34 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- The components are tested by mounting them, which nothing in the suite did
+  before: every test covered the logic around them, so a template could only
+  fail in production. 71 tests over the relationship panel and its six most
+  interesting children, with `jsdom` and `@vue/test-utils`, declared per file
+  so the pure tests keep running without a DOM
+- `src/test-utils/mount.ts`, the one way in: it supplies the gettext instance
+  behind every `$gettext` and the `oc-*` components of the design system, and
+  mounts against the real translation file, so a test can assert the Spanish
+  wording the user reads rather than only that a key exists
+
+### Fixed
+- Nothing was broken by this, which is worth saying: the twenty deliberate
+  breakages used to check the new tests were all caught, and three of them were
+  caught only after the tests were made stricter. The weakest ones were a group
+  order that happened to agree with alphabetical order in the test data, and
+  two money fields where "multiply by a hundred" gives the right answer for
+  euros and files a debt in yen a hundred times too large
+
+### Changed
+- Wrappers in component tests are attached to the document. jsdom only computes
+  styles for elements that are in it, so `isVisible()` on a detached tree
+  answers `true` for an element `v-show` has set to `display: none`: asserting
+  something is hidden fails for the wrong reason, and asserting something is
+  visible passes for a panel that shows nothing
+
 ## [0.8.0] - 2026-12-19
 
 ### Added

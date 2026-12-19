@@ -191,6 +191,8 @@ src/
 │   ├── PRMGifts.vue            # Gifts and ideas
 │   ├── PRMDebts.vue            # Debts, with a balance per currency
 │   └── PRMPets.vue             # Pets
+├── test-utils/
+│   └── mount.ts                # Mounts a component with the host's globals
 ├── composables/
 │   ├── useCardDAV.ts           # CardDAV communication
 │   ├── useContactStore.ts      # Shared reactive state
@@ -206,6 +208,42 @@ src/
     ├── relationship-tree.ts    # Deterministic layout of the family tree
     └── species-labels.ts       # Wording for the pet species catalogue
 ```
+
+## Tests
+
+```bash
+pnpm test          # the whole suite
+pnpm lint          # eslint, no warnings allowed
+pnpm type-check    # vue-tsc
+```
+
+Most tests run without a DOM, because most of what is worth asserting is pure:
+the vCard round trip, the civil dates, the money, the client's routes. The
+tests under `src/components` mount the component instead, and declare that with
+a `// @vitest-environment jsdom` line of their own, so a change to a template
+fails here rather than in production.
+
+Two things about that are worth knowing before adding one:
+
+- **`src/test-utils/mount.ts` is the only way in.** It supplies the two things
+  the host application normally provides, the gettext instance behind every
+  `$gettext` and the `oc-*` components of the design system, and it mounts
+  against the real translation file, so a test can assert the Spanish wording
+  the user sees. The `oc-*` stubs are render functions rather than templates
+  because the `vue` the test run resolves is the runtime-only build.
+- **Wrappers are attached to the document, and that is not cosmetic.** jsdom
+  only computes styles for elements that are in the document, so `isVisible()`
+  on a detached tree answers `true` for an element `v-show` has set to
+  `display: none`: an assertion that something is hidden fails for the wrong
+  reason, and an assertion that something is visible passes for a panel showing
+  nothing at all.
+
+Two tests read the sources as text rather than running them, for failures no
+rendering can reach: `component-resolution.spec.ts` checks every tag against
+the name it was imported under, which is a mistake the bundler hides by
+removing the component, and `l10n-parity.spec.ts` checks that every string the
+app can show has a Spanish translation, and that no translation outlives the
+string it was written for.
 
 ## Documentation
 
