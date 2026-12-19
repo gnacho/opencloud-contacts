@@ -246,6 +246,38 @@
       </template>
     </oc-modal>
 
+    <!-- Move selected to another address book -->
+    <oc-modal
+      v-if="showMove"
+      :title="$gettext('Move to another address book')"
+      :button-confirm-text="moving ? $gettext('Moving…') : $gettext('Move')"
+      :button-confirm-disabled="moving || !moveTarget"
+      show-cancel-action
+      @cancel="showMove = false"
+      @confirm="moveSelected"
+    >
+      <template #content>
+        <label class="move-label" for="move-target">
+          {{ $gettext('Destination address book') }}
+        </label>
+        <select id="move-target" v-model="moveTarget" class="oc-text-input move-select">
+          <option v-for="book in addressBooks" :key="book.href" :value="book.href">
+            {{ book.displayName }}
+          </option>
+        </select>
+        <div v-if="moving" class="delete-progress">
+          <div class="progress-bar">
+            <div
+              class="progress-fill"
+              :style="{ width: moveTotal ? (moveDone / moveTotal) * 100 + '%' : '0%' }"
+            />
+          </div>
+          <p class="progress-label">{{ moveDone }} / {{ moveTotal }}</p>
+        </div>
+        <p v-for="note in moveNotices" :key="note" class="delete-error">{{ note }}</p>
+      </template>
+    </oc-modal>
+
     <!-- Selection action bar -->
     <div v-if="selectedCount" class="selection-bar">
       <span class="selection-count">
@@ -258,6 +290,10 @@
       <oc-button appearance="outline" size="small" @click="clearSelection">
         <oc-icon name="close" size="small" />
         {{ $gettext('Clear selection') }}
+      </oc-button>
+      <oc-button v-if="addressBooks.length > 1" appearance="outline" size="small" @click="openMove">
+        <oc-icon name="folder-transfer" size="small" />
+        {{ $gettext('Move to…') }}
       </oc-button>
       <oc-button
         appearance="filled"
@@ -365,6 +401,7 @@ import { exportContactsToCSV } from '../utils/csv-exporter'
 import { cardDAVMessage } from '../utils/carddav-error'
 import { contactsInBook, visibleContacts, visibleGroups, type SortKey } from '../utils/contact-list'
 import { bookFromHref, collectionPathOf } from '../utils/prm-client'
+import { usePRMMove } from '../composables/usePRM'
 import { bookLabel } from '../utils/book-label'
 import { downloadText, todayStamp } from '../utils/download'
 import ContactsCards from '../components/ContactsCards.vue'
@@ -389,6 +426,7 @@ const {
   updateContactsBatch,
   deleteAllContacts,
   deleteContactsBatch,
+  moveContactsBatch,
   discardAppTokens,
   addressBooks,
   defaultBook,
@@ -714,6 +752,145 @@ const selectedDone = ref(0)
 const selectedTotal = ref(0)
 const selectedError = ref<string | null>(null)
 
+const { moveState } = usePRMMove()
+
+const showMove = ref(false)
+const moveTarget = ref('')
+const moving = ref(false)
+const moveDone = ref(0)
+const moveTotal = ref(0)
+/**
+ * What to tell the user afterwards, as a list.
+ *
+ * A list and not one message because a batch can end in three different states
+ * at once, and they are not degrees of the same thing: some cards were already
+ * there, some could not be written, and some were written but would not leave
+ * the book they came from. Collapsing them into "n contacts could not be
+ * moved" would hide the only one that leaves work to do.
+ */
+const moveNotices = ref<string[]>([])
+
+function openMove() {
+  // Defaulting to the book new contacts go to, which is the one the user has
+  // already chosen once. Never to the book being looked at: that would offer a
+  // move to where the cards already are as the pre-selected action.
+  const current = bookFilter.value
+  const elsewhere = addressBooks.value.find((b) => collectionPathOf(b.href) !== current)
+  moveTarget.value = (current ? elsewhere?.href : defaultBook.value?.href) ?? ''
+  moveNotices.value = []
+  showMove.value = true
+}
+
+async function moveSelected() {
+  const toBook = moveTarget.value
+  const items = selectedContacts.value
+    // A card with no raw vCard was never loaded from the server and there is
+    // nothing to write at the destination.
+    .filter((c) => c.raw)
+    .map((c) => ({ href: c.href!, uid: c.uid, vcard: c.raw, etag: c.etag }))
+  if (!toBook || !items.length) return
+
+  moving.value = true
+  moveDone.value = 0
+  moveTotal.value = items.length
+  moveNotices.value = []
+
+  try {
+    const results = await moveContactsBatch(items, toBook, (done) => {
+      moveDone.value = done
+    })
+
+    const movedHrefs = new Map<string, string>()
+    const exists: string[] = []
+    const copied: string[] = []
+    const failed: string[] = []
+
+    for (const r of results) {
+      if (r.exists) exists.push(r.href)
+      else if (r.copied) copied.push(r.href)
+      else if (r.error) failed.push(r.href)
+      else movedHrefs.set(r.href, r.toHref!)
+    }
+
+    // Only the clean moves get a new href. A card that was copied but would not
+    // leave its old book really is in two places now, and saying so is the
+    // point: keeping the old href is the honest half of the truth, and the
+    // notice below tells the user the other half.
+    if (movedHrefs.size) {
+      setContacts(
+        contacts.value.map((c) =>
+          c.href && movedHrefs.has(c.href)
+            ? { ...c, href: movedHrefs.get(c.href)!, etag: undefined }
+            : c
+        )
+      )
+    }
+
+    // The personal-CRM state is keyed by (book, contact), so a contact that
+    // changed book changed scope: without this its notes, dates and debts stay
+    // behind. Sequential and after the fact on purpose - it is bookkeeping for
+    // a move that already happened, so it must not compete with it, and a
+    // failure here is logged rather than shown.
+    //
+    // The uid comes from the batch that was sent, not from looking the new
+    // href up in the store: the store has just been rewritten, and a lookup
+    // that misses would silently skip the contact instead of failing.
+    const to = collectionPathOf(toBook)
+    const uidByHref = new Map(items.map((i) => [i.href, i.uid]))
+    for (const oldHref of movedHrefs.keys()) {
+      const uid = uidByHref.get(oldHref)!
+      await moveState({ book: bookFromHref(oldHref), contact: uid }, { book: to, contact: uid })
+    }
+
+    if (exists.length) {
+      moveNotices.value.push(
+        $ngettext(
+          '1 contact was already in that address book.',
+          '%{n} contacts were already in that address book.',
+          exists.length,
+          { n: exists.length }
+        )
+      )
+    }
+    if (copied.length) {
+      moveNotices.value.push(
+        $ngettext(
+          '1 contact was copied but could not be removed from its old address book.',
+          '%{n} contacts were copied but could not be removed from their old address book.',
+          copied.length,
+          { n: copied.length }
+        )
+      )
+    }
+    if (failed.length) {
+      moveNotices.value.push(
+        $ngettext(
+          '1 contact could not be moved.',
+          '%{n} contacts could not be moved.',
+          failed.length,
+          { n: failed.length }
+        )
+      )
+    }
+
+    // Keep the ones that need attention selected, and only those: a clean move
+    // is done with, a card that was already there needs nothing, and the other
+    // two are what a retry or a reload is for.
+    const unresolved = new Set([...copied, ...failed])
+    selectedUids.value = selectedUids.value.filter((uid) => {
+      const c = contacts.value.find((cc) => cc.uid === uid)
+      return c && c.href && unresolved.has(c.href)
+    })
+    lastSelectedUid.value = null
+
+    if (!moveNotices.value.length) showMove.value = false
+  } catch (err) {
+    moveNotices.value = [cardDAVMessage(err, $gettext)]
+  } finally {
+    moving.value = false
+  }
+}
+
 async function deleteSelected() {
   const items = selectedContacts.value.map((c) => ({ href: c.href!, etag: c.etag }))
   if (!items.length) return
@@ -941,6 +1118,16 @@ watch(
 
 .delete-progress {
   margin-top: 1rem;
+}
+
+.move-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.move-select {
+  width: 100%;
 }
 
 .delete-error {

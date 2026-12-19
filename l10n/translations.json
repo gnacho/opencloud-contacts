@@ -21,6 +21,10 @@
       "No se ha podido eliminar 1 contacto.",
       "No se han podido eliminar %{n} contactos."
     ],
+    "1 contact could not be moved.": [
+      "No se pudo mover 1 contacto.",
+      "No se pudieron mover %{n} contactos."
+    ],
     "1 contact could not be updated.": [
       "No se ha podido actualizar 1 contacto.",
       "No se han podido actualizar %{n} contactos."
@@ -33,9 +37,17 @@
       "1 contacto seleccionado",
       "%{n} contactos seleccionados"
     ],
+    "1 contact was already in that address book.": [
+      "Ya había 1 contacto en esa libreta.",
+      "Ya había %{n} contactos en esa libreta."
+    ],
     "1 contact was changed on the server or on another device. Reload the contacts to get its current version.": [
       "1 contacto se ha modificado en el servidor o en otro dispositivo. Recarga los contactos para obtener su versión actual.",
       "%{n} contactos se han modificado en el servidor o en otro dispositivo. Recarga los contactos para obtener su versión actual."
+    ],
+    "1 contact was copied but could not be removed from its old address book.": [
+      "Se copió 1 contacto, pero no se pudo quitar de su libreta anterior.",
+      "Se copiaron %{n} contactos, pero no se pudieron quitar de su libreta anterior."
     ],
     "1 day late": [
       "%{n} día de retraso",
@@ -165,6 +177,7 @@
     "Delete the task \"%{label}\"?": "¿Borrar la tarea \"%{label}\"?",
     "Deleting this group does not delete its members.": "Eliminar este grupo no elimina a sus miembros.",
     "Deleting…": "Eliminando…",
+    "Destination address book": "Libreta de destino",
     "Details (optional)": "Detalles (opcional)",
     "Diagnosis": "Diagnóstico",
     "Died": "Fallecimiento",
@@ -299,7 +312,11 @@
     "Monthly": "Cada mes",
     "Mood (optional)": "Estado de ánimo (opcional)",
     "More": "Más",
+    "Move": "Mover",
+    "Move to another address book": "Mover a otra libreta de direcciones",
+    "Move to…": "Mover a…",
     "Moved house": "Mudanza",
+    "Moving…": "Moviendo…",
     "Name": "Nombre",
     "Name of someone not in this address book": "Nombre de alguien que no está en esta libreta",
     "Neighbour": "Vecino o vecina",

@@ -524,3 +524,41 @@ describe('settings', () => {
     return expect(prm.settings()).rejects.toBeInstanceOf(PRMUnavailableError)
   })
 })
+
+describe('moving a contact state to another address book', () => {
+  const from = { book: '/carddav/u-1/work/', contact: 'ada' }
+  const to = { book: '/carddav/u-1/home/', contact: 'ada' }
+
+  it('posts both scopes in the body, which is what the endpoint reads', () => {
+    // Not a query string: the scope helper writes one scope, and this call has
+    // two of them.
+    const { prm, calls } = client([{ status: 200, body: { moved: 7 } }])
+    return prm.moveContact(from, to).then(() => {
+      expect(calls[0].method).toBe('POST')
+      expect(calls[0].url).toBe('https://cloud.example.com/index.php/apps/prm/api/v1/contacts/move')
+      expect(JSON.parse(calls[0].body!)).toEqual({
+        from_book: '/carddav/u-1/work/',
+        from_contact: 'ada',
+        to_book: '/carddav/u-1/home/',
+        to_contact: 'ada'
+      })
+    })
+  })
+
+  it('answers with how many rows moved', () => {
+    const { prm } = client([{ status: 200, body: { moved: 7 } }])
+    return expect(prm.moveContact(from, to)).resolves.toBe(7)
+  })
+
+  it('treats a missing count as nothing moved rather than as undefined', () => {
+    // An older backend, or a contact with no state at all, answers without the
+    // field. The caller logs the number, so NaN in a log line is worse than 0.
+    const { prm } = client([{ status: 200, body: {} }])
+    return expect(prm.moveContact(from, to)).resolves.toBe(0)
+  })
+
+  it('reports the module being off as unavailable, so the move is not called a failure', () => {
+    const { prm } = client([{ status: 404 }])
+    return expect(prm.moveContact(from, to)).rejects.toBeInstanceOf(PRMUnavailableError)
+  })
+})

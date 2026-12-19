@@ -30,6 +30,11 @@ vi.mock('@opencloud-eu/web-pkg', () => ({
   useAuthStore: () => ({ accessToken: 'token' })
 }))
 
+// The personal-CRM module is optional and absent in a test run; what matters
+// here is that the view tells it a contact changed scope.
+const moveState = vi.fn(() => Promise.resolve(0))
+vi.mock('../composables/usePRM', () => ({ usePRMMove: () => ({ moveState }) }))
+
 const carddav = vi.hoisted(() => ({ impl: null as unknown as Record<string, unknown> }))
 vi.mock('../composables/useCardDAV', () => ({ useCardDAV: () => carddav.impl }))
 
@@ -58,6 +63,7 @@ function fakeCardDAV(over: Record<string, unknown> = {}) {
     updateContactsBatch: vi.fn(),
     deleteAllContacts: vi.fn(),
     deleteContactsBatch: vi.fn(),
+    moveContactsBatch: vi.fn(() => Promise.resolve([])),
     discardAppTokens: vi.fn(),
     // The address-book picker is rendered during setup, so these have to be
     // refs: the template reads `.length` and the view dies at mount otherwise.
@@ -77,6 +83,7 @@ beforeEach(() => {
   // test that picks a book leaves every later one looking at that book.
   route.value = { query: {} }
   replace.mockClear()
+  moveState.mockClear()
 })
 
 const mountView = () => mountWithGettext(ContactsView)
@@ -530,5 +537,273 @@ describe('ContactsView - looking at one address book', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.text()).not.toContain('contact selected')
+  })
+})
+
+describe('ContactsView - moving contacts to another address book', () => {
+  const WORK = 'https://cloud.test/carddav/u-1/work/'
+  const HOME = 'https://cloud.test/carddav/u-1/home/'
+
+  const card = (uid: string, book: string): Contact => ({
+    uid,
+    href: `https://cloud.test/carddav/u-1/${book}/${uid}.vcf`,
+    displayName: uid,
+    emails: [],
+    phones: [],
+    addresses: [],
+    // The etag is part of the fixture because dropping it on a move is one of
+    // the things being tested: without one here, that test asserts nothing.
+    etag: `"etag-${uid}"`,
+    raw: `BEGIN:VCARD\r\nUID:${uid}\r\nEND:VCARD`
+  })
+
+  /** Two books, one person in each, and a move that reports what it was told. */
+  function withBooks(moveResults: Record<string, unknown>[] = []) {
+    const moveContactsBatch = vi.fn(() => Promise.resolve(moveResults))
+    carddav.impl = fakeCardDAV({
+      addressBooks: ref([
+        { href: WORK, displayName: 'Work' },
+        { href: HOME, displayName: 'Home' }
+      ]),
+      defaultBook: ref({ href: WORK, displayName: 'Work' }),
+      moveContactsBatch
+    })
+    store.setContacts([card('ada', 'work'), card('charles', 'home')])
+    return moveContactsBatch
+  }
+
+  /** Select the first row and open the move dialog. */
+  async function openMove(wrapper: ReturnType<typeof mountView>) {
+    await wrapper.find('tbody input[type="checkbox"]').trigger('click')
+    const button = wrapper
+      .findAll('.selection-bar button')
+      .find((b) => b.html().includes('folder-transfer'))!
+    await button.trigger('click')
+    return wrapper
+  }
+
+  it('offers no move at all when there is only one address book', async () => {
+    // There is nowhere to move to, and a destination picker with one entry is
+    // a button that cannot do anything.
+    carddav.impl = fakeCardDAV({
+      addressBooks: ref([{ href: WORK, displayName: 'Work' }])
+    })
+    store.setContacts([card('ada', 'work')])
+    const wrapper = mountView()
+    await wrapper.find('tbody input[type="checkbox"]').trigger('click')
+
+    expect(
+      wrapper.findAll('.selection-bar button').some((b) => b.html().includes('folder-transfer'))
+    ).toBe(false)
+  })
+
+  it('defaults the destination to the book new contacts go to', async () => {
+    withBooks()
+    const wrapper = await openMove(mountView())
+
+    expect((wrapper.find('#move-target').element as HTMLSelectElement).value).toBe(WORK)
+  })
+
+  it('does not default to the book being looked at, which would be a move to nowhere', async () => {
+    // Offering "move these cards to where they already are" as the ready-made
+    // action is a click that does nothing and reports that it did nothing.
+    withBooks()
+    route.value = { query: { book: '/carddav/u-1/work/' } }
+    const wrapper = await openMove(mountView())
+
+    expect((wrapper.find('#move-target').element as HTMLSelectElement).value).toBe(HOME)
+  })
+
+  it('moves the selected cards to the chosen book, sending the card as it came', async () => {
+    const moveContactsBatch = withBooks([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf` }])
+    const wrapper = await openMove(mountView())
+    await wrapper.find('#move-target').setValue(HOME)
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+
+    expect(moveContactsBatch).toHaveBeenCalledWith(
+      [
+        {
+          href: `${WORK}ada.vcf`,
+          uid: 'ada',
+          vcard: 'BEGIN:VCARD\r\nUID:ada\r\nEND:VCARD',
+          etag: '"etag-ada"'
+        }
+      ],
+      HOME,
+      expect.any(Function)
+    )
+  })
+
+  it('repoints the moved card at its new href in the store', async () => {
+    withBooks([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf` }])
+    const wrapper = await openMove(mountView())
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(store.contacts.value.find((c) => c.uid === 'ada')!.href).toBe(`${HOME}ada.vcf`)
+  })
+
+  it('drops the etag of a moved card, because it belongs to the old resource', async () => {
+    // Keeping it means the next edit sends an If-Match for a resource that no
+    // longer exists, and the save fails as a conflict that is not one.
+    withBooks([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf` }])
+    const wrapper = await openMove(mountView())
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(store.contacts.value.find((c) => c.uid === 'ada')!.etag).toBeUndefined()
+  })
+
+  it('tells the personal-CRM module the contact changed scope', async () => {
+    // Its state is keyed by (book, contact), so without this the notes, dates
+    // and debts stay behind, attached to a contact that is no longer there.
+    withBooks([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf` }])
+    const wrapper = await openMove(mountView())
+    await wrapper.find('#move-target').setValue(HOME)
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    // The destination comes from the picker, not from what the batch reports:
+    // the scope the state is re-keyed to is the book the user chose.
+    expect(moveState).toHaveBeenCalledWith(
+      { book: '/carddav/u-1/work/', contact: 'ada' },
+      { book: '/carddav/u-1/home/', contact: 'ada' }
+    )
+  })
+
+  it('does not re-key the state of a card that never moved', async () => {
+    withBooks([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf`, error: new Error('nope') }])
+    const wrapper = await openMove(mountView())
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(moveState).not.toHaveBeenCalled()
+  })
+
+  it('says a card was copied rather than moved, which is the one that leaves work to do', async () => {
+    // "n contacts could not be moved" would be wrong in the direction that
+    // matters: the card is in both books now, and somebody has to delete one.
+    withBooks([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf`, copied: true }])
+    const wrapper = await openMove(mountView())
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('copied but could not be removed')
+  })
+
+  it('leaves the card where it was when it was only copied', async () => {
+    // It really is in both books. The old href is the half of the truth the
+    // store can hold, and the notice is the other half.
+    withBooks([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf`, copied: true }])
+    const wrapper = await openMove(mountView())
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(store.contacts.value.find((c) => c.uid === 'ada')!.href).toBe(`${WORK}ada.vcf`)
+  })
+
+  it('says a card was already there, which is not a failure', async () => {
+    withBooks([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf`, exists: true }])
+    const wrapper = await openMove(mountView())
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('already in that address book')
+  })
+
+  it('reports each outcome of a mixed batch separately', async () => {
+    // Three states at once is not three degrees of one thing, and one summary
+    // line would hide the only one that needs a human.
+    withBooks([
+      { href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf` },
+      { href: `${WORK}c2.vcf`, toHref: `${HOME}c2.vcf`, exists: true },
+      { href: `${WORK}c3.vcf`, toHref: `${HOME}c3.vcf`, copied: true },
+      { href: `${WORK}c4.vcf`, error: new Error('nope') }
+    ])
+    const wrapper = await openMove(mountView())
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    const notices = wrapper.findAll('.delete-error').map((n) => n.text())
+    expect(notices).toHaveLength(3)
+    expect(notices.join(' ')).toContain('already in that address book')
+    expect(notices.join(' ')).toContain('copied but could not be removed')
+    expect(notices.join(' ')).toContain('could not be moved')
+  })
+
+  it('closes itself when every card moved', async () => {
+    withBooks([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf` }])
+    const wrapper = await openMove(mountView())
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('#move-target').exists()).toBe(false)
+  })
+
+  it('stays open when something needs saying', async () => {
+    withBooks([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf`, copied: true }])
+    const wrapper = await openMove(mountView())
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('#move-target').exists()).toBe(true)
+  })
+
+  it('keeps only the cards that still need attention selected', async () => {
+    // A clean move is done with and a card that was already there needs
+    // nothing; the other two are what a retry or a reload is for.
+    withBooks([
+      { href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf` },
+      { href: `${WORK}charles.vcf`, toHref: `${HOME}charles.vcf`, copied: true }
+    ])
+    store.setContacts([card('ada', 'work'), card('charles', 'work')])
+    const wrapper = mountView()
+    await wrapper.find('thead input[type="checkbox"]').trigger('click')
+    const button = wrapper
+      .findAll('.selection-bar button')
+      .find((b) => b.html().includes('folder-transfer'))!
+    await button.trigger('click')
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('1 contact selected')
+  })
+
+  it('does not keep a card that was already at the destination selected', async () => {
+    // This one is not waiting for anything: it is where the user wanted it.
+    // The href does not change either, so it is the case that says the
+    // selection is filtered by outcome and not by what moved.
+    withBooks([
+      { href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf`, exists: true },
+      { href: `${WORK}charles.vcf`, toHref: `${HOME}charles.vcf`, copied: true }
+    ])
+    store.setContacts([card('ada', 'work'), card('charles', 'work')])
+    const wrapper = mountView()
+    await wrapper.find('thead input[type="checkbox"]').trigger('click')
+    const button = wrapper
+      .findAll('.selection-bar button')
+      .find((b) => b.html().includes('folder-transfer'))!
+    await button.trigger('click')
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('1 contact selected')
+  })
+
+  it('reports a batch that could not start at all as an error', async () => {
+    carddav.impl = fakeCardDAV({
+      addressBooks: ref([
+        { href: WORK, displayName: 'Work' },
+        { href: HOME, displayName: 'Home' }
+      ]),
+      defaultBook: ref({ href: WORK, displayName: 'Work' }),
+      moveContactsBatch: vi.fn(() => Promise.reject(new Error('no token')))
+    })
+    store.setContacts([card('ada', 'work')])
+    const wrapper = await openMove(mountView())
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.findAll('.delete-error')).toHaveLength(1)
   })
 })
