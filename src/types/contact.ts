@@ -4,12 +4,18 @@ export interface ContactEmail {
   /** RFC 6350 §5.3: the preferred entry. A hint rather than a type, which is
    *  why it is a field of its own instead of another word in `type`. */
   pref?: boolean
+  /** Parameters this app does not model, kept verbatim so saving does not
+   *  erase them (for example LABEL=, MEDIATYPE=, ALTID=, X-SKYPE). */
+  extraParams?: string[]
 }
 
 export interface ContactPhone {
   value: string
   type?: string // CELL, WORK, HOME, FAX, …
   pref?: boolean
+  /** Parameters this app does not model, kept verbatim so saving does not
+   *  erase them (for example LABEL=, MEDIATYPE=, ALTID=, X-SKYPE). */
+  extraParams?: string[]
 }
 
 export interface ContactAddress {
@@ -22,6 +28,9 @@ export interface ContactAddress {
   country?: string
   type?: string // HOME, WORK, …
   pref?: boolean
+  /** Parameters this app does not model, kept verbatim so saving does not
+   *  erase them (for example LABEL=, MEDIATYPE=, ALTID=, X-SKYPE). */
+  extraParams?: string[]
 }
 
 export interface Contact {

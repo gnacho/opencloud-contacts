@@ -112,9 +112,10 @@ function parseLine(line: string): { name: string; params: Record<string, string>
 /**
  * Resolve type string from params.
  * Handles both TYPE=WORK and bare flags (EMAIL;WORK;INTERNET:...).
- * Non-type param keys (ENCODING, CHARSET, VALUE, LANGUAGE) are excluded.
+ * Non-type param keys (ENCODING, CHARSET, VALUE, LANGUAGE, LABEL, ...) are
+ * excluded: only known type tokens win, so an unknown parameter never leaks
+ * into the visible type (issue #49).
  */
-const PARAM_META_KEYS = new Set(['ENCODING', 'CHARSET', 'VALUE', 'LANGUAGE'])
 // PREF marks the preferred entry (RFC 6350 §5.4); it is a hint, not a type.
 // It must not win over the real type, so it is filtered out of the result.
 const PREF_KEY = 'PREF'
@@ -132,6 +133,35 @@ function isPreferred(params: Record<string, string>): boolean {
   return Object.keys(params).some((k) => k.toUpperCase() === PREF_KEY)
 }
 
+// Bare-flag type tokens we recognize (EMAIL;INTERNET;WORK, TEL;CELL, ADR;HOME).
+// Any other parameter key (LABEL=, MEDIATYPE=, ALTID=, SORT-AS=, PID=, ...) is
+// metadata or an unknown parameter and must not be shown as the value type.
+const KNOWN_TYPES = new Set([
+  'HOME',
+  'WORK',
+  'CELL',
+  'VOICE',
+  'FAX',
+  'VIDEO',
+  'PAGER',
+  'TEXT',
+  'TEXTPHONE',
+  'MSG',
+  'BBS',
+  'MODEM',
+  'CAR',
+  'ISDN',
+  'PCS',
+  'MAIN',
+  'OTHER',
+  'INTERNET',
+  'X400',
+  'DOM',
+  'INTL',
+  'POSTAL',
+  'PARCEL'
+])
+
 function resolveType(params: Record<string, string>): string | undefined {
   // "TYPE=CELL,pref" (single list) and "type=CELL;type=pref" (now merged into a
   // list by parseLine) both surface here; drop PREF and keep the meaningful part.
@@ -140,9 +170,36 @@ function resolveType(params: Record<string, string>): string | undefined {
     : []
   if (fromType.length) return fromType.join(',')
   const bareFlags = Object.keys(params).filter(
-    (k) => k !== 'TYPE' && k.toUpperCase() !== PREF_KEY && !PARAM_META_KEYS.has(k)
+    (k) => k !== 'TYPE' && k.toUpperCase() !== PREF_KEY && KNOWN_TYPES.has(k.toUpperCase())
   )
   return bareFlags.length ? bareFlags.join(',') : undefined
+}
+
+/**
+ * Parameters this app neither models nor recognizes as a type.
+ *
+ * resolveType() only accepts known type tokens, which is what issue #49 asked
+ * for, but dropping the rest would trade a wrong label for silent data loss:
+ * `TEL;X-SKYPE:` came back as a bare `TEL:` on save. They are kept verbatim
+ * and written back by the builder.
+ *
+ * ENCODING, CHARSET and VALUE describe how the value was written on the wire.
+ * The builder writes decoded values, so re-emitting those would describe a
+ * encoding that is no longer there.
+ */
+const VALUE_ENCODING_KEYS = new Set(['ENCODING', 'CHARSET', 'VALUE', 'QUOTED-PRINTABLE', 'BASE64'])
+
+function unknownParams(params: Record<string, string>): string[] | undefined {
+  const kept = Object.entries(params)
+    .filter(
+      ([k]) =>
+        k.toUpperCase() !== 'TYPE' &&
+        k.toUpperCase() !== PREF_KEY &&
+        !KNOWN_TYPES.has(k.toUpperCase()) &&
+        !VALUE_ENCODING_KEYS.has(k.toUpperCase())
+    )
+    .map(([k, v]) => (v === '' ? k : `${k}=${v}`))
+  return kept.length ? kept : undefined
 }
 
 /**
@@ -268,6 +325,8 @@ export function parseVCard(raw: string, uid: string): Contact {
           type: resolveType(params)
         }
         if (isPreferred(params)) email.pref = true
+        const extraEmail = unknownParams(params)
+        if (extraEmail) email.extraParams = extraEmail
         if (email.value) contact.emails.push(email)
         break
       }
@@ -281,6 +340,8 @@ export function parseVCard(raw: string, uid: string): Contact {
           type: resolveType(params)
         }
         if (isPreferred(params)) phone.pref = true
+        const extraPhone = unknownParams(params)
+        if (extraPhone) phone.extraParams = extraPhone
         if (phone.value) contact.phones.push(phone)
         break
       }
@@ -299,7 +360,15 @@ export function parseVCard(raw: string, uid: string): Contact {
           type: resolveType(params) || undefined
         }
         if (isPreferred(params)) address.pref = true
-        if (Object.entries(address).some(([k, v]) => k !== 'type' && k !== 'pref' && v)) {
+        const extraAddress = unknownParams(params)
+        if (extraAddress) address.extraParams = extraAddress
+        // Parameters alone are not an address: an ADR whose seven components
+        // are all empty is still empty, whatever it carries as metadata.
+        if (
+          Object.entries(address).some(
+            ([k, v]) => k !== 'type' && k !== 'pref' && k !== 'extraParams' && v
+          )
+        ) {
           contact.addresses.push(address)
         }
         break

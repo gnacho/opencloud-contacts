@@ -28,6 +28,16 @@ All notable changes to this project will be documented in this file.
   wording the user reads rather than only that a key exists
 
 ### Fixed
+- An unknown parameter is no longer shown as the type of the value. Any key
+  that was not `ENCODING`, `CHARSET`, `VALUE` or `LANGUAGE` counted as a bare
+  type flag, so `EMAIL;LABEL=Casa:` was labelled "LABEL". Only known type
+  tokens count now
+- The parameters that stopped counting as types are kept per entry and written
+  back, which is the other half of that fix: dropping them would have traded a
+  wrong label for silent data loss, turning `TEL;X-SKYPE:` into a bare `TEL:`
+  on the first save. `ENCODING`, `CHARSET` and `VALUE` are deliberately not
+  kept, because they describe how the value arrived and the builder writes
+  decoded values
 - Saving a contact no longer deletes photos the app chose not to display. A
   photo held as a URL is still not fetched, so reading a card never tells a
   third party about it, but the line is kept instead of dropped, as are a
