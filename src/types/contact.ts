@@ -33,6 +33,14 @@ export interface ContactAddress {
   extraParams?: string[]
 }
 
+/** A CardDAV address book collection: its collection URL and display name. */
+export interface AddressBook {
+  /** Collection URL with a trailing slash, e.g. https://cloud/carddav/u/contacts/ */
+  href: string
+  /** Human name of the collection (DAV:displayname), for the picker and lists. */
+  displayName: string
+}
+
 export interface Contact {
   /** Unique identifier – the vCard UID or the href path from CardDAV */
   uid: string

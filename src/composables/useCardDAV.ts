@@ -2,10 +2,12 @@ import { ref, readonly } from 'vue'
 import { useAuthStore, useUserStore } from '@opencloud-eu/web-pkg'
 import { parseVCard, parseCardDAVReport, parseAddressBookPropfind } from '../utils/vcard-parser'
 import { collectionPathOf } from '../utils/prm-client'
+import { labelFromPath } from '../utils/book-label'
 import { dedupeContacts } from '../utils/contact-dedup'
-import { contactHref, isSafeCardDAVPath } from '../utils/carddav-url'
+import { contactHref, isSafeCardDAVPath, isChildCollectionPath } from '../utils/carddav-url'
 import { useContactStore } from './useContactStore'
-import type { Contact } from '../types/contact'
+import { useAddressBookStore } from './useAddressBookStore'
+import type { Contact, AddressBook } from '../types/contact'
 
 /**
  * Thrown when an update is rejected with 412 Precondition Failed: the stored
@@ -18,13 +20,6 @@ export class ContactConflictError extends Error {
     super(`Contact changed on the server: ${href} (412 Precondition Failed)`)
     this.name = 'ContactConflictError'
   }
-}
-
-/** An address book as discovery found it: its URL, and the name the server
- *  gives it, which is absent when the book has no displayname set. */
-interface DiscoveredBook {
-  url: string
-  displayName?: string
 }
 
 const PROPFIND_BODY = `<?xml version="1.0" encoding="utf-8" ?>
@@ -43,6 +38,56 @@ const ADDRESSBOOK_QUERY = `<?xml version="1.0" encoding="utf-8" ?>
     <C:address-data/>
   </D:prop>
 </C:addressbook-query>`
+
+// MKCOL creating an address book collection (RFC 6352 §6.2.1): the resourcetype
+// must mark it as an addressbook, and the display name is set in the same
+// request so a nameless collection is never created.
+function mkcolBody(displayName: string): string {
+  return `<?xml version="1.0" encoding="utf-8" ?>
+<D:mkcol xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:carddav">
+  <D:set>
+    <D:prop>
+      <D:resourcetype><D:collection/><C:addressbook/></D:resourcetype>
+      <D:displayname>${xmlEscape(displayName)}</D:displayname>
+    </D:prop>
+  </D:set>
+</D:mkcol>`
+}
+
+// PROPPATCH renaming a collection: only the display name changes, the href (and
+// with it the PRM state keyed by book) stays put.
+function proppatchBody(displayName: string): string {
+  return `<?xml version="1.0" encoding="utf-8" ?>
+<D:propertyupdate xmlns:D="DAV:">
+  <D:set>
+    <D:prop>
+      <D:displayname>${xmlEscape(displayName)}</D:displayname>
+    </D:prop>
+  </D:set>
+</D:propertyupdate>`
+}
+
+// Display names are embedded in XML bodies, so the five reserved characters
+// must be escaped or a name like "A&B" produces a malformed request.
+function xmlEscape(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;')
+}
+
+// The collection path segment is an opaque slug: it only needs to be a safe,
+// unique-enough path segment, while the human name is carried by DAV:displayname.
+function addressBookSlug(name: string): string {
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return slug || 'addressbook'
+}
 
 // Lightweight PROPFIND to list all items in a collection — used for delete
 // where we want every href regardless of vCard validity
@@ -141,6 +186,7 @@ export function useCardDAV() {
   const authStore = useAuthStore()
   const userStore = useUserStore()
   const contactStore = useContactStore()
+  const addressBookStore = useAddressBookStore()
 
   if (!pageLifecycleHooked) {
     pageLifecycleHooked = true
@@ -291,7 +337,7 @@ export function useCardDAV() {
     return resolved
   }
 
-  async function discoverAddressBooks(appToken: string): Promise<DiscoveredBook[]> {
+  async function discoverAddressBooks(appToken: string): Promise<AddressBook[]> {
     const url = getUserPath()
     const response = await fetch(url, {
       method: 'PROPFIND',
@@ -307,15 +353,41 @@ export function useCardDAV() {
     const xml = await response.text()
     const books = parseAddressBookPropfind(xml)
 
-    // A server that reports no address book still has to be usable: the user
-    // path itself is treated as the one collection, which is what Radicale's
-    // flat layout looks like before any book exists.
-    if (books.length === 0) return [{ url }]
+    // No addressbook resourcetype found: some servers expose the home as the
+    // single book. Treat the home itself as the only collection.
+    if (books.length === 0) {
+      return [{ href: url, displayName: 'Contacts' }]
+    }
 
-    return books.map((book) => ({
-      url: resolveCardDAVUrl(book.href),
-      displayName: book.displayName
-    }))
+    // The parser reports the displayname only when the server sent one, since
+    // "has no name" and "is called def-addressbook" are different facts. The
+    // label is resolved here, through the same function the views use, so a
+    // book without a displayname is never shown blank and is never named by a
+    // second rule that could drift from the first.
+    const resolved = books.map((b) => {
+      const href = resolveCardDAVUrl(b.href)
+      return {
+        href,
+        displayName: b.displayName || labelFromPath(collectionPathOf(href) ?? href)
+      }
+    })
+    // A stable order makes "the first book" deterministic: PROPFIND order is
+    // not contractual, and writes must not depend on it.
+    resolved.sort((a, b) => a.href.localeCompare(b.href))
+    return resolved
+  }
+
+  /**
+   * The book new contacts and imports go to: an explicitly passed href, the
+   * remembered default, or - as a last resort - the first discovered book.
+   */
+  async function resolveTargetBook(appToken: string, bookUrl?: string): Promise<string> {
+    if (bookUrl) return bookUrl
+    const remembered = addressBookStore.defaultBook.value?.href
+    if (remembered) return remembered
+    const books = await discoverAddressBooks(appToken)
+    if (!books.length) throw new Error('No address book found')
+    return books[0].href
   }
 
   async function fetchContactsFromBook(bookUrl: string, appToken: string): Promise<Contact[]> {
@@ -358,10 +430,11 @@ export function useCardDAV() {
         if (bearerToken) purgeExpiredAppTokens(bearerToken).catch(() => {})
       }
       const addressBooks = await discoverAddressBooks(appToken)
+      addressBookStore.setAddressBooks(addressBooks)
       const allContacts: Contact[] = []
 
       for (const book of addressBooks) {
-        const bookContacts = await fetchContactsFromBook(book.url, appToken)
+        const bookContacts = await fetchContactsFromBook(book.href, appToken)
         allContacts.push(...bookContacts)
       }
 
@@ -374,7 +447,7 @@ export function useCardDAV() {
       // not leave its names behind either.
       const names: Record<string, string> = {}
       for (const book of addressBooks) {
-        const key = collectionPathOf(book.url)
+        const key = collectionPathOf(book.href)
         if (key && book.displayName) names[key] = book.displayName
       }
       bookNames.value = names
@@ -419,22 +492,22 @@ export function useCardDAV() {
     const addressBooks = await discoverAddressBooks(appToken)
     const allHrefs: string[] = []
 
-    for (const { url: bookUrl } of addressBooks) {
+    for (const book of addressBooks) {
       // Use PROPFIND (not REPORT) so we get ALL hrefs regardless of vCard validity.
       // parseCardDAVReport filters on BEGIN:VCARD content and would miss broken entries.
-      const response = await fetch(bookUrl, {
+      const response = await fetch(book.href, {
         method: 'PROPFIND',
         headers: cardDAVHeaders(appToken, { Depth: '1' }),
         body: LIST_ITEMS_PROPFIND
       })
       if (!response.ok) {
         evictTokenOnAuthFailure(response.status)
-        throw new Error(`PROPFIND failed for ${bookUrl}: ${response.status} ${response.statusText}`)
+        throw new Error(`PROPFIND failed for ${book.href}: ${response.status} ${response.statusText}`)
       }
       const xml = await response.text()
       // Extract every href that is a resource (not a collection).
       // Collections end with '/' or resolve to the address book URL itself.
-      const bookPath = new URL(bookUrl).pathname
+      const bookPath = new URL(book.href).pathname
       const hrefRegex = /<[^:>]*:?href[^>]*>([\s\S]*?)<\/[^:>]*:?href>/gi
       let m: RegExpExecArray | null
       while ((m = hrefRegex.exec(xml)) !== null) {
@@ -467,14 +540,11 @@ export function useCardDAV() {
     return done
   }
 
-  /** Upload a single vCard to the first address book; returns the CardDAV href */
-  async function putContact(uid: string, vcardData: string): Promise<string> {
+  /** Upload a single vCard to the chosen (or default) address book; returns the CardDAV href */
+  async function putContact(uid: string, vcardData: string, bookUrl?: string): Promise<string> {
     const appToken = await getAppToken()
-    const addressBooks = await discoverAddressBooks(appToken)
-    if (!addressBooks.length) throw new Error('No address book found')
-
-    const bookUrl = addressBooks[0].url
-    const url = contactHref(bookUrl, uid)
+    const book = await resolveTargetBook(appToken, bookUrl)
+    const url = contactHref(book, uid)
 
     const response = await fetch(url, {
       method: 'PUT',
@@ -495,30 +565,28 @@ export function useCardDAV() {
   }
 
   /**
-   * Upload multiple vCards in parallel batches.
+   * Upload multiple vCards in parallel batches to the chosen (or default) book.
    * Fetches app token and address book URL only once for the entire batch.
    */
   async function putContactsBatch(
     items: { uid: string; vcard: string }[],
-    onProgress?: (done: number, total: number) => void
+    onProgress?: (done: number, total: number) => void,
+    bookUrl?: string
   ): Promise<{ uid: string; href: string; error?: string }[]> {
     const appToken = await getAppToken()
-    const addressBooks = await discoverAddressBooks(appToken)
-    if (!addressBooks.length) throw new Error('No address book found')
-
-    const bookUrl = addressBooks[0].url
+    const book = await resolveTargetBook(appToken, bookUrl)
     const results: { uid: string; href: string; error?: string }[] = new Array(items.length)
     let completed = 0
 
     // Sliding window concurrency: keeps CONCURRENCY requests in-flight at all times.
     // Pure sequential wastes RTT waiting for each response; large batches cause
-    // Radicale file-lock contention. 5 concurrent hits the sweet spot.
+    // Radicale file-lock contention. 20 concurrent hits the sweet spot.
     const CONCURRENCY = 20
     const queue = items.map((item, index) => ({ ...item, index }))
     const workers = Array.from({ length: CONCURRENCY }, async () => {
       while (queue.length > 0) {
         const { uid, vcard, index } = queue.shift()!
-        const url = contactHref(bookUrl, uid)
+        const url = contactHref(book, uid)
         try {
           const response = await fetch(url, {
             method: 'PUT',
@@ -628,6 +696,62 @@ export function useCardDAV() {
     await deleteContact(href, appToken, etag)
   }
 
+  /** Create an address book collection (MKCOL) under the user's home and return its URL. */
+  async function createAddressBook(displayName: string): Promise<string> {
+    const appToken = await getAppToken()
+    const url = `${getUserPath()}${encodeURIComponent(addressBookSlug(displayName))}/`
+    const response = await fetch(url, {
+      method: 'MKCOL',
+      headers: cardDAVHeaders(appToken),
+      body: mkcolBody(displayName)
+    })
+    if (!response.ok && response.status !== 201 && response.status !== 204) {
+      evictTokenOnAuthFailure(response.status)
+      throw new Error(`MKCOL failed: ${response.status} ${response.statusText}`)
+    }
+    return url
+  }
+
+  /** Rename an address book (PROPPATCH DAV:displayname). The href is unchanged,
+   *  so the PRM state keyed by book stays attached. */
+  async function renameAddressBook(href: string, displayName: string): Promise<void> {
+    const appToken = await getAppToken()
+    const url = resolveCardDAVUrl(href)
+    const response = await fetch(url, {
+      method: 'PROPPATCH',
+      headers: cardDAVHeaders(appToken),
+      body: proppatchBody(displayName)
+    })
+    if (!response.ok) {
+      evictTokenOnAuthFailure(response.status)
+      throw new Error(`PROPPATCH failed: ${response.status} ${response.statusText}`)
+    }
+  }
+
+  /**
+   * Delete an address book collection. The target must first resolve to a
+   * same-origin, safe CardDAV URL and be a child collection of the user's own
+   * addressbook home: never the home itself, and never a collection outside
+   * the user's scope (a shared book lives under another account's path).
+   */
+  async function deleteAddressBook(href: string): Promise<void> {
+    const appToken = await getAppToken()
+    const url = resolveCardDAVUrl(href)
+    const homePath = new URL(getUserPath()).pathname
+    const targetPath = new URL(url).pathname
+    if (!isChildCollectionPath(targetPath, homePath)) {
+      throw new Error('Refusing to delete an address book outside your own collection')
+    }
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers: { Authorization: basicAuthHeader(appToken) }
+    })
+    if (!response.ok && response.status !== 404) {
+      evictTokenOnAuthFailure(response.status)
+      throw new Error(`DELETE failed: ${response.status} ${response.statusText}`)
+    }
+  }
+
   /**
    * Drop all cached app tokens (logout / user switch). Revocation is attempted
    * with the current bearer token if one is still available; the server rejects
@@ -639,6 +763,7 @@ export function useCardDAV() {
       for (const { token } of tokenCache.values()) revokeToken(token, bearerToken)
     }
     tokenCache.clear()
+    addressBookStore.reset()
   }
 
   return {
@@ -646,6 +771,8 @@ export function useCardDAV() {
     bookNames: readonly(bookNames),
     loading: readonly(loading),
     error: readonly(error),
+    addressBooks: readonly(addressBookStore.addressBooks),
+    defaultBook: readonly(addressBookStore.defaultBook),
     ContactConflictError,
     loadContacts,
     putContact,
@@ -654,6 +781,10 @@ export function useCardDAV() {
     updateContact,
     deleteContactEntry,
     deleteAllContacts,
+    createAddressBook,
+    renameAddressBook,
+    deleteAddressBook,
+    setDefaultBook: addressBookStore.setDefaultBook,
     discardAppTokens
   }
 }

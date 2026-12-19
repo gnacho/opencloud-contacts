@@ -9,6 +9,10 @@ import { createGettext } from 'vue3-gettext'
 
 import translations from '../../l10n/translations.json'
 
+// This file exists to define one stub per host component; that is its whole
+// job, so the one-component-per-file rule does not apply.
+/* eslint-disable vue/one-component-per-file */
+
 /**
  * Mounting a component of this app needs two things the host application
  * normally provides: the gettext instance behind every `$gettext`, and the

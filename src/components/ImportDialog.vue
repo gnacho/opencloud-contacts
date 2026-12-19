@@ -3,7 +3,7 @@
     :title="$gettext('Import contacts')"
     show-cancel-action
     :button-confirm-text="importing ? $gettext('Importing…') : $gettext('Import')"
-    :button-confirm-disabled="!parsedContacts.length || importing || done"
+    :button-confirm-disabled="!total || importing || done"
     @cancel="onClose"
     @confirm="startImport"
   >
@@ -23,22 +23,26 @@
           class="oc-text-input"
           :placeholder="$gettext('Group name (leave empty to skip)')"
         />
+
+        <label v-if="addressBooks.length > 1" class="import-option-label">{{
+          $gettext('Save to address book')
+        }}</label>
+        <select v-if="addressBooks.length > 1" v-model="destination" class="oc-text-input">
+          <option v-for="book in addressBooks" :key="book.href" :value="book.href">
+            {{ book.displayName }}
+          </option>
+        </select>
       </div>
 
       <!-- File picker -->
-      <div
-        v-if="!parsedContacts.length"
-        class="import-drop"
-        @dragover.prevent
-        @drop.prevent="onDrop"
-      >
+      <div v-if="!total" class="import-drop" @dragover.prevent @drop.prevent="onDrop">
         <oc-icon name="upload" size="xlarge" color="var(--oc-color-text-muted)" />
-        <p>{{ $gettext('Drag a Thunderbird CSV file here or') }}</p>
+        <p>{{ $gettext('Drag a vCard (.vcf) or Thunderbird CSV file here or') }}</p>
         <oc-button @click="fileInput?.click()">{{ $gettext('Select file') }}</oc-button>
         <input
           ref="fileInput"
           type="file"
-          accept=".csv,text/csv"
+          accept=".vcf,.vcard,.csv,text/vcard,text/csv"
           class="hidden-input"
           @change="onFileChange"
         />
@@ -47,15 +51,23 @@
       <!-- Preview -->
       <div v-else class="import-preview">
         <p class="import-summary">
-          {{ $gettext('%{count} contacts found in file', { count: parsedContacts.length }) }}
+          {{ $gettext('%{count} contacts found in file', { count: total }) }}
         </p>
+        <p v-if="skippedCount" class="import-summary import-skipped-summary">
+          {{ $gettext('%{n} card(s) skipped', { n: skippedCount }) }}
+        </p>
+        <ul v-if="skipped.length" class="import-skipped-list">
+          <li v-for="(s, i) in skipped" :key="i">
+            {{ $gettext('Card %{n}: %{reason}', { n: s.index + 1, reason: s.reason }) }}
+          </li>
+        </ul>
 
         <!-- Progress during import -->
         <div v-if="importing" class="import-progress">
           <div class="progress-bar">
             <div class="progress-fill" :style="{ width: progressPercent + '%' }" />
           </div>
-          <p class="progress-label">{{ doneCount }} / {{ parsedContacts.length }}</p>
+          <p class="progress-label">{{ doneCount }} / {{ total }}</p>
         </div>
 
         <!-- Errors -->
@@ -77,14 +89,14 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(c, i) in parsedContacts.slice(0, 10)" :key="i">
-                <td>{{ displayName(c) }}</td>
-                <td>{{ c.email1 || '–' }}</td>
-                <td>{{ c.organization || '–' }}</td>
+              <tr v-for="(row, i) in previewRows.slice(0, 10)" :key="i">
+                <td>{{ row.name }}</td>
+                <td>{{ row.email || '–' }}</td>
+                <td>{{ row.org || '–' }}</td>
               </tr>
-              <tr v-if="parsedContacts.length > 10">
+              <tr v-if="total > 10">
                 <td colspan="3" class="import-more">
-                  {{ $gettext('… and %{n} more', { n: parsedContacts.length - 10 }) }}
+                  {{ $gettext('… and %{n} more', { n: total - 10 }) }}
                 </td>
               </tr>
             </tbody>
@@ -107,37 +119,82 @@
             })
           }}
         </p>
+        <p v-if="skippedCount">
+          {{ $gettext('%{n} card(s) skipped', { n: skippedCount }) }}
+        </p>
       </div>
     </template>
   </oc-modal>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { parseThunderbirdCSV, csvContactToVCard, type CsvContact } from '../utils/csv-importer'
+import { parseVCardFile } from '../utils/vcard-file'
+import { contactToVCard } from '../utils/vcard-builder'
 import { useCardDAV } from '../composables/useCardDAV'
 import { useContactStore } from '../composables/useContactStore'
+import type { Contact } from '../types/contact'
 
 const emit = defineEmits<{ (e: 'close'): void; (e: 'done'): void }>()
 
 const { $gettext } = useGettext()
-const { putContactsBatch } = useCardDAV()
+const { putContactsBatch, addressBooks, defaultBook } = useCardDAV()
 const { knownGroups } = useContactStore()
 
+type Parsed =
+  | { kind: 'csv'; contacts: CsvContact[] }
+  | { kind: 'vcard'; contacts: Contact[]; skipped: { index: number; reason: string }[] }
+
 const fileInput = ref<HTMLInputElement | null>(null)
-const parsedContacts = ref<CsvContact[]>([])
+const parsed = ref<Parsed | null>(null)
 const importing = ref(false)
 const done = ref(false)
 const doneCount = ref(0)
 const errors = ref<string[]>([])
 const defaultGroup = ref('')
+const destination = ref<string>(defaultBook.value?.href ?? '')
+
+// A reload can populate the default book after the dialog opened; follow it.
+watch(
+  () => defaultBook.value?.href,
+  (href) => {
+    if (href && !destination.value) destination.value = href
+  }
+)
+
+const total = computed(() => (parsed.value ? parsed.value.contacts.length : 0))
+const skipped = computed(() =>
+  parsed.value?.kind === 'vcard' ? parsed.value.skipped : []
+)
+const skippedCount = computed(() => skipped.value.length)
 
 const progressPercent = computed(() =>
-  parsedContacts.value.length
-    ? Math.round((doneCount.value / parsedContacts.value.length) * 100)
-    : 0
+  total.value ? Math.round((doneCount.value / total.value) * 100) : 0
 )
+
+interface PreviewRow {
+  name: string
+  email: string
+  org: string
+}
+
+const previewRows = computed<PreviewRow[]>(() => {
+  if (!parsed.value) return []
+  if (parsed.value.kind === 'csv') {
+    return parsed.value.contacts.map((c) => ({
+      name: displayName(c),
+      email: c.email1,
+      org: c.organization
+    }))
+  }
+  return parsed.value.contacts.map((c) => ({
+    name: c.displayName,
+    email: c.emails[0]?.value ?? '',
+    org: c.organization ?? ''
+  }))
+})
 
 function displayName(c: CsvContact): string {
   return c.displayName || [c.firstName, c.lastName].filter(Boolean).join(' ') || c.email1 || '?'
@@ -147,15 +204,20 @@ function loadFile(file: File) {
   const reader = new FileReader()
   reader.onerror = () => {
     errors.value = [$gettext('Could not read file.')]
-    parsedContacts.value = []
+    parsed.value = null
   }
   reader.onload = (e) => {
     const text = e.target?.result as string
     try {
-      parsedContacts.value = parseThunderbirdCSV(text)
+      if (/BEGIN:VCARD/i.test(text)) {
+        const vcard = parseVCardFile(text)
+        parsed.value = { kind: 'vcard', contacts: vcard.imported, skipped: vcard.skipped }
+      } else {
+        parsed.value = { kind: 'csv', contacts: parseThunderbirdCSV(text) }
+      }
     } catch (err) {
-      errors.value = [err instanceof Error ? err.message : $gettext('Could not parse CSV file.')]
-      parsedContacts.value = []
+      errors.value = [err instanceof Error ? err.message : $gettext('Could not parse the file.')]
+      parsed.value = null
       return
     }
     errors.value = []
@@ -189,19 +251,31 @@ async function startImport() {
   doneCount.value = 0
   errors.value = []
 
+  const bookUrl = destination.value || undefined
+
   try {
-    const group = defaultGroup.value.trim() || undefined
-    const items = parsedContacts.value.map((csvContact) =>
-      csvContactToVCard(csvContact, group, $gettext)
-    )
+    if (!parsed.value) return
 
-    const results = await putContactsBatch(items, (done) => {
-      doneCount.value = done
-    })
-
-    for (let i = 0; i < results.length; i++) {
-      if (results[i].error) {
-        errors.value.push(`${displayName(parsedContacts.value[i])}: ${results[i].error}`)
+    if (parsed.value.kind === 'csv') {
+      const group = defaultGroup.value.trim() || undefined
+      const items = parsed.value.contacts.map((csvContact) =>
+        csvContactToVCard(csvContact, group, $gettext)
+      )
+      const results = await putContactsBatch(items, (done) => (doneCount.value = done), bookUrl)
+      for (let i = 0; i < results.length; i++) {
+        if (results[i].error) {
+          errors.value.push(`${displayName(parsed.value.contacts[i])}: ${results[i].error}`)
+        }
+      }
+    } else {
+      // vCard 4.0 is normalised to the 3.0 this app writes by rebuilding each
+      // parsed card through the shared builder, so the stored format is uniform.
+      const items = parsed.value.contacts.map((c) => ({ uid: c.uid, vcard: contactToVCard(c) }))
+      const results = await putContactsBatch(items, (done) => (doneCount.value = done), bookUrl)
+      for (let i = 0; i < results.length; i++) {
+        if (results[i].error) {
+          errors.value.push(`${parsed.value.contacts[i].displayName}: ${results[i].error}`)
+        }
       }
     }
   } catch (err) {
@@ -233,6 +307,18 @@ async function startImport() {
 .import-summary {
   font-weight: 600;
   margin: 0 0 1rem;
+}
+
+.import-skipped-summary {
+  color: var(--oc-color-swatch-warning-default);
+  margin: 0 0 0.25rem;
+}
+
+.import-skipped-list {
+  margin: 0 0 1rem;
+  padding-left: 1.25rem;
+  font-size: 0.85rem;
+  color: var(--oc-color-text-muted);
 }
 
 .import-table-wrap {
