@@ -50,9 +50,7 @@ vi.mock('../composables/useContactStore', () => ({
 const AddressBookManager = (await import('./AddressBookManager.vue')).default
 
 function buttonByText(wrapper: ReturnType<typeof mountWithGettext>, text: string) {
-  const btn = wrapper
-    .findAll('button')
-    .find((b) => b.text().replace(/\s+/g, ' ').trim() === text)
+  const btn = wrapper.findAll('button').find((b) => b.text().replace(/\s+/g, ' ').trim() === text)
   expect(btn, `button "${text}"`).toBeTruthy()
   return btn!
 }

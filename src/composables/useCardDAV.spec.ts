@@ -150,7 +150,9 @@ describe('useCardDAV discovery', () => {
 
     await loadContacts()
 
-    const reports = (fetchMock as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls
+    const reports = (
+      fetchMock as unknown as { mock: { calls: [string, RequestInit][] } }
+    ).mock.calls
       .filter(([, init]) => init?.method === 'REPORT')
       .map(([url]) => new URL(url, ORIGIN).pathname)
     expect(reports).toEqual(['/carddav/u-1/def-addressbook/', '/carddav/u-1/work/'])
