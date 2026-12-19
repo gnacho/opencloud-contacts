@@ -15,7 +15,14 @@
         </p>
         <template v-else>
           <p class="duplicates-summary">
-            {{ $gettext('%{n} group(s) of duplicate contacts found.', { n: localGroups.length }) }}
+            {{
+              $ngettext(
+                '1 group of duplicate contacts found.',
+                '%{n} groups of duplicate contacts found.',
+                localGroups.length,
+                { n: localGroups.length }
+              )
+            }}
           </p>
           <div v-for="group in localGroups" :key="group.key" class="duplicate-group">
             <h3 class="group-name">{{ group.contacts[0].displayName }}</h3>
@@ -51,7 +58,11 @@
                 :disabled="checkedCount(group.key) < 2"
                 @click="startMerge(group)"
               >
-                {{ $gettext('Merge %{n} contacts', { n: checkedCount(group.key) }) }}
+                {{
+                  $ngettext('Merge 1 contact', 'Merge %{n} contacts', checkedCount(group.key), {
+                    n: checkedCount(group.key)
+                  })
+                }}
               </oc-button>
             </div>
           </div>
@@ -62,8 +73,10 @@
       <template v-else-if="state === 'confirm-all'">
         <p>
           {{
-            $gettext(
-              'This will merge %{n} group(s) of duplicate contacts. This cannot be undone.',
+            $ngettext(
+              'This will merge 1 group of duplicate contacts. This cannot be undone.',
+              'This will merge %{n} groups of duplicate contacts. This cannot be undone.',
+              localGroups.filter((g) => checkedCount(g.key) >= 2).length,
               { n: localGroups.filter((g) => checkedCount(g.key) >= 2).length }
             )
           }}

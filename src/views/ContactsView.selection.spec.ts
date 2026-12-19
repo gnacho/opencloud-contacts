@@ -202,7 +202,7 @@ describe('ContactsView - bulk delete', () => {
     expect(wrapper.find('.selection-count').text()).toContain('1 contact selected')
     // The error is reported and the dialog stays open.
     expect(wrapper.find('.oc-modal').exists()).toBe(true)
-    expect(wrapper.find('.delete-error').text()).toContain('1 contact(s) could not be deleted')
+    expect(wrapper.find('.delete-error').text()).toContain('1 contact could not be deleted')
   })
 })
 
@@ -261,5 +261,57 @@ describe('ContactsView - destructive actions look destructive', () => {
     expect(dialog.exists()).toBe(true)
     expect(dialog.find('.oc-modal-body-actions-confirm').exists()).toBe(true)
     expect(dialog.find('.oc-modal-body-actions-cancel').classes()).not.toContain('btn-destructive')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Issue #77: the bulk-delete failure notice used to render "1 contacto(s) no
+// se han podido eliminar", which is wrong twice in Spanish - the noun and the
+// verb - and a "(s)" suffix can only ever pretend to fix the first.
+// ---------------------------------------------------------------------------
+
+describe('ContactsView - counts in Spanish', () => {
+  const failTheSecond = () => {
+    const impl = carddav.impl as ReturnType<typeof fakeCardDAV>
+    impl.deleteContactsBatch = vi
+      .fn()
+      .mockResolvedValue([
+        { href: '/carddav/u-1/contacts/a.vcf' },
+        { href: '/carddav/u-1/contacts/b.vcf', error: 'DELETE failed: 500' }
+      ])
+  }
+
+  const deleteSelection = async (wrapper: ReturnType<typeof mountWithGettext>) => {
+    await wrapper.find('.select-all-checkbox').trigger('change')
+    await wrapper
+      .findAll('.selection-bar button')
+      .find((b) => b.text().includes('Eliminar') || b.text().includes('Delete'))!
+      .trigger('click')
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await flushPromises()
+  }
+
+  it('reports a single failure with the verb in the singular', async () => {
+    failTheSecond()
+    store.setContacts([person('a', { displayName: 'Ana' }), person('b', { displayName: 'Bea' })])
+    const wrapper = mountWithGettext(ContactsView, undefined, { language: 'es' })
+
+    await deleteSelection(wrapper)
+
+    expect(wrapper.find('.delete-error').text()).toBe('No se ha podido eliminar 1 contacto.')
+  })
+
+  it('reports several failures with the verb in the plural', async () => {
+    const impl = carddav.impl as ReturnType<typeof fakeCardDAV>
+    impl.deleteContactsBatch = vi.fn().mockResolvedValue([
+      { href: '/carddav/u-1/contacts/a.vcf', error: 'DELETE failed: 500' },
+      { href: '/carddav/u-1/contacts/b.vcf', error: 'DELETE failed: 500' }
+    ])
+    store.setContacts([person('a', { displayName: 'Ana' }), person('b', { displayName: 'Bea' })])
+    const wrapper = mountWithGettext(ContactsView, undefined, { language: 'es' })
+
+    await deleteSelection(wrapper)
+
+    expect(wrapper.find('.delete-error').text()).toBe('No se han podido eliminar 2 contactos.')
   })
 })
