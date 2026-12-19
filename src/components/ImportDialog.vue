@@ -61,10 +61,12 @@
       <!-- Preview -->
       <div v-else class="import-preview">
         <p class="import-summary">
-          {{ $gettext('%{count} contacts found in file', { count: total }) }}
+          {{
+            $ngettext('1 contact found in file', '%{n} contacts found in file', total, { n: total })
+          }}
         </p>
         <p v-if="skippedCount" class="import-summary import-skipped-summary">
-          {{ $gettext('%{n} card(s) skipped', { n: skippedCount }) }}
+          {{ $ngettext('1 card skipped', '%{n} cards skipped', skippedCount, { n: skippedCount }) }}
         </p>
         <ul v-if="skipped.length" class="import-skipped-list">
           <li v-for="(s, i) in skipped" :key="i">
@@ -122,7 +124,7 @@
           }}
         </p>
         <p v-if="skippedCount">
-          {{ $gettext('%{n} card(s) skipped', { n: skippedCount }) }}
+          {{ $ngettext('1 card skipped', '%{n} cards skipped', skippedCount, { n: skippedCount }) }}
         </p>
       </div>
     </template>

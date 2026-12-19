@@ -195,9 +195,12 @@
       <template #content>
         <p>
           {{
-            $gettext('This will permanently delete all %{n} contacts. This cannot be undone.', {
-              n: contacts.length
-            })
+            $ngettext(
+              'This will permanently delete the only contact. This cannot be undone.',
+              'This will permanently delete all %{n} contacts. This cannot be undone.',
+              contacts.length,
+              { n: contacts.length }
+            )
           }}
         </p>
         <div v-if="deleting" class="delete-progress">
@@ -628,12 +631,19 @@ async function setDefaultGroup() {
       })
     )
     if (conflicts.length) {
-      groupError.value = $gettext(
-        '%{n} contact(s) were changed on the server or on another device. Reload the contacts to get their current version.',
+      groupError.value = $ngettext(
+        '1 contact was changed on the server or on another device. Reload the contacts to get its current version.',
+        '%{n} contacts were changed on the server or on another device. Reload the contacts to get their current version.',
+        conflicts.length,
         { n: conflicts.length }
       )
     } else if (failed.length) {
-      groupError.value = $gettext('%{n} contact(s) could not be updated.', { n: failed.length })
+      groupError.value = $ngettext(
+        '1 contact could not be updated.',
+        '%{n} contacts could not be updated.',
+        failed.length,
+        { n: failed.length }
+      )
     }
   } finally {
     settingGroup.value = false
@@ -857,9 +867,12 @@ async function deleteSelected() {
     lastSelectedUid.value = null
 
     if (failed.length) {
-      selectedError.value = $gettext('%{n} contact(s) could not be deleted.', {
-        n: failed.length
-      })
+      selectedError.value = $ngettext(
+        '1 contact could not be deleted.',
+        '%{n} contacts could not be deleted.',
+        failed.length,
+        { n: failed.length }
+      )
     } else {
       showDeleteSelected.value = false
     }

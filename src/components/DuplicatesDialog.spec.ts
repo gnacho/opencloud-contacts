@@ -73,7 +73,7 @@ describe('DuplicatesDialog', () => {
     const wrapper = mountWithGettext(DuplicatesDialog, { groups: groups() })
 
     expect(wrapper.find('.oc-modal-title-text').text()).toBe('Duplicate contacts')
-    expect(wrapper.text()).toContain('2 group(s) of duplicate contacts found')
+    expect(wrapper.text()).toContain('2 groups of duplicate contacts found')
   })
 
   it('does not merge anything on the first press of Merge all', async () => {
@@ -218,7 +218,7 @@ describe('DuplicatesDialog', () => {
     // The count in the confirmation is the last thing the user reads before
     // contacts are deleted, so it has to be the number of groups that will
     // actually be merged, not the number on screen.
-    expect(wrapper.text()).toContain('This will merge 1 group(s)')
+    expect(wrapper.text()).toContain('This will merge 1 group of duplicate contacts')
 
     await confirm(wrapper).trigger('click')
     await settle(wrapper)
@@ -261,5 +261,44 @@ describe('DuplicatesDialog', () => {
     // From the list there is no step to go back to, so it has to close, or the
     // dialog cannot be dismissed at all.
     expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Issue #77: these counts used to fake a plural with "(s)", which Spanish
+// cannot absorb - "1 grupo(s) de contactos duplicados" also needs the verb in
+// the singular ("se ha encontrado", not "se han encontrado"), and no suffix on
+// the noun can do that. Asserted in Spanish because English is where the shape
+// is least visible: "1 group(s)" reads as merely untidy.
+// ---------------------------------------------------------------------------
+
+describe('DuplicatesDialog counts in Spanish', () => {
+  const inSpanish = (groups: DuplicateGroup[]) =>
+    mountWithGettext(DuplicatesDialog, { groups }, { language: 'es' })
+
+  it('agrees noun and verb for a single group', () => {
+    const wrapper = inSpanish([groups()[0]])
+
+    expect(wrapper.text()).toContain('Se ha encontrado 1 grupo de contactos duplicados.')
+    expect(wrapper.text()).not.toContain('grupo(s)')
+  })
+
+  it('switches both to the plural for several', () => {
+    const wrapper = inSpanish(groups())
+
+    expect(wrapper.text()).toContain('Se han encontrado 2 grupos de contactos duplicados.')
+  })
+
+  it('counts the contacts of a group on its merge button', () => {
+    const wrapper = inSpanish(groups())
+
+    expect(groupMerge(wrapper, 0).text()).toBe('Fusionar 2 contactos')
+  })
+
+  it('says it in the singular when only one is left ticked', async () => {
+    const wrapper = inSpanish(groups())
+    await untick(wrapper, 0)
+
+    expect(groupMerge(wrapper, 0).text()).toBe('Fusionar 1 contacto')
   })
 })
