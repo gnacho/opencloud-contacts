@@ -520,6 +520,39 @@ describe('unknown parameters survive a round trip', () => {
     expect(out).not.toContain('CHARSET')
   })
 
+  it('writes a parameter name that cannot break the line it is on', () => {
+    // A name arrives as whatever sat before the "=", spaces included. Written
+    // as it came, the line no longer parses and the whole property is lost,
+    // which is worse than the parameter it was trying to keep.
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Param Person',
+      'EMAIL;X SKYPE=handle:param@example.com',
+      'UID:param-005',
+      'END:VCARD'
+    )
+    const written = contactToVCard(parseVCard(raw, 'fallback'))
+
+    expect(written).toContain('EMAIL;XSKYPE=handle:param@example.com')
+    expect(roundTrip(raw).emails[0].value).toBe('param@example.com')
+  })
+
+  it('does not turn an empty address with a label into an address', () => {
+    // Seven empty components are an empty address however much metadata the
+    // line carries, and inventing one puts a blank block on the contact.
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Param Person',
+      'ADR;TYPE=HOME;LABEL=Casa:;;;;;;',
+      'UID:param-006',
+      'END:VCARD'
+    )
+
+    expect(parseVCard(raw, 'fallback').addresses).toEqual([])
+  })
+
   it('drops a parameter it cannot write safely instead of breaking the line', () => {
     const contact = parseVCard(
       ['BEGIN:VCARD', 'VERSION:3.0', 'FN:Ana', 'N:;Ana;;;', 'TEL:+34600000000', 'END:VCARD'].join(
