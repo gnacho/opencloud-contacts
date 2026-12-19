@@ -447,3 +447,89 @@ describe('vCard round-trip over a real-world corpus', () => {
     expect(written.match(/^PHOTO/gm) ?? []).toHaveLength(1)
   })
 })
+
+// ---------------------------------------------------------------------------
+// Issue #49, second half: resolveType() now accepts only known type tokens, so
+// an unknown parameter no longer shows up as the value type. Dropping it would
+// swap a wrong label for silent data loss, which is the bug #47 is about.
+// ---------------------------------------------------------------------------
+
+describe('unknown parameters survive a round trip', () => {
+  it('keeps a bare X- flag on a phone without showing it as the type', () => {
+    const card = [
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Ana',
+      'N:;Ana;;;',
+      'TEL;X-SKYPE:+34600000000',
+      'END:VCARD'
+    ].join('\r\n')
+    const contact = parseVCard(card, 'fallback')
+    expect(contact.phones[0].type).toBeUndefined()
+    expect(contact.phones[0].extraParams).toEqual(['X-SKYPE'])
+    expect(contactToVCard(contact)).toContain('TEL;X-SKYPE:+34600000000')
+  })
+
+  it('keeps a valued parameter on an email', () => {
+    const card = [
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Ana',
+      'N:;Ana;;;',
+      'EMAIL;TYPE=WORK;ALTID=1:ana@example.org',
+      'END:VCARD'
+    ].join('\r\n')
+    const contact = parseVCard(card, 'fallback')
+    expect(contact.emails[0].type).toBe('WORK')
+    const out = contactToVCard(contact)
+    expect(out).toContain('ALTID=1')
+    expect(out).toContain('TYPE=WORK')
+  })
+
+  it('quotes a parameter value that would otherwise end the parameter', () => {
+    const card = [
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Ana',
+      'N:;Ana;;;',
+      'ADR;LABEL=Calle Mayor 1, Madrid:;;Calle Mayor 1;Madrid;;28013;ES',
+      'END:VCARD'
+    ].join('\r\n')
+    const contact = parseVCard(card, 'fallback')
+    const out = contactToVCard(contact)
+    expect(out).toContain('LABEL="Calle Mayor 1, Madrid"')
+    // The line must still parse back into the same address.
+    expect(parseVCard(out, 'fallback').addresses[0].city).toBe('Madrid')
+  })
+
+  it('does not write back the encoding of a value it has already decoded', () => {
+    // ENCODING and CHARSET describe the wire form. The builder writes decoded
+    // values, so re-emitting them would describe an encoding that is not there.
+    const card = [
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Ana',
+      'N:;Ana;;;',
+      'EMAIL;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:ana=40example.org',
+      'END:VCARD'
+    ].join('\r\n')
+    const contact = parseVCard(card, 'fallback')
+    expect(contact.emails[0].extraParams).toBeUndefined()
+    const out = contactToVCard(contact)
+    expect(out).not.toContain('ENCODING')
+    expect(out).not.toContain('CHARSET')
+  })
+
+  it('drops a parameter it cannot write safely instead of breaking the line', () => {
+    const contact = parseVCard(
+      ['BEGIN:VCARD', 'VERSION:3.0', 'FN:Ana', 'N:;Ana;;;', 'TEL:+34600000000', 'END:VCARD'].join(
+        '\r\n'
+      ),
+      'fallback'
+    )
+    contact.phones[0].extraParams = ['LABEL=he said "hi"', 'X-OK=fine']
+    const out = contactToVCard(contact)
+    expect(out).not.toContain('he said')
+    expect(out).toContain('X-OK=fine')
+  })
+})

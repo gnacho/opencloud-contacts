@@ -28,6 +28,33 @@ function typeParam(type?: string, pref?: boolean): string {
   return parts.length ? `;TYPE=${parts.join(',')}` : ''
 }
 
+/**
+ * Write back parameters this app does not model, so saving a contact does not
+ * strip what another client put there (LABEL=, MEDIATYPE=, ALTID=, X-SKYPE).
+ *
+ * A parameter value holding a comma, a semicolon or a colon has to be quoted
+ * (RFC 6350 3.3). Anything a quote cannot contain safely, which is a double
+ * quote or a control character, means the parameter is dropped rather than
+ * written: an unparseable line costs more than a lost LABEL.
+ */
+function extraParamsFragment(extra?: string[]): string {
+  if (!extra?.length) return ''
+  const out: string[] = []
+  for (const raw of extra) {
+    const eq = raw.indexOf('=')
+    const key = (eq === -1 ? raw : raw.slice(0, eq)).replace(/[^A-Za-z0-9-]/g, '')
+    if (!key) continue
+    if (eq === -1) {
+      out.push(`;${key}`)
+      continue
+    }
+    const value = raw.slice(eq + 1)
+    if (/["\r\n\x00-\x1f]/.test(value)) continue
+    out.push(`;${key}=${/[,;:]/.test(value) ? `"${value}"` : value}`)
+  }
+  return out.join('')
+}
+
 /** Normalize dates to YYYYMMDD / --MMDD; anything else is written as escaped text. */
 function formatBirthday(bday: string): string {
   const full = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(bday)
@@ -100,11 +127,15 @@ export function contactToVCard(contact: Contact): string {
   )
 
   for (const email of contact.emails) {
-    push(`EMAIL${typeParam(email.type, email.pref)}:${esc(email.value)}`)
+    push(
+      `EMAIL${typeParam(email.type, email.pref)}${extraParamsFragment(email.extraParams)}:${esc(email.value)}`
+    )
   }
 
   for (const phone of contact.phones) {
-    push(`TEL${typeParam(phone.type, phone.pref)}:${esc(phone.value)}`)
+    push(
+      `TEL${typeParam(phone.type, phone.pref)}${extraParamsFragment(phone.extraParams)}:${esc(phone.value)}`
+    )
   }
 
   if (contact.organization || contact.department || contact.orgUnits?.length) {
@@ -121,7 +152,7 @@ export function contactToVCard(contact: Contact): string {
 
   for (const addr of contact.addresses) {
     push(
-      `ADR${typeParam(addr.type, addr.pref)}:${esc(addr.poBox ?? '')};${esc(addr.extended ?? '')};${esc(addr.street ?? '')};${esc(addr.city ?? '')};${esc(addr.region ?? '')};${esc(addr.postalCode ?? '')};${esc(addr.country ?? '')}`
+      `ADR${typeParam(addr.type, addr.pref)}${extraParamsFragment(addr.extraParams)}:${esc(addr.poBox ?? '')};${esc(addr.extended ?? '')};${esc(addr.street ?? '')};${esc(addr.city ?? '')};${esc(addr.region ?? '')};${esc(addr.postalCode ?? '')};${esc(addr.country ?? '')}`
     )
   }
 

@@ -176,6 +176,33 @@ function resolveType(params: Record<string, string>): string | undefined {
 }
 
 /**
+ * Parameters this app neither models nor recognizes as a type.
+ *
+ * resolveType() only accepts known type tokens, which is what issue #49 asked
+ * for, but dropping the rest would trade a wrong label for silent data loss:
+ * `TEL;X-SKYPE:` came back as a bare `TEL:` on save. They are kept verbatim
+ * and written back by the builder.
+ *
+ * ENCODING, CHARSET and VALUE describe how the value was written on the wire.
+ * The builder writes decoded values, so re-emitting those would describe a
+ * encoding that is no longer there.
+ */
+const VALUE_ENCODING_KEYS = new Set(['ENCODING', 'CHARSET', 'VALUE', 'QUOTED-PRINTABLE', 'BASE64'])
+
+function unknownParams(params: Record<string, string>): string[] | undefined {
+  const kept = Object.entries(params)
+    .filter(
+      ([k]) =>
+        k.toUpperCase() !== 'TYPE' &&
+        k.toUpperCase() !== PREF_KEY &&
+        !KNOWN_TYPES.has(k.toUpperCase()) &&
+        !VALUE_ENCODING_KEYS.has(k.toUpperCase())
+    )
+    .map(([k, v]) => (v === '' ? k : `${k}=${v}`))
+  return kept.length ? kept : undefined
+}
+
+/**
  * Decodes quoted-printable encoding.
  */
 function decodeQuotedPrintable(input: string): string {
@@ -298,6 +325,8 @@ export function parseVCard(raw: string, uid: string): Contact {
           type: resolveType(params)
         }
         if (isPreferred(params)) email.pref = true
+        const extraEmail = unknownParams(params)
+        if (extraEmail) email.extraParams = extraEmail
         if (email.value) contact.emails.push(email)
         break
       }
@@ -311,6 +340,8 @@ export function parseVCard(raw: string, uid: string): Contact {
           type: resolveType(params)
         }
         if (isPreferred(params)) phone.pref = true
+        const extraPhone = unknownParams(params)
+        if (extraPhone) phone.extraParams = extraPhone
         if (phone.value) contact.phones.push(phone)
         break
       }
@@ -329,7 +360,15 @@ export function parseVCard(raw: string, uid: string): Contact {
           type: resolveType(params) || undefined
         }
         if (isPreferred(params)) address.pref = true
-        if (Object.entries(address).some(([k, v]) => k !== 'type' && k !== 'pref' && v)) {
+        const extraAddress = unknownParams(params)
+        if (extraAddress) address.extraParams = extraAddress
+        // Parameters alone are not an address: an ADR whose seven components
+        // are all empty is still empty, whatever it carries as metadata.
+        if (
+          Object.entries(address).some(
+            ([k, v]) => k !== 'type' && k !== 'pref' && k !== 'extraParams' && v
+          )
+        ) {
           contact.addresses.push(address)
         }
         break
