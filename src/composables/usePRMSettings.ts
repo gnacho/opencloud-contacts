@@ -6,6 +6,7 @@ import {
   PRMUnavailableError,
   type PRMClient
 } from '../utils/prm-client'
+import { InvalidTopicError } from '../utils/prm-error'
 import type { PRMSettings } from '../types/prm'
 
 /**
@@ -39,7 +40,8 @@ export function usePRMSettings() {
   const available = ref<boolean | null>(null)
   const loading = ref(false)
   const saving = ref(false)
-  const error = ref<string | null>(null)
+  // Stored as thrown; `prmMessage` turns it into a sentence at display time.
+  const error = ref<unknown>(null)
   // Set after a successful save and cleared on the next edit, so the user is
   // told the topic reached the server. Without it, saving a value that equals
   // what was already there looks like nothing happened.
@@ -58,7 +60,7 @@ export function usePRMSettings() {
         error.value = null
         return undefined
       }
-      error.value = err instanceof Error ? err.message : String(err)
+      error.value = err
       return undefined
     }
   }
@@ -87,7 +89,7 @@ export function usePRMSettings() {
   async function save(next: string): Promise<boolean> {
     const value = next.trim()
     if (!isValidNtfyTopic(value)) {
-      error.value = 'invalid-topic'
+      error.value = new InvalidTopicError()
       saved.value = false
       return false
     }
@@ -111,7 +113,7 @@ export function usePRMSettings() {
   /** Drop the "saved" notice, for when the field is edited again. */
   function touch(): void {
     saved.value = false
-    if (error.value === 'invalid-topic') error.value = null
+    if (error.value instanceof InvalidTopicError) error.value = null
   }
 
   return {

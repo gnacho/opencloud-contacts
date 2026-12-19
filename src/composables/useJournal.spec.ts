@@ -7,6 +7,7 @@ vi.mock('@opencloud-eu/web-pkg', () => ({
 }))
 
 const { useJournal } = await import('./useJournal')
+const { PRMRequestError } = await import('../utils/prm-client')
 
 const BOOK = '/carddav/u-1/contacts/'
 
@@ -105,7 +106,8 @@ describe('useJournal', () => {
     await journal.open(BOOK)
 
     expect(journal.available.value).toBeNull()
-    expect(journal.error.value).toBe('boom')
+    expect(journal.error.value).toBeInstanceOf(PRMRequestError)
+    expect((journal.error.value as InstanceType<typeof PRMRequestError>).detail).toBe('boom')
   })
 
   it('drops a month filter that has no year', async () => {
@@ -232,7 +234,8 @@ describe('useJournal', () => {
     await journal.open(BOOK)
 
     expect(await journal.removeEntry(2)).toBe(false)
-    expect(journal.error.value).toBe('boom')
+    expect(journal.error.value).toBeInstanceOf(PRMRequestError)
+    expect((journal.error.value as InstanceType<typeof PRMRequestError>).detail).toBe('boom')
   })
 
   it('does not call the module without an address book', async () => {

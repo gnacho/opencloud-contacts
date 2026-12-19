@@ -16,7 +16,7 @@
 
     <template v-else-if="journal.available.value !== null || journal.loading.value">
       <p v-if="journal.error.value" class="jr-error" role="alert">
-        {{ journal.error.value }}
+        {{ errorMessage }}
         <oc-button appearance="raw" @click="journal.reload">{{ $gettext('Retry') }}</oc-button>
       </p>
 
@@ -101,6 +101,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from '@opencloud-eu/web-pkg'
 import { useGettext } from 'vue3-gettext'
+import { prmMessage } from '../utils/prm-error'
 
 import JournalEntries from '../components/JournalEntries.vue'
 import { useContactStore } from '../composables/useContactStore'
@@ -111,6 +112,8 @@ import { bookLabel } from '../utils/book-label'
 import { APP_ID } from '../config'
 
 const { $gettext } = useGettext()
+
+const errorMessage = computed(() => prmMessage(journal.error.value, $gettext))
 const router = useRouter()
 const { contacts } = useContactStore()
 const { loadContacts, bookNames } = useCardDAV()

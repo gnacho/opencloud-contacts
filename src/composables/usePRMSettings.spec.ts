@@ -7,6 +7,8 @@ vi.mock('@opencloud-eu/web-pkg', () => ({
 }))
 
 const { usePRMSettings } = await import('./usePRMSettings')
+const { InvalidTopicError } = await import('../utils/prm-error')
+const { PRMRequestError } = await import('../utils/prm-client')
 
 interface Reply {
   status: number
@@ -142,7 +144,7 @@ describe('usePRMSettings', () => {
     // A typo the user can fix in place reads as the app being broken when it
     // comes back as a 400 a moment later.
     expect(calls).toEqual([])
-    expect(settings.error.value).toBe('invalid-topic')
+    expect(settings.error.value).toBeInstanceOf(InvalidTopicError)
     expect(settings.saved.value).toBe(false)
   })
 
@@ -154,7 +156,10 @@ describe('usePRMSettings', () => {
     // Valid here, rejected there: the local check narrows the gap, it does not
     // replace the server's.
     expect(await settings.save('prm-abc')).toBe(false)
-    expect(settings.error.value).toContain('invalid topic')
+    expect(settings.error.value).toBeInstanceOf(PRMRequestError)
+    expect((settings.error.value as InstanceType<typeof PRMRequestError>).detail).toBe(
+      'invalid topic'
+    )
     expect(settings.saved.value).toBe(false)
   })
 
@@ -185,7 +190,7 @@ describe('usePRMSettings', () => {
     expect(settings.saved.value).toBe(false)
 
     await settings.save('bad topic')
-    expect(settings.error.value).toBe('invalid-topic')
+    expect(settings.error.value).toBeInstanceOf(InvalidTopicError)
     settings.touch()
     // Only the local complaint is cleared by typing; a server error stays until
     // something is actually tried again.

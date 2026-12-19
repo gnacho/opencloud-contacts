@@ -68,11 +68,8 @@
         }}
       </p>
 
-      <p v-if="invalid" id="st-topic-error" class="st-error" role="alert">
-        {{ $gettext('Use 1 to 64 letters, digits, hyphens or underscores, with no spaces.') }}
-      </p>
-      <p v-else-if="settings.error.value" class="st-error" role="alert">
-        {{ settings.error.value }}
+      <p v-if="settings.error.value" id="st-topic-error" class="st-error" role="alert">
+        {{ errorMessage }}
       </p>
       <p v-else-if="settings.saved.value" class="st-ok" role="status">
         {{
@@ -100,6 +97,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useGettext } from 'vue3-gettext'
+import { InvalidTopicError, prmMessage } from '../utils/prm-error'
 
 import { usePRMSettings } from '../composables/usePRMSettings'
 import { isValidNtfyTopic, suggestNtfyTopic } from '../utils/prm-client'
@@ -122,7 +120,10 @@ watch(
 )
 
 const dirty = computed(() => draft.value.trim() !== settings.topic.value)
-const invalid = computed(() => settings.error.value === 'invalid-topic')
+// The field is marked invalid only for a topic this app refused, not for a
+// server rejection: aria-invalid on a 403 points at the wrong thing.
+const invalid = computed(() => settings.error.value instanceof InvalidTopicError)
+const errorMessage = computed(() => prmMessage(settings.error.value, $gettext))
 
 function submit() {
   void settings.save(draft.value)
