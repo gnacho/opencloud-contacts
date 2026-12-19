@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- Opening a contact whose photo the app cannot display and pressing Save
+  deleted the photo. The empty picture field was read as the user having
+  removed it, but a photo kept as a URL, a second photo or base64 the parser
+  could not read never reaches that field, so it was empty from the start. It
+  is only a removal when there was a picture on screen to remove
+- The import dialog could not show the errors it produced. "Could not read
+  file." and "Could not parse CSV file." were rendered next to the preview,
+  and a file that fails to parse leaves no preview, so the dialog went back to
+  the drop zone saying nothing at all
+- A CSV the parser read but found nobody in was accepted in silence, which
+  looks exactly like the click not registering. It now says so, and says what
+  a Thunderbird export is supposed to start with
+
+### Added
+- Mount tests for the four dialogs and the avatar picker, which had none: the
+  test harness did not stub `oc-modal`, the root element of every dialog, so
+  mounting one rendered nothing. 74 tests covering the merge that deletes
+  contacts, the save path, the import that can half succeed and the resizing
+  of a picked photo
+
 ## [0.9.0] - 2026-12-19
 
 ### Added
