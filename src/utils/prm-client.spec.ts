@@ -447,8 +447,22 @@ describe('suggestNtfyTopic', () => {
   it('avoids characters that are misread when typed into a phone', () => {
     // The user copies this to another device by hand, so 0/o and 1/l are a
     // support request waiting to happen.
-    const topic = suggestNtfyTopic((n) => new Uint8Array(n).fill(0)).slice(4)
-    expect(topic).not.toMatch(/[01lo]/)
+    //
+    // Every position of the alphabet is probed, not one: filling the bytes
+    // with a single value only ever reaches the same letter, so a mutant that
+    // restored the full a-z0-9 alphabet survived this assertion while the test
+    // still looked like it was about look-alikes.
+    const walked = [0, 16, 32].map((offset) =>
+      suggestNtfyTopic(
+        (n) => new Uint8Array(Array.from({ length: n }, (_, i) => i + offset))
+      ).slice(4)
+    )
+    const seen = new Set(walked.join(''))
+    expect(seen.size).toBeGreaterThanOrEqual(28)
+    for (const char of seen) expect(char).not.toMatch(/[01lo]/)
+    // Vowels too: a random string that spells something is a string somebody
+    // will decide is memorable and reuse.
+    expect(walked.join('')).not.toMatch(/[aeiu]/)
   })
 
   it('draws from the source it was given, so randomness is testable', () => {

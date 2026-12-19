@@ -98,14 +98,18 @@ describe('usePRMSettings', () => {
   })
 
   it('keeps the value the server echoed, not the one that was typed', async () => {
-    const { impl } = route([{ status: 200, body: { ntfy_topic: 'prm-abc' } }])
+    // The echo deliberately differs from the input, which the first version of
+    // this test did not do: with both equal, a mutant that stored the typed
+    // value survived, and the assertion proved only that saving does not blank
+    // the field.
+    const { impl } = route([{ status: 200, body: { ntfy_topic: 'prm-normalised' } }])
     vi.stubGlobal('fetch', impl)
     const settings = usePRMSettings()
-    await settings.save('prm-abc')
+    await settings.save('prm-typed')
 
     // Leaves the screen agreeing with what is stored if the backend ever
-    // normalises the value.
-    expect(settings.topic.value).toBe('prm-abc')
+    // normalises the value, rather than showing a topic nothing delivers to.
+    expect(settings.topic.value).toBe('prm-normalised')
   })
 
   it('sends an empty topic as an empty topic, which is how delivery is stopped', async () => {
