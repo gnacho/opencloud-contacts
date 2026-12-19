@@ -21,24 +21,40 @@
             <div class="edit-field">
               <label :for="`${fieldId}-firstName`">{{ $gettext('First name') }}</label>
               <input
-                :id="`${fieldId}-firstName`" v-model="form.firstName" type="text" class="oc-text-input" />
+                :id="`${fieldId}-firstName`"
+                v-model="form.firstName"
+                type="text"
+                class="oc-text-input"
+              />
             </div>
             <div class="edit-field">
               <label :for="`${fieldId}-lastName`">{{ $gettext('Last name') }}</label>
               <input
-                :id="`${fieldId}-lastName`" v-model="form.lastName" type="text" class="oc-text-input" />
+                :id="`${fieldId}-lastName`"
+                v-model="form.lastName"
+                type="text"
+                class="oc-text-input"
+              />
             </div>
           </div>
           <div class="edit-row edit-row-2">
             <div class="edit-field">
               <label :for="`${fieldId}-displayName`">{{ $gettext('Display name') }}</label>
               <input
-                :id="`${fieldId}-displayName`" v-model="form.displayName" type="text" class="oc-text-input" />
+                :id="`${fieldId}-displayName`"
+                v-model="form.displayName"
+                type="text"
+                class="oc-text-input"
+              />
             </div>
             <div class="edit-field">
               <label :for="`${fieldId}-nickname`">{{ $gettext('Nickname') }}</label>
               <input
-                :id="`${fieldId}-nickname`" v-model="form.nickname" type="text" class="oc-text-input" />
+                :id="`${fieldId}-nickname`"
+                v-model="form.nickname"
+                type="text"
+                class="oc-text-input"
+              />
             </div>
           </div>
         </fieldset>
@@ -50,12 +66,20 @@
             <div class="edit-field">
               <label :for="`${fieldId}-organization`">{{ $gettext('Organisation') }}</label>
               <input
-                :id="`${fieldId}-organization`" v-model="form.organization" type="text" class="oc-text-input" />
+                :id="`${fieldId}-organization`"
+                v-model="form.organization"
+                type="text"
+                class="oc-text-input"
+              />
             </div>
             <div class="edit-field">
               <label :for="`${fieldId}-title`">{{ $gettext('Title') }}</label>
               <input
-                :id="`${fieldId}-title`" v-model="form.title" type="text" class="oc-text-input" />
+                :id="`${fieldId}-title`"
+                v-model="form.title"
+                type="text"
+                class="oc-text-input"
+              />
             </div>
           </div>
         </fieldset>
@@ -259,8 +283,7 @@
           </oc-button>
           <div class="edit-field" style="margin-top: 0.5rem">
             <label :for="`${fieldId}-note`">{{ $gettext('Notes') }}</label>
-            <textarea
-              :id="`${fieldId}-note`" v-model="form.note" class="oc-textarea" rows="3" />
+            <textarea :id="`${fieldId}-note`" v-model="form.note" class="oc-textarea" rows="3" />
           </div>
         </fieldset>
 
