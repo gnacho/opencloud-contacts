@@ -10,7 +10,6 @@
   >
     <template #content>
       <div class="edit-form">
-
         <!-- Photo -->
         <div class="edit-avatar-row">
           <avatar-upload v-model="form.photoUrl" :display-name="form.displayName || '?'" />
@@ -65,12 +64,21 @@
               <option value="WORK">{{ $gettext('Work') }}</option>
               <option value="HOME">{{ $gettext('Home') }}</option>
             </select>
-            <input v-model="email.value" type="email" class="oc-text-input edit-grow" :placeholder="$gettext('Email address')" />
+            <input
+              v-model="email.value"
+              type="email"
+              class="oc-text-input edit-grow"
+              :placeholder="$gettext('Email address')"
+            />
             <oc-button appearance="raw" class="edit-remove-btn" @click="form.emails.splice(i, 1)">
               <oc-icon name="close" size="small" />
             </oc-button>
           </div>
-          <oc-button appearance="outline" size="small" @click="form.emails.push({ value: '', type: 'INTERNET' })">
+          <oc-button
+            appearance="outline"
+            size="small"
+            @click="form.emails.push({ value: '', type: 'INTERNET' })"
+          >
             <oc-icon name="add" size="small" />
             {{ $gettext('Add email') }}
           </oc-button>
@@ -86,12 +94,21 @@
               <option value="HOME">{{ $gettext('Home') }}</option>
               <option value="FAX">{{ $gettext('Fax') }}</option>
             </select>
-            <input v-model="phone.value" type="tel" class="oc-text-input edit-grow" :placeholder="$gettext('Phone number')" />
+            <input
+              v-model="phone.value"
+              type="tel"
+              class="oc-text-input edit-grow"
+              :placeholder="$gettext('Phone number')"
+            />
             <oc-button appearance="raw" class="edit-remove-btn" @click="form.phones.splice(i, 1)">
               <oc-icon name="close" size="small" />
             </oc-button>
           </div>
-          <oc-button appearance="outline" size="small" @click="form.phones.push({ value: '', type: 'CELL' })">
+          <oc-button
+            appearance="outline"
+            size="small"
+            @click="form.phones.push({ value: '', type: 'CELL' })"
+          >
             <oc-icon name="add" size="small" />
             {{ $gettext('Add phone') }}
           </oc-button>
@@ -106,21 +123,54 @@
                 <option value="HOME">{{ $gettext('Home') }}</option>
                 <option value="WORK">{{ $gettext('Work') }}</option>
               </select>
-              <oc-button appearance="raw" class="edit-remove-btn" @click="form.addresses.splice(i, 1)">
+              <oc-button
+                appearance="raw"
+                class="edit-remove-btn"
+                @click="form.addresses.splice(i, 1)"
+              >
                 <oc-icon name="close" size="small" />
               </oc-button>
             </div>
-            <input v-model="addr.street" type="text" class="oc-text-input" :placeholder="$gettext('Street')" />
+            <input
+              v-model="addr.street"
+              type="text"
+              class="oc-text-input"
+              :placeholder="$gettext('Street')"
+            />
             <div class="edit-row edit-row-2">
-              <input v-model="addr.postalCode" type="text" class="oc-text-input" :placeholder="$gettext('Postal code')" />
-              <input v-model="addr.city" type="text" class="oc-text-input" :placeholder="$gettext('City')" />
+              <input
+                v-model="addr.postalCode"
+                type="text"
+                class="oc-text-input"
+                :placeholder="$gettext('Postal code')"
+              />
+              <input
+                v-model="addr.city"
+                type="text"
+                class="oc-text-input"
+                :placeholder="$gettext('City')"
+              />
             </div>
             <div class="edit-row edit-row-2">
-              <input v-model="addr.region" type="text" class="oc-text-input" :placeholder="$gettext('Region')" />
-              <input v-model="addr.country" type="text" class="oc-text-input" :placeholder="$gettext('Country')" />
+              <input
+                v-model="addr.region"
+                type="text"
+                class="oc-text-input"
+                :placeholder="$gettext('Region')"
+              />
+              <input
+                v-model="addr.country"
+                type="text"
+                class="oc-text-input"
+                :placeholder="$gettext('Country')"
+              />
             </div>
           </div>
-          <oc-button appearance="outline" size="small" @click="form.addresses.push({ type: 'HOME' })">
+          <oc-button
+            appearance="outline"
+            size="small"
+            @click="form.addresses.push({ type: 'HOME' })"
+          >
             <oc-icon name="add" size="small" />
             {{ $gettext('Add address') }}
           </oc-button>
@@ -132,13 +182,33 @@
           <datalist id="known-groups-edit">
             <option v-for="g in knownGroups" :key="g" :value="g" />
           </datalist>
-          <div v-for="(cat, i) in form.categories" :key="i" class="edit-row edit-row-dynamic" style="margin-top: 0.5rem">
-            <input v-model="form.categories[i]" type="text" list="known-groups-edit" class="oc-text-input edit-grow" :placeholder="$gettext('Group name')" />
-            <oc-button appearance="raw" class="edit-remove-btn" @click="form.categories.splice(i, 1)">
+          <div
+            v-for="(cat, i) in form.categories"
+            :key="i"
+            class="edit-row edit-row-dynamic"
+            style="margin-top: 0.5rem"
+          >
+            <input
+              v-model="form.categories[i]"
+              type="text"
+              list="known-groups-edit"
+              class="oc-text-input edit-grow"
+              :placeholder="$gettext('Group name')"
+            />
+            <oc-button
+              appearance="raw"
+              class="edit-remove-btn"
+              @click="form.categories.splice(i, 1)"
+            >
               <oc-icon name="close" size="small" />
             </oc-button>
           </div>
-          <oc-button appearance="outline" size="small" style="margin-top: 0.5rem" @click="form.categories.push('')">
+          <oc-button
+            appearance="outline"
+            size="small"
+            style="margin-top: 0.5rem"
+            @click="form.categories.push('')"
+          >
             <oc-icon name="add" size="small" />
             {{ $gettext('Add group') }}
           </oc-button>
@@ -149,15 +219,35 @@
           <legend class="edit-section-title">{{ $gettext('More') }}</legend>
           <div class="edit-field" style="margin-top: 0.5rem">
             <label>{{ $gettext('Birthday') }}</label>
-            <input v-model="form.birthday" type="date" class="oc-text-input" style="max-width: 14rem" />
+            <input
+              v-model="form.birthday"
+              type="date"
+              class="oc-text-input"
+              style="max-width: 14rem"
+            />
           </div>
-          <div v-for="(url, i) in form.websites" :key="i" class="edit-row edit-row-dynamic" style="margin-top: 0.5rem">
-            <input v-model="form.websites[i]" type="url" class="oc-text-input edit-grow" :placeholder="$gettext('https://…')" />
+          <div
+            v-for="(url, i) in form.websites"
+            :key="i"
+            class="edit-row edit-row-dynamic"
+            style="margin-top: 0.5rem"
+          >
+            <input
+              v-model="form.websites[i]"
+              type="url"
+              class="oc-text-input edit-grow"
+              :placeholder="$gettext('https://…')"
+            />
             <oc-button appearance="raw" class="edit-remove-btn" @click="form.websites.splice(i, 1)">
               <oc-icon name="close" size="small" />
             </oc-button>
           </div>
-          <oc-button appearance="outline" size="small" style="margin-top: 0.5rem" @click="form.websites.push('')">
+          <oc-button
+            appearance="outline"
+            size="small"
+            style="margin-top: 0.5rem"
+            @click="form.websites.push('')"
+          >
             <oc-icon name="add" size="small" />
             {{ $gettext('Add website') }}
           </oc-button>
@@ -227,9 +317,12 @@ const form = reactive({
 // saved into the OTHER contact's href. Close instead — the edit no longer
 // matches what is on screen.
 const openedUid = props.contact.uid
-watch(() => props.contact.uid, (uid) => {
-  if (uid !== openedUid) emit('close')
-})
+watch(
+  () => props.contact.uid,
+  (uid) => {
+    if (uid !== openedUid) emit('close')
+  }
+)
 
 async function save() {
   saving.value = true
@@ -254,8 +347,8 @@ async function save() {
     title: form.title.trim() || undefined,
     emails: form.emails.filter((e) => e.value.trim()),
     phones: form.phones.filter((p) => p.value.trim()),
-    addresses: form.addresses.filter((a) =>
-      a.street || a.city || a.postalCode || a.country || a.region
+    addresses: form.addresses.filter(
+      (a) => a.street || a.city || a.postalCode || a.country || a.region
     ),
     birthday: form.birthday || undefined,
     websites: form.websites.map((u) => u.trim()).filter(Boolean) || undefined,
@@ -431,16 +524,24 @@ async function reloadAfterConflict() {
   }
 }
 
-.oc-text-input { width: 100%; }
-.oc-textarea { width: 100%; resize: vertical; }
-.edit-type-select { width: 8rem; flex-shrink: 0; }
+.oc-text-input {
+  width: 100%;
+}
+.oc-textarea {
+  width: 100%;
+  resize: vertical;
+}
+.edit-type-select {
+  width: 8rem;
+  flex-shrink: 0;
+}
 
 .oc-text-input:focus,
 .oc-textarea:focus,
 .edit-type-select:focus {
   outline: none;
   border-color: #4d9de0;
-  box-shadow: 0 0 0 2px rgba(77,157,224,0.35);
+  box-shadow: 0 0 0 2px rgba(77, 157, 224, 0.35);
 }
 
 .oc-text-input::placeholder,

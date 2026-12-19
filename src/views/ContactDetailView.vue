@@ -1,6 +1,5 @@
 <template>
   <div class="detail-page">
-
     <!-- Loading: on a reload or a direct link the store starts empty -->
     <div v-if="isLoadingContact" class="detail-loading">
       <oc-spinner :aria-label="$gettext('Loading contacts…')" size="medium" />
@@ -15,7 +14,6 @@
     </div>
 
     <template v-else>
-
       <!-- Topbar: back + prev/next -->
       <div class="detail-topbar">
         <oc-button appearance="raw" :aria-label="$gettext('Back')" @click="goBack">
@@ -27,7 +25,11 @@
             <oc-icon name="arrow-up-s" />
           </oc-button>
           <span class="detail-nav-pos">{{ currentIndex + 1 }} / {{ navList.length }}</span>
-          <oc-button appearance="raw" :disabled="currentIndex >= navList.length - 1" @click="goNext">
+          <oc-button
+            appearance="raw"
+            :disabled="currentIndex >= navList.length - 1"
+            @click="goNext"
+          >
             <oc-icon name="arrow-down-s" />
           </oc-button>
         </div>
@@ -35,11 +37,15 @@
 
       <!-- Business card -->
       <div class="bcard" :style="{ '--bcard-accent': accentColor }">
-
         <!-- Header: avatar + name -->
         <div class="bcard-header">
           <div class="bcard-avatar" :style="avatarStyle(contact)">
-            <img v-if="contact.photoUrl" :src="contact.photoUrl" :alt="contact.displayName" class="avatar-img" />
+            <img
+              v-if="contact.photoUrl"
+              :src="contact.photoUrl"
+              :alt="contact.displayName"
+              class="avatar-img"
+            />
             <span v-else class="avatar-initials">{{ initials(contact) }}</span>
           </div>
           <div class="bcard-header-info">
@@ -51,12 +57,22 @@
 
         <!-- Contact rows -->
         <div class="bcard-body">
-          <a v-for="(email, i) in contact.emails" :key="`e${i}`" :href="mailtoHref(email.value)" class="bcard-row bcard-row--link">
+          <a
+            v-for="(email, i) in contact.emails"
+            :key="`e${i}`"
+            :href="mailtoHref(email.value)"
+            class="bcard-row bcard-row--link"
+          >
             <oc-icon name="mail" size="small" class="bcard-row-icon" />
             <span class="bcard-row-label">{{ emailLabel(email.type) }}</span>
             <span class="bcard-row-value">{{ email.value }}</span>
           </a>
-          <a v-for="(phone, i) in contact.phones" :key="`p${i}`" :href="telHref(phone.value)" class="bcard-row bcard-row--link">
+          <a
+            v-for="(phone, i) in contact.phones"
+            :key="`p${i}`"
+            :href="telHref(phone.value)"
+            class="bcard-row bcard-row--link"
+          >
             <oc-icon name="phone" size="small" class="bcard-row-icon" />
             <span class="bcard-row-label">{{ phoneLabel(phone.type) }}</span>
             <span class="bcard-row-value">{{ phone.value }}</span>
@@ -64,7 +80,11 @@
           <div v-for="(addr, i) in contact.addresses" :key="`a${i}`" class="bcard-row">
             <oc-icon name="map-pin" size="small" class="bcard-row-icon" />
             <span class="bcard-row-label">{{ addr.type || $gettext('Address') }}</span>
-            <span class="bcard-row-value">{{ [addr.street, [addr.postalCode, addr.city].filter(Boolean).join(' '), addr.country].filter(Boolean).join(', ') }}</span>
+            <span class="bcard-row-value">{{
+              [addr.street, [addr.postalCode, addr.city].filter(Boolean).join(' '), addr.country]
+                .filter(Boolean)
+                .join(', ')
+            }}</span>
           </div>
           <div v-if="contact.note" class="bcard-row">
             <oc-icon name="chat-1" size="small" class="bcard-row-icon" />
@@ -75,10 +95,18 @@
 
         <!-- Action toolbar -->
         <div class="bcard-toolbar">
-          <oc-button v-if="contact.emails.length" appearance="outline" @click="openHref(mailtoHref(contact.emails[0].value))">
+          <oc-button
+            v-if="contact.emails.length"
+            appearance="outline"
+            @click="openHref(mailtoHref(contact.emails[0].value))"
+          >
             <oc-icon name="mail" size="small" />{{ $gettext('Email') }}
           </oc-button>
-          <oc-button v-if="contact.phones.length" appearance="outline" @click="openHref(telHref(contact.phones[0].value))">
+          <oc-button
+            v-if="contact.phones.length"
+            appearance="outline"
+            @click="openHref(telHref(contact.phones[0].value))"
+          >
             <oc-icon name="phone" size="small" />{{ $gettext('Call') }}
           </oc-button>
           <oc-button appearance="outline" @click="downloadVCard">
@@ -96,15 +124,15 @@
 
       <!-- Detail cards -->
       <div class="detail-cards">
-
         <!-- Groups -->
         <div v-if="contact.categories?.length" class="detail-card">
           <h2 class="detail-card-title">{{ $gettext('Groups') }}</h2>
           <div class="detail-categories">
-            <span v-for="cat in contact.categories" :key="cat" class="detail-category-chip">{{ cat }}</span>
+            <span v-for="cat in contact.categories" :key="cat" class="detail-category-chip">{{
+              cat
+            }}</span>
           </div>
         </div>
-
       </div>
 
       <!-- Relationship state served by the optional ocapps prm module. It
@@ -119,13 +147,15 @@
         @close="showEdit = false"
         @saved="onSaved"
       />
-
     </template>
 
     <footer class="contacts-footer">
-      © 2026 <a href="https://linux-nerds.org" target="_blank" rel="noopener noreferrer">linux-nerds.org</a> · {{ $gettext('Contacts') }} v{{ appVersion }}
+      © 2026
+      <a href="https://linux-nerds.org" target="_blank" rel="noopener noreferrer"
+        >linux-nerds.org</a
+      >
+      · {{ $gettext('Contacts') }} v{{ appVersion }}
     </footer>
-
   </div>
 </template>
 
@@ -161,17 +191,23 @@ function uidFromPath(path: string): string {
 // Keep currentUid in sync with the route so browser navigation always
 // shows the correct contact and edit/delete operate on the right record.
 const currentUid = ref(uidFromPath(window.location.pathname))
-watch(() => route.value.path, (path) => {
-  const uid = uidFromPath(path)
-  if (uid) currentUid.value = uid
-})
+watch(
+  () => route.value.path,
+  (path) => {
+    const uid = uidFromPath(path)
+    if (uid) currentUid.value = uid
+  }
+)
 
 // On user switch navigate to the list; ContactsView will reset the store and reload.
-watch(() => userStore.user?.id, (id, prevId) => {
-  if (prevId && id !== prevId) {
-    router.push(`/${APP_ID}/list`)
+watch(
+  () => userStore.user?.id,
+  (id, prevId) => {
+    if (prevId && id !== prevId) {
+      router.push(`/${APP_ID}/list`)
+    }
   }
-})
+)
 
 const contact = computed<Contact | undefined>(() => findByUid(currentUid.value))
 
@@ -197,9 +233,7 @@ onMounted(async () => {
 
 // While the first load is in flight (or before it starts) the contact is
 // genuinely unknown, which is not the same as missing.
-const isLoadingContact = computed(
-  () => !contact.value && (loading.value || !loadAttempted.value)
-)
+const isLoadingContact = computed(() => !contact.value && (loading.value || !loadAttempted.value))
 
 // Navigate in the same order as the list (sorted/filtered at time of opening)
 const navList = computed(() => navigationList.value)
@@ -293,8 +327,16 @@ function emailLabel(type?: string): string {
 
 function stringToColor(str: string): string {
   const palette = [
-    '#0063BE', '#006F67', '#9B4D00', '#7B2D8B', '#C31F39',
-    '#00647A', '#4A6741', '#7A4700', '#2B5EA7', '#8A3B6B'
+    '#0063BE',
+    '#006F67',
+    '#9B4D00',
+    '#7B2D8B',
+    '#C31F39',
+    '#00647A',
+    '#4A6741',
+    '#7A4700',
+    '#2B5EA7',
+    '#8A3B6B'
   ]
   let hash = 0
   for (let i = 0; i < str.length; i++) {

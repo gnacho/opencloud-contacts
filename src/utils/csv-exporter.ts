@@ -12,18 +12,45 @@
 import type { Contact } from '../types/contact'
 
 const HEADERS = [
-  'Vorname', 'Nachname', 'Anzeigename', 'Spitzname',
-  'Primäre E-Mail-Adresse', 'Sekundäre E-Mail-Adresse',
+  'Vorname',
+  'Nachname',
+  'Anzeigename',
+  'Spitzname',
+  'Primäre E-Mail-Adresse',
+  'Sekundäre E-Mail-Adresse',
   'Messenger-Name',
-  'Tel. dienstlich', 'Tel. privat', 'Fax-Nummer', 'Pager-Nummer', 'Mobil-Tel.-Nr.',
-  'Privat: Adresse', 'Privat: Adresse 2', 'Privat: Ort', 'Privat: Bundesland', 'Privat: PLZ', 'Privat: Land',
-  'Dienstlich: Adresse', 'Dienstlich: Adresse 2', 'Dienstlich: Ort', 'Dienstlich: Bundesland', 'Dienstlich: PLZ', 'Dienstlich: Land',
-  'Arbeitstitel', 'Abteilung', 'Organisation',
-  'Webseite 1', 'Webseite 2',
-  'Geburtsjahr', 'Geburtsmonat', 'Geburtstag',
-  'Benutzerdef. 1', 'Benutzerdef. 2', 'Benutzerdef. 3', 'Benutzerdef. 4',
+  'Tel. dienstlich',
+  'Tel. privat',
+  'Fax-Nummer',
+  'Pager-Nummer',
+  'Mobil-Tel.-Nr.',
+  'Privat: Adresse',
+  'Privat: Adresse 2',
+  'Privat: Ort',
+  'Privat: Bundesland',
+  'Privat: PLZ',
+  'Privat: Land',
+  'Dienstlich: Adresse',
+  'Dienstlich: Adresse 2',
+  'Dienstlich: Ort',
+  'Dienstlich: Bundesland',
+  'Dienstlich: PLZ',
+  'Dienstlich: Land',
+  'Arbeitstitel',
+  'Abteilung',
+  'Organisation',
+  'Webseite 1',
+  'Webseite 2',
+  'Geburtsjahr',
+  'Geburtsmonat',
+  'Geburtstag',
+  'Benutzerdef. 1',
+  'Benutzerdef. 2',
+  'Benutzerdef. 3',
+  'Benutzerdef. 4',
   'Notizen',
-  'Gruppen', 'Weitere Telefonnummern',
+  'Gruppen',
+  'Weitere Telefonnummern'
 ]
 
 // Cells starting with these characters are evaluated as formulas by
@@ -68,9 +95,9 @@ function parseBirthday(bday?: string): { year: string; month: string; day: strin
   const b = bday.replace(/-/g, '')
   if (b.length === 8) {
     return {
-      year:  b.slice(0, 4),
+      year: b.slice(0, 4),
       month: String(parseInt(b.slice(4, 6), 10)),
-      day:   String(parseInt(b.slice(6, 8), 10)),
+      day: String(parseInt(b.slice(6, 8), 10))
     }
   }
   return { year: '', month: '', day: '' }
@@ -96,7 +123,13 @@ function splitStreet(street?: string): [string, string] {
 
 function addrByType(addresses: Contact['addresses'], type: string) {
   const t = type.toUpperCase()
-  return addresses.find((a) => a.type?.toUpperCase().split(/[,;]/).map((s) => s.trim()).includes(t))
+  return addresses.find((a) =>
+    a.type
+      ?.toUpperCase()
+      .split(/[,;]/)
+      .map((s) => s.trim())
+      .includes(t)
+  )
 }
 
 function contactToRow(c: Contact): string[] {
@@ -108,11 +141,11 @@ function contactToRow(c: Contact): string[] {
   const email2 = c.emails[1]?.value ?? ''
 
   const usedPhones = new Set<number>()
-  const telWork   = phoneByType(c.phones, usedPhones, 'WORK')
-  const telHome   = phoneByType(c.phones, usedPhones, 'HOME')
-  const fax       = phoneByType(c.phones, usedPhones, 'FAX')
-  const pager     = phoneByType(c.phones, usedPhones, 'PAGER')
-  const mobile    = phoneByType(c.phones, usedPhones, 'CELL', 'MOBILE')
+  const telWork = phoneByType(c.phones, usedPhones, 'WORK')
+  const telHome = phoneByType(c.phones, usedPhones, 'HOME')
+  const fax = phoneByType(c.phones, usedPhones, 'FAX')
+  const pager = phoneByType(c.phones, usedPhones, 'PAGER')
+  const mobile = phoneByType(c.phones, usedPhones, 'CELL', 'MOBILE')
   // Phones without a Thunderbird column (VOICE, …) ride in the extension
   // column so a round-trip does not drop them.
   const extraPhones = c.phones
@@ -126,7 +159,7 @@ function contactToRow(c: Contact): string[] {
     c.nickname ?? '',
     email1,
     email2,
-    '',                          // Messenger-Name — not stored
+    '', // Messenger-Name — not stored
     telWork,
     telHome,
     fax,
@@ -156,7 +189,7 @@ function contactToRow(c: Contact): string[] {
     c.custom2 ?? '',
     c.custom3 ?? '',
     c.custom4 ?? '',
-    c.note ?? '',
+    c.note ?? ''
   ]
 
   // Standard cells go through csvField; the extension cells are pre-formatted
@@ -164,14 +197,14 @@ function contactToRow(c: Contact): string[] {
   return [
     ...standardCells.map(csvField),
     csvJsonField(c.categories ?? []),
-    csvJsonField(extraPhones),
+    csvJsonField(extraPhones)
   ]
 }
 
 export function exportContactsToCSV(contacts: Contact[]): string {
   const rows: string[] = [
     HEADERS.map(csvField).join(','),
-    ...contacts.map((c) => contactToRow(c).join(',')),
+    ...contacts.map((c) => contactToRow(c).join(','))
   ]
   return rows.join('\r\n')
 }

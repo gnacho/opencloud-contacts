@@ -42,8 +42,14 @@ const loaded: Record<string, Reply> = {
   reminders: { status: 200, body: [] },
   activities: { status: 200, body: [{ id: 3, summary: 'called' }] },
   tasks: { status: 200, body: [{ id: 4, title: 'call back', completed_at: null }] },
-  timeline: { status: 200, body: { entries: [{ kind: 'note', id: 1, at: 10, title: 'a note' }], next: null } },
-  summary: { status: 200, body: { book: BOOK, contacts: { 'uid-1': { contact: 'uid-1', open_tasks: 1 } } } }
+  timeline: {
+    status: 200,
+    body: { entries: [{ kind: 'note', id: 1, at: 10, title: 'a note' }], next: null }
+  },
+  summary: {
+    status: 200,
+    body: { book: BOOK, contacts: { 'uid-1': { contact: 'uid-1', open_tasks: 1 } } }
+  }
 }
 
 beforeEach(() => {
@@ -151,7 +157,10 @@ describe('usePRM', () => {
     const after = route({
       ...loaded,
       notes: { status: 200, body: [{ id: 1 }, { id: 5 }] },
-      summary: { status: 200, body: { book: BOOK, contacts: { 'uid-1': { contact: 'uid-1', notes: 2 } } } }
+      summary: {
+        status: 200,
+        body: { book: BOOK, contacts: { 'uid-1': { contact: 'uid-1', notes: 2 } } }
+      }
     })
     vi.stubGlobal('fetch', after.impl)
 
@@ -169,7 +178,10 @@ describe('usePRM', () => {
       ...loaded,
       timeline: {
         status: 200,
-        body: { entries: [{ kind: 'note', id: 1, at: 20, title: 'newer' }], next: { at: 20, kind: 'note', id: 1 } }
+        body: {
+          entries: [{ kind: 'note', id: 1, at: 20, title: 'newer' }],
+          next: { at: 20, kind: 'note', id: 1 }
+        }
       }
     })
     vi.stubGlobal('fetch', paged.impl)
@@ -179,7 +191,10 @@ describe('usePRM', () => {
     expect(prm.hasMoreTimeline()).toBe(true)
 
     const next = route({
-      timeline: { status: 200, body: { entries: [{ kind: 'note', id: 0, at: 10, title: 'older' }], next: null } }
+      timeline: {
+        status: 200,
+        body: { entries: [{ kind: 'note', id: 0, at: 10, title: 'older' }], next: null }
+      }
     })
     vi.stubGlobal('fetch', next.impl)
     await prm.loadMoreTimeline()
@@ -213,14 +228,26 @@ describe('usePRM', () => {
     vi.stubGlobal('fetch', capturing)
 
     await prm.toggleTask({
-      id: 4, book: BOOK, contact: 'uid-1', title: 'call back',
-      due_at: null, completed_at: null, created_at: 0, updated_at: 0
+      id: 4,
+      book: BOOK,
+      contact: 'uid-1',
+      title: 'call back',
+      due_at: null,
+      completed_at: null,
+      created_at: 0,
+      updated_at: 0
     })
     expect(JSON.parse(bodies[0]).completed_at).toBeGreaterThan(0)
 
     await prm.toggleTask({
-      id: 4, book: BOOK, contact: 'uid-1', title: 'call back',
-      due_at: null, completed_at: 123, created_at: 0, updated_at: 0
+      id: 4,
+      book: BOOK,
+      contact: 'uid-1',
+      title: 'call back',
+      due_at: null,
+      completed_at: 123,
+      created_at: 0,
+      updated_at: 0
     })
     expect(JSON.parse(bodies[1]).completed_at).toBeNull()
   })

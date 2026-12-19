@@ -87,7 +87,12 @@ function clampedUTC(year: number, month: number, day: number): number {
 }
 
 /** The age a person turns on a civil date, or null when the year is unknown. */
-export function ageOn(year: number | null | undefined, month: number, day: number, at: Date): number | null {
+export function ageOn(
+  year: number | null | undefined,
+  month: number,
+  day: number,
+  at: Date
+): number | null {
   if (!year) return null
   let age = at.getFullYear() - year
   const beforeBirthday =
@@ -121,7 +126,9 @@ export function unixToDateInput(seconds: number | null | undefined): string {
  * (the vCard shape for a birthday without a year) and `0000-03-14` both mean
  * "14 March, year unknown".
  */
-export function parseCivilInput(value: string): { year: number | null; month: number; day: number } | null {
+export function parseCivilInput(
+  value: string
+): { year: number | null; month: number; day: number } | null {
   const withYear = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
   if (withYear) {
     const year = Number(withYear[1])
@@ -152,7 +159,9 @@ function isCivilDate(month: number, day: number): boolean {
  * offered as the important date instead of asking for it again. Accepts
  * `YYYYMMDD`, `YYYY-MM-DD` and the yearless `--MMDD` / `--MM-DD`.
  */
-export function civilFromVCardDate(value: string | undefined): { year: number | null; month: number; day: number } | null {
+export function civilFromVCardDate(
+  value: string | undefined
+): { year: number | null; month: number; day: number } | null {
   if (!value) return null
   const raw = value.trim()
   const compact = /^(\d{4})(\d{2})(\d{2})$/.exec(raw)

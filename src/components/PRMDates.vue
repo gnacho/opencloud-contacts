@@ -1,6 +1,5 @@
 <template>
   <div class="prm-dates">
-
     <form class="prm-date-form" @submit.prevent="submit">
       <input
         v-model="form.label"
@@ -14,7 +13,12 @@
         <option value="deceased">{{ $gettext('Passed away') }}</option>
         <option value="custom">{{ $gettext('Other') }}</option>
       </select>
-      <input v-model="form.date" type="date" class="oc-text-input prm-day" :aria-label="$gettext('Date')" />
+      <input
+        v-model="form.date"
+        type="date"
+        class="oc-text-input prm-day"
+        :aria-label="$gettext('Date')"
+      />
       <label class="prm-check">
         <input v-model="form.unknownYear" type="checkbox" />
         {{ $gettext('Year unknown') }}
@@ -22,13 +26,17 @@
       <oc-button type="submit" appearance="filled" :disabled="!canSubmit || busy">
         {{ editingId ? $gettext('Save') : $gettext('Add date') }}
       </oc-button>
-      <oc-button v-if="editingId" appearance="raw" @click="cancel">{{ $gettext('Cancel') }}</oc-button>
+      <oc-button v-if="editingId" appearance="raw" @click="cancel">{{
+        $gettext('Cancel')
+      }}</oc-button>
     </form>
 
     <!-- A birthday already in the vCard is offered instead of asking the user
          to retype something the contact card already knows. -->
     <p v-if="suggestion" class="prm-suggestion">
-      {{ $gettext('This contact has a birthday on their card: %{date}.', { date: suggestionLabel }) }}
+      {{
+        $gettext('This contact has a birthday on their card: %{date}.', { date: suggestionLabel })
+      }}
       <oc-button appearance="raw" @click="useSuggestion">{{ $gettext('Track it here') }}</oc-button>
     </p>
 
@@ -45,7 +53,11 @@
           </span>
         </div>
         <span class="prm-date-countdown">{{ countdown(date) }}</span>
-        <oc-button appearance="raw" :aria-label="$gettext('Remind me')" @click="emit('remind', date)">
+        <oc-button
+          appearance="raw"
+          :aria-label="$gettext('Remind me')"
+          @click="emit('remind', date)"
+        >
           <oc-icon name="alarm" size="small" />
         </oc-button>
         <oc-button appearance="raw" :aria-label="$gettext('Edit')" @click="startEdit(date)">
@@ -56,7 +68,6 @@
         </oc-button>
       </li>
     </ul>
-
   </div>
 </template>
 
@@ -117,7 +128,13 @@ const suggestionLabel = computed(() => {
 function useSuggestion() {
   const s = suggestion.value
   if (!s) return
-  emit('add', { label: $gettext('Birthday'), kind: 'birthday', year: s.year, month: s.month, day: s.day })
+  emit('add', {
+    label: $gettext('Birthday'),
+    kind: 'birthday',
+    year: s.year,
+    month: s.month,
+    day: s.day
+  })
 }
 
 function iconFor(kind: string): string {

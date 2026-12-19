@@ -10,7 +10,9 @@
     <template #content>
       <!-- Import options (always visible before import) -->
       <div v-if="!importing" class="import-options">
-        <label class="import-option-label">{{ $gettext('Default group for contacts without a group') }}</label>
+        <label class="import-option-label">{{
+          $gettext('Default group for contacts without a group')
+        }}</label>
         <datalist id="known-groups-import">
           <option v-for="g in knownGroups" :key="g" :value="g" />
         </datalist>
@@ -24,11 +26,22 @@
       </div>
 
       <!-- File picker -->
-      <div v-if="!parsedContacts.length" class="import-drop" @dragover.prevent @drop.prevent="onDrop">
+      <div
+        v-if="!parsedContacts.length"
+        class="import-drop"
+        @dragover.prevent
+        @drop.prevent="onDrop"
+      >
         <oc-icon name="upload" size="xlarge" color="var(--oc-color-text-muted)" />
         <p>{{ $gettext('Drag a Thunderbird CSV file here or') }}</p>
         <oc-button @click="fileInput?.click()">{{ $gettext('Select file') }}</oc-button>
-        <input ref="fileInput" type="file" accept=".csv,text/csv" class="hidden-input" @change="onFileChange" />
+        <input
+          ref="fileInput"
+          type="file"
+          accept=".csv,text/csv"
+          class="hidden-input"
+          @change="onFileChange"
+        />
       </div>
 
       <!-- Preview -->
@@ -81,8 +94,19 @@
 
       <!-- Done state -->
       <div v-if="done" class="import-done">
-        <oc-icon name="checkbox-circle" size="xlarge" color="var(--oc-color-swatch-success-default)" />
-        <p>{{ $gettext('Import completed: %{ok} imported, %{err} errors', { ok: Math.max(0, doneCount - errors.length), err: errors.length }) }}</p>
+        <oc-icon
+          name="checkbox-circle"
+          size="xlarge"
+          color="var(--oc-color-swatch-success-default)"
+        />
+        <p>
+          {{
+            $gettext('Import completed: %{ok} imported, %{err} errors', {
+              ok: Math.max(0, doneCount - errors.length),
+              err: errors.length
+            })
+          }}
+        </p>
       </div>
     </template>
   </oc-modal>
@@ -110,7 +134,9 @@ const errors = ref<string[]>([])
 const defaultGroup = ref('')
 
 const progressPercent = computed(() =>
-  parsedContacts.value.length ? Math.round((doneCount.value / parsedContacts.value.length) * 100) : 0
+  parsedContacts.value.length
+    ? Math.round((doneCount.value / parsedContacts.value.length) * 100)
+    : 0
 )
 
 function displayName(c: CsvContact): string {
@@ -165,9 +191,7 @@ async function startImport() {
 
   try {
     const group = defaultGroup.value.trim() || undefined
-    const items = parsedContacts.value.map((csvContact) =>
-      csvContactToVCard(csvContact, group)
-    )
+    const items = parsedContacts.value.map((csvContact) => csvContactToVCard(csvContact, group))
 
     const results = await putContactsBatch(items, (done) => {
       doneCount.value = done

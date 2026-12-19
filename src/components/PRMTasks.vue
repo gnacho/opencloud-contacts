@@ -1,6 +1,5 @@
 <template>
   <div class="prm-tasks">
-
     <form class="prm-task-form" @submit.prevent="submit">
       <input
         v-model="form.title"
@@ -8,18 +7,30 @@
         class="oc-text-input prm-grow"
         :placeholder="$gettext('Something to do for this person…')"
       />
-      <input v-model="form.due" type="date" class="oc-text-input prm-due" :aria-label="$gettext('Due date')" />
+      <input
+        v-model="form.due"
+        type="date"
+        class="oc-text-input prm-due"
+        :aria-label="$gettext('Due date')"
+      />
       <oc-button type="submit" appearance="filled" :disabled="!form.title.trim() || busy">
         {{ editingId ? $gettext('Save') : $gettext('Add task') }}
       </oc-button>
-      <oc-button v-if="editingId" appearance="raw" @click="cancel">{{ $gettext('Cancel') }}</oc-button>
+      <oc-button v-if="editingId" appearance="raw" @click="cancel">{{
+        $gettext('Cancel')
+      }}</oc-button>
     </form>
 
     <p v-if="!tasks.length" class="prm-empty">{{ $gettext('No tasks yet.') }}</p>
 
     <template v-else>
       <ul class="prm-list">
-        <li v-for="task in open" :key="task.id" class="prm-task" :class="{ 'prm-task--overdue': isOverdue(task) }">
+        <li
+          v-for="task in open"
+          :key="task.id"
+          class="prm-task"
+          :class="{ 'prm-task--overdue': isOverdue(task) }"
+        >
           <input
             type="checkbox"
             :checked="false"
@@ -63,7 +74,6 @@
         </ul>
       </div>
     </template>
-
   </div>
 </template>
 
@@ -95,7 +105,9 @@ const open = computed(() =>
 )
 
 const done = computed(() =>
-  props.tasks.filter((t) => t.completed_at).sort((a, b) => (b.completed_at ?? 0) - (a.completed_at ?? 0))
+  props.tasks
+    .filter((t) => t.completed_at)
+    .sort((a, b) => (b.completed_at ?? 0) - (a.completed_at ?? 0))
 )
 
 function isOverdue(task: PRMTask): boolean {

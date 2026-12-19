@@ -37,18 +37,26 @@ function fakeFetch(responses: Array<{ status: number; body?: unknown; text?: str
   return { impl, calls }
 }
 
-function client(responses: Array<{ status: number; body?: unknown; text?: string }>, token: string | null = 'tok') {
+function client(
+  responses: Array<{ status: number; body?: unknown; text?: string }>,
+  token: string | null = 'tok'
+) {
   const { impl, calls } = fakeFetch(responses)
   return {
     calls,
-    prm: createPRMClient({ origin: 'https://cloud.example.com', getToken: () => token, fetchImpl: impl })
+    prm: createPRMClient({
+      origin: 'https://cloud.example.com',
+      getToken: () => token,
+      fetchImpl: impl
+    })
   }
 }
 
 describe('bookFromHref', () => {
   it('takes the collection part of an absolute href', () => {
-    expect(bookFromHref('https://cloud.example.com/carddav/u-1/contacts/abc.vcf'))
-      .toBe('/carddav/u-1/contacts/')
+    expect(bookFromHref('https://cloud.example.com/carddav/u-1/contacts/abc.vcf')).toBe(
+      '/carddav/u-1/contacts/'
+    )
   })
 
   it('takes the collection part of a path href', () => {
@@ -74,8 +82,9 @@ describe('scopeQuery', () => {
   })
 
   it('drops empty extras so a default is not overridden with nothing', () => {
-    expect(scopeQuery('b', undefined, { limit: undefined, from: '', until: 10 }))
-      .toBe('book=b&until=10')
+    expect(scopeQuery('b', undefined, { limit: undefined, from: '', until: 10 })).toBe(
+      'book=b&until=10'
+    )
   })
 
   it('encodes a uid that holds url characters', () => {
@@ -89,8 +98,11 @@ describe('cursorParams', () => {
   })
 
   it('expands the keyset cursor into its three parameters', () => {
-    expect(cursorParams({ at: 10, kind: 'note', id: 3 }))
-      .toEqual({ cursor_at: 10, cursor_kind: 'note', cursor_id: 3 })
+    expect(cursorParams({ at: 10, kind: 'note', id: 3 })).toEqual({
+      cursor_at: 10,
+      cursor_kind: 'note',
+      cursor_id: 3
+    })
   })
 })
 
@@ -103,7 +115,7 @@ describe('createPRMClient', () => {
     expect(calls[0].method).toBe('GET')
     expect(calls[0].url).toBe(
       'https://cloud.example.com/index.php/apps/prm/api/v1/notes' +
-      '?book=%2Fcarddav%2Fu-1%2Fcontacts%2F&contact=uid-1'
+        '?book=%2Fcarddav%2Fu-1%2Fcontacts%2F&contact=uid-1'
     )
     expect(calls[0].headers.Authorization).toBe('Bearer tok')
     expect(calls[0].headers['Content-Type']).toBeUndefined()
@@ -138,7 +150,9 @@ describe('createPRMClient', () => {
     await prm.dismissReminder(3)
 
     expect(calls[0].method).toBe('POST')
-    expect(calls[0].url).toBe('https://cloud.example.com/index.php/apps/prm/api/v1/reminders/3/dismiss')
+    expect(calls[0].url).toBe(
+      'https://cloud.example.com/index.php/apps/prm/api/v1/reminders/3/dismiss'
+    )
   })
 
   it('sends the upcoming window and skips the parameters left out', async () => {
@@ -156,7 +170,7 @@ describe('createPRMClient', () => {
 
     expect(calls[0].url).toBe(
       'https://cloud.example.com/index.php/apps/prm/api/v1/timeline' +
-      '?book=b&contact=uid-1&cursor_at=10&cursor_kind=note&cursor_id=3&limit=50'
+        '?book=b&contact=uid-1&cursor_at=10&cursor_kind=note&cursor_id=3&limit=50'
     )
   })
 
@@ -171,7 +185,12 @@ describe('createPRMClient', () => {
   })
 
   it('picks one contact out of the book summary', async () => {
-    const { prm } = client([{ status: 200, body: { book: 'b', contacts: { 'uid-1': { contact: 'uid-1', open_tasks: 2 } } } }])
+    const { prm } = client([
+      {
+        status: 200,
+        body: { book: 'b', contacts: { 'uid-1': { contact: 'uid-1', open_tasks: 2 } } }
+      }
+    ])
     expect(await prm.contactSummary('b', 'uid-1')).toMatchObject({ open_tasks: 2 })
   })
 
@@ -194,7 +213,11 @@ describe('createPRMClient', () => {
 
   it('treats a network failure as "not here"', async () => {
     const impl = (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch
-    const prm = createPRMClient({ origin: 'https://cloud.example.com', getToken: () => 'tok', fetchImpl: impl })
+    const prm = createPRMClient({
+      origin: 'https://cloud.example.com',
+      getToken: () => 'tok',
+      fetchImpl: impl
+    })
     await expect(prm.listNotes('b', 'uid-1')).rejects.toThrow(/offline/)
   })
 
@@ -208,8 +231,9 @@ describe('createPRMClient', () => {
   // wrong, and the message belongs on screen.
   it('surfaces the error message of a rejected request', async () => {
     const { prm } = client([{ status: 400, body: { error: '2023-02 has no day 29' } }])
-    await expect(prm.createDate('b', 'uid-1', { label: 'x', month: 2, day: 29, year: 2023 }))
-      .rejects.toThrow('2023-02 has no day 29')
+    await expect(
+      prm.createDate('b', 'uid-1', { label: 'x', month: 2, day: 29, year: 2023 })
+    ).rejects.toThrow('2023-02 has no day 29')
   })
 
   it('keeps the status of a rejected request', async () => {

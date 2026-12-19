@@ -52,7 +52,10 @@ const TOKEN_RENEW_MARGIN_MS = 5 * 60 * 1000 // renew early so long batches don't
 // Tokens from older versions were persisted under this prefix — migrated away on first use.
 const LEGACY_TOKEN_KEY_PREFIX = 'oc-contacts-app-token-'
 
-interface StoredToken { token: string; expiresAt: number }
+interface StoredToken {
+  token: string
+  expiresAt: number
+}
 
 // In-memory token cache keyed by userId.
 const tokenCache = new Map<string, StoredToken>()
@@ -169,7 +172,10 @@ export function useCardDAV() {
     }
   }
 
-  function cardDAVHeaders(appToken: string, extra: Record<string, string> = {}): Record<string, string> {
+  function cardDAVHeaders(
+    appToken: string,
+    extra: Record<string, string> = {}
+  ): Record<string, string> {
     return {
       Authorization: basicAuthHeader(appToken),
       'Content-Type': 'application/xml; charset=utf-8',
@@ -184,7 +190,11 @@ export function useCardDAV() {
         headers: { Authorization: `Bearer ${bearerToken}` }
       })
       if (!resp.ok) return
-      const tokens = await resp.json() as Array<{ token: string; label: string; expiration_date: string }>
+      const tokens = (await resp.json()) as Array<{
+        token: string
+        label: string
+        expiration_date: string
+      }>
       const now = new Date()
       await Promise.all(
         tokens
@@ -206,7 +216,7 @@ export function useCardDAV() {
     if (!resp.ok) {
       throw new Error(`Failed to create app token: ${resp.status} ${resp.statusText}`)
     }
-    const data = await resp.json() as { token: string }
+    const data = (await resp.json()) as { token: string }
     return data.token
   }
 
@@ -230,14 +240,16 @@ export function useCardDAV() {
       migrateLegacyTokens(userId, bearerToken)
     }
 
-    const request = createAppToken(bearerToken).then((token) => {
-      saveToken(userId, token)
-      tokenRequestsInFlight.delete(userId)
-      return token
-    }).catch((err) => {
-      tokenRequestsInFlight.delete(userId)
-      throw err
-    })
+    const request = createAppToken(bearerToken)
+      .then((token) => {
+        saveToken(userId, token)
+        tokenRequestsInFlight.delete(userId)
+        return token
+      })
+      .catch((err) => {
+        tokenRequestsInFlight.delete(userId)
+        throw err
+      })
 
     tokenRequestsInFlight.set(userId, request)
     return await request
@@ -250,9 +262,7 @@ export function useCardDAV() {
    * (e.g. /auth-app/tokens) or external hosts.
    */
   function resolveCardDAVUrl(href: string): string {
-    const resolved = href.startsWith('http')
-      ? href
-      : `${window.location.origin}${href}`
+    const resolved = href.startsWith('http') ? href : `${window.location.origin}${href}`
     const url = new URL(resolved)
     if (url.origin !== window.location.origin) {
       throw new Error(`Rejected CardDAV URL with unexpected origin: ${url.origin}`)
@@ -366,7 +376,9 @@ export function useCardDAV() {
   }
 
   /** Delete all contacts in all address books using a sliding window for speed. */
-  async function deleteAllContacts(onProgress?: (done: number, total: number) => void): Promise<number> {
+  async function deleteAllContacts(
+    onProgress?: (done: number, total: number) => void
+  ): Promise<number> {
     const appToken = await getAppToken()
     const addressBooks = await discoverAddressBooks(appToken)
     const allHrefs: string[] = []
@@ -487,7 +499,11 @@ export function useCardDAV() {
           }
           results[index] = { uid, href: url }
         } catch (err) {
-          results[index] = { uid, href: url, error: err instanceof Error ? err.message : String(err) }
+          results[index] = {
+            uid,
+            href: url,
+            error: err instanceof Error ? err.message : String(err)
+          }
         }
         onProgress?.(++completed, items.length)
       }
@@ -504,7 +520,8 @@ export function useCardDAV() {
     onProgress?: (done: number, total: number) => void
   ): Promise<{ href: string; etag?: string; error?: string; conflict?: boolean }[]> {
     const appToken = await getAppToken()
-    const results: { href: string; etag?: string; error?: string; conflict?: boolean }[] = new Array(items.length)
+    const results: { href: string; etag?: string; error?: string; conflict?: boolean }[] =
+      new Array(items.length)
     let completed = 0
 
     const CONCURRENCY = 20
@@ -545,7 +562,11 @@ export function useCardDAV() {
    *  Sends If-Match when an etag is known, so a concurrent change from another
    *  client surfaces as ContactConflictError (412) instead of being silently
    *  overwritten. Returns the fresh ETag from the response, if provided. */
-  async function updateContact(href: string, vcardData: string, etag?: string): Promise<string | undefined> {
+  async function updateContact(
+    href: string,
+    vcardData: string,
+    etag?: string
+  ): Promise<string | undefined> {
     const appToken = await getAppToken()
     const headers: Record<string, string> = {
       ...cardDAVHeaders(appToken),

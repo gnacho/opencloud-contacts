@@ -52,25 +52,51 @@ export interface CsvContact {
 // plain string fields: categories/extraPhones are parsed separately from the
 // JSON extension columns.
 const CONTACT_KEYS = [
-  'firstName', 'lastName', 'displayName', 'nickname',
-  'email1', 'email2',
-  'telWork', 'telHome', 'fax', 'pager', 'mobile',
-  'homeStreet', 'homeStreet2', 'homeCity', 'homeState', 'homeZip', 'homeCountry',
-  'workStreet', 'workStreet2', 'workCity', 'workState', 'workZip', 'workCountry',
-  'title', 'department', 'organization',
-  'website1', 'website2',
-  'birthYear', 'birthMonth', 'birthDay',
-  'custom1', 'custom2', 'custom3', 'custom4',
-  'notes',
+  'firstName',
+  'lastName',
+  'displayName',
+  'nickname',
+  'email1',
+  'email2',
+  'telWork',
+  'telHome',
+  'fax',
+  'pager',
+  'mobile',
+  'homeStreet',
+  'homeStreet2',
+  'homeCity',
+  'homeState',
+  'homeZip',
+  'homeCountry',
+  'workStreet',
+  'workStreet2',
+  'workCity',
+  'workState',
+  'workZip',
+  'workCountry',
+  'title',
+  'department',
+  'organization',
+  'website1',
+  'website2',
+  'birthYear',
+  'birthMonth',
+  'birthDay',
+  'custom1',
+  'custom2',
+  'custom3',
+  'custom4',
+  'notes'
 ] satisfies readonly (keyof CsvContact)[]
 
 // German and English Thunderbird column name → CsvContact field
 const COLUMN_MAP: Record<string, keyof CsvContact> = {
   // German
-  'Vorname': 'firstName',
-  'Nachname': 'lastName',
-  'Anzeigename': 'displayName',
-  'Spitzname': 'nickname',
+  Vorname: 'firstName',
+  Nachname: 'lastName',
+  Anzeigename: 'displayName',
+  Spitzname: 'nickname',
   'Primäre E-Mail-Adresse': 'email1',
   'Sekundäre E-Mail-Adresse': 'email2',
   'Tel. dienstlich': 'telWork',
@@ -90,30 +116,30 @@ const COLUMN_MAP: Record<string, keyof CsvContact> = {
   'Dienstlich: Bundesland': 'workState',
   'Dienstlich: PLZ': 'workZip',
   'Dienstlich: Land': 'workCountry',
-  'Arbeitstitel': 'title',
-  'Abteilung': 'department',
-  'Organisation': 'organization',
+  Arbeitstitel: 'title',
+  Abteilung: 'department',
+  Organisation: 'organization',
   'Webseite 1': 'website1',
   'Webseite 2': 'website2',
-  'Geburtsjahr': 'birthYear',
-  'Geburtsmonat': 'birthMonth',
-  'Geburtstag': 'birthDay',
+  Geburtsjahr: 'birthYear',
+  Geburtsmonat: 'birthMonth',
+  Geburtstag: 'birthDay',
   'Benutzerdef. 1': 'custom1',
   'Benutzerdef. 2': 'custom2',
   'Benutzerdef. 3': 'custom3',
   'Benutzerdef. 4': 'custom4',
-  'Notizen': 'notes',
+  Notizen: 'notes',
   // Own extension columns (appended after the Thunderbird set; Thunderbird
   // ignores them, this importer maps them back)
-  'Gruppen': 'categories',
-  'Categories': 'categories',
+  Gruppen: 'categories',
+  Categories: 'categories',
   'Weitere Telefonnummern': 'extraPhones',
   'Other Phones': 'extraPhones',
   // English
   'First Name': 'firstName',
   'Last Name': 'lastName',
   'Display Name': 'displayName',
-  'Nickname': 'nickname',
+  Nickname: 'nickname',
   'Primary Email': 'email1',
   'Secondary Email': 'email2',
   'Work Phone': 'telWork',
@@ -134,8 +160,8 @@ const COLUMN_MAP: Record<string, keyof CsvContact> = {
   'Work ZipCode': 'workZip',
   'Work Country': 'workCountry',
   'Job Title': 'title',
-  'Department': 'department',
-  'Organization': 'organization',
+  Department: 'department',
+  Organization: 'organization',
   'Web Page 1': 'website1',
   'Web Page 2': 'website2',
   'Birth Year': 'birthYear',
@@ -145,7 +171,7 @@ const COLUMN_MAP: Record<string, keyof CsvContact> = {
   'Custom 2': 'custom2',
   'Custom 3': 'custom3',
   'Custom 4': 'custom4',
-  'Notes': 'notes',
+  Notes: 'notes'
 }
 
 /** Strip UTF-8 BOM and surrounding whitespace from a header cell */
@@ -218,16 +244,42 @@ function parseCSV(text: string, separator: ',' | ';'): string[][] {
 
 function emptyContact(): CsvContact {
   return {
-    firstName: '', lastName: '', displayName: '', nickname: '',
-    email1: '', email2: '',
-    telWork: '', telHome: '', fax: '', pager: '', mobile: '',
-    homeStreet: '', homeStreet2: '', homeCity: '', homeState: '', homeZip: '', homeCountry: '',
-    workStreet: '', workStreet2: '', workCity: '', workState: '', workZip: '', workCountry: '',
-    title: '', department: '', organization: '',
-    website1: '', website2: '',
-    birthYear: '', birthMonth: '', birthDay: '',
-    custom1: '', custom2: '', custom3: '', custom4: '',
-    notes: '',
+    firstName: '',
+    lastName: '',
+    displayName: '',
+    nickname: '',
+    email1: '',
+    email2: '',
+    telWork: '',
+    telHome: '',
+    fax: '',
+    pager: '',
+    mobile: '',
+    homeStreet: '',
+    homeStreet2: '',
+    homeCity: '',
+    homeState: '',
+    homeZip: '',
+    homeCountry: '',
+    workStreet: '',
+    workStreet2: '',
+    workCity: '',
+    workState: '',
+    workZip: '',
+    workCountry: '',
+    title: '',
+    department: '',
+    organization: '',
+    website1: '',
+    website2: '',
+    birthYear: '',
+    birthMonth: '',
+    birthDay: '',
+    custom1: '',
+    custom2: '',
+    custom3: '',
+    custom4: '',
+    notes: ''
   }
 }
 
@@ -239,7 +291,7 @@ export function parseThunderbirdCSV(csvText: string): CsvContact[] {
   if (records.length < 2) return []
 
   // Build header → column index map; strip BOM from first cell
-  const header = records[0].map((h, i) => i === 0 ? normalizeHeader(h) : h.trim())
+  const header = records[0].map((h, i) => (i === 0 ? normalizeHeader(h) : h.trim()))
   const fieldIndex = new Map<keyof CsvContact, number>()
   for (let i = 0; i < header.length; i++) {
     const key = COLUMN_MAP[header[i]]
@@ -276,7 +328,12 @@ export function parseThunderbirdCSV(csvText: string): CsvContact[] {
     const extraPhones = parseJsonCell<unknown>(cols[fieldIndex.get('extraPhones') ?? -1])
     if (Array.isArray(extraPhones)) {
       c.extraPhones = extraPhones
-        .filter((p): p is { value: string; type?: unknown } => typeof p === 'object' && p !== null && typeof (p as { value?: unknown }).value === 'string')
+        .filter(
+          (p): p is { value: string; type?: unknown } =>
+            typeof p === 'object' &&
+            p !== null &&
+            typeof (p as { value?: unknown }).value === 'string'
+        )
         .map((p) => ({
           value: p.value,
           ...(typeof p.type === 'string' ? { type: p.type } : {})
@@ -331,7 +388,10 @@ function foldLine(line: string): string {
   return parts.join('\r\n ')
 }
 
-export function csvContactToVCard(c: CsvContact, defaultCategory?: string): { uid: string; vcard: string } {
+export function csvContactToVCard(
+  c: CsvContact,
+  defaultCategory?: string
+): { uid: string; vcard: string } {
   const uid = newUid()
   const out: string[] = ['BEGIN:VCARD', 'VERSION:3.0', `UID:${uid}`]
   const push = (line: string) => out.push(foldLine(line))
@@ -339,7 +399,9 @@ export function csvContactToVCard(c: CsvContact, defaultCategory?: string): { ui
   const fn =
     c.displayName ||
     [c.firstName, c.lastName].filter(Boolean).join(' ') ||
-    c.organization || c.email1 || 'Unknown'
+    c.organization ||
+    c.email1 ||
+    'Unknown'
   push(`FN:${escapeVCard(fn)}`)
   push(`N:${escapeVCard(c.lastName)};${escapeVCard(c.firstName)};;;`)
 
@@ -348,11 +410,11 @@ export function csvContactToVCard(c: CsvContact, defaultCategory?: string): { ui
   if (c.email1) push(`EMAIL;TYPE=INTERNET:${escapeVCard(c.email1)}`)
   if (c.email2) push(`EMAIL;TYPE=INTERNET:${escapeVCard(c.email2)}`)
 
-  if (c.mobile)  push(`TEL;TYPE=CELL:${escapeVCard(c.mobile)}`)
+  if (c.mobile) push(`TEL;TYPE=CELL:${escapeVCard(c.mobile)}`)
   if (c.telWork) push(`TEL;TYPE=WORK:${escapeVCard(c.telWork)}`)
   if (c.telHome) push(`TEL;TYPE=HOME:${escapeVCard(c.telHome)}`)
-  if (c.fax)     push(`TEL;TYPE=FAX:${escapeVCard(c.fax)}`)
-  if (c.pager)   push(`TEL;TYPE=PAGER:${escapeVCard(c.pager)}`)
+  if (c.fax) push(`TEL;TYPE=FAX:${escapeVCard(c.fax)}`)
+  if (c.pager) push(`TEL;TYPE=PAGER:${escapeVCard(c.pager)}`)
 
   // Phones of types without a Thunderbird column (VOICE, …), carried in the
   // "Weitere Telefonnummern" extension column. The type is sanitised like the
@@ -370,12 +432,16 @@ export function csvContactToVCard(c: CsvContact, defaultCategory?: string): { ui
 
   if (c.homeStreet || c.homeStreet2 || c.homeCity || c.homeState || c.homeZip || c.homeCountry) {
     const street = escapeVCard([c.homeStreet, c.homeStreet2].filter(Boolean).join('\n'))
-    push(`ADR;TYPE=HOME:;;${street};${escapeVCard(c.homeCity)};${escapeVCard(c.homeState)};${escapeVCard(c.homeZip)};${escapeVCard(c.homeCountry)}`)
+    push(
+      `ADR;TYPE=HOME:;;${street};${escapeVCard(c.homeCity)};${escapeVCard(c.homeState)};${escapeVCard(c.homeZip)};${escapeVCard(c.homeCountry)}`
+    )
   }
 
   if (c.workStreet || c.workStreet2 || c.workCity || c.workState || c.workZip || c.workCountry) {
     const street = escapeVCard([c.workStreet, c.workStreet2].filter(Boolean).join('\n'))
-    push(`ADR;TYPE=WORK:;;${street};${escapeVCard(c.workCity)};${escapeVCard(c.workState)};${escapeVCard(c.workZip)};${escapeVCard(c.workCountry)}`)
+    push(
+      `ADR;TYPE=WORK:;;${street};${escapeVCard(c.workCity)};${escapeVCard(c.workState)};${escapeVCard(c.workZip)};${escapeVCard(c.workCountry)}`
+    )
   }
 
   if (/^\d{4}$/.test(c.birthYear) && c.birthMonth && c.birthDay) {

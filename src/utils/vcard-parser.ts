@@ -7,14 +7,16 @@ import type { Contact, ContactEmail, ContactPhone, ContactAddress } from '../typ
  * next property (e.g. END:VCARD) and corrupting binary values like PHOTO.
  */
 function unfold(raw: string): string {
-  return raw
-    // QP soft-break (RFC 2045 §6.7): strip =\r\n only when NOT followed by a new
-    // property line (PROPNAME: or PROPNAME;). Without this guard, base64 padding
-    // "=" at the end of a PHOTO line would cause the following END:VCARD to be
-    // merged into the base64 value, corrupting the photo.
-    .replace(/=\r\n[ \t]?(?![A-Z][A-Z0-9-]*[;:])/g, '')
-    .replace(/\r\n[ \t]/g, '')     // standard vCard fold
-    .replace(/\n[ \t]/g, '')       // LF-only fold
+  return (
+    raw
+      // QP soft-break (RFC 2045 §6.7): strip =\r\n only when NOT followed by a new
+      // property line (PROPNAME: or PROPNAME;). Without this guard, base64 padding
+      // "=" at the end of a PHOTO line would cause the following END:VCARD to be
+      // merged into the base64 value, corrupting the photo.
+      .replace(/=\r\n[ \t]?(?![A-Z][A-Z0-9-]*[;:])/g, '')
+      .replace(/\r\n[ \t]/g, '') // standard vCard fold
+      .replace(/\n[ \t]/g, '')
+  ) // LF-only fold
 }
 
 /**
@@ -171,9 +173,11 @@ export function parseVCard(raw: string, uid: string): Contact {
       decoded = decodeQuotedPrintable(value)
       if (params['CHARSET']?.toUpperCase() === 'UTF-8') {
         try {
-          const bytes = Uint8Array.from(decoded, c => c.charCodeAt(0))
+          const bytes = Uint8Array.from(decoded, (c) => c.charCodeAt(0))
           decoded = new TextDecoder().decode(bytes)
-        } catch { /* keep as-is */ }
+        } catch {
+          /* keep as-is */
+        }
       }
     }
 
@@ -185,11 +189,11 @@ export function parseVCard(raw: string, uid: string): Contact {
       case 'N': {
         // N:Last;First;Middle;Prefix;Suffix — split on unescaped ';'
         const parts = splitStructured(decoded).map((p) => unescapeVCard(p).trim())
-        contact.lastName   = parts[0] || undefined
-        contact.firstName  = parts[1] || undefined
+        contact.lastName = parts[0] || undefined
+        contact.firstName = parts[1] || undefined
         contact.middleName = parts[2] || undefined
-        contact.prefix     = parts[3] || undefined
-        contact.suffix     = parts[4] || undefined
+        contact.prefix = parts[3] || undefined
+        contact.suffix = parts[4] || undefined
         break
       }
 
@@ -259,14 +263,14 @@ export function parseVCard(raw: string, uid: string): Contact {
         // ADR:POBox;Extended;Street;City;Region;PostalCode;Country
         const parts = splitStructured(decoded).map((p) => unescapeVCard(p).trim())
         const address: ContactAddress = {
-          poBox:      parts[0] || undefined,
-          extended:   parts[1] || undefined,
-          street:     parts[2] || undefined,
-          city:       parts[3] || undefined,
-          region:     parts[4] || undefined,
+          poBox: parts[0] || undefined,
+          extended: parts[1] || undefined,
+          street: parts[2] || undefined,
+          city: parts[3] || undefined,
+          region: parts[4] || undefined,
           postalCode: parts[5] || undefined,
-          country:    parts[6] || undefined,
-          type:       resolveType(params) || undefined
+          country: parts[6] || undefined,
+          type: resolveType(params) || undefined
         }
         if (Object.entries(address).some(([k, v]) => k !== 'type' && v)) {
           contact.addresses.push(address)
@@ -298,7 +302,9 @@ export function parseVCard(raw: string, uid: string): Contact {
           if (clean.length >= 50 && /^[A-Za-z0-9+/]+=*$/.test(clean)) {
             const rawType = params['TYPE']?.split(/[,;]/)[0]
             const mediaType = rawType
-              ? rawType.includes('/') ? rawType.toLowerCase() : `image/${rawType.toLowerCase()}`
+              ? rawType.includes('/')
+                ? rawType.toLowerCase()
+                : `image/${rawType.toLowerCase()}`
               : 'image/jpeg'
             contact.photoUrl = `data:${mediaType};base64,${clean}`
           }
@@ -306,10 +312,18 @@ export function parseVCard(raw: string, uid: string): Contact {
         break
       }
 
-      case 'X-CUSTOM1': contact.custom1 = unescapeVCard(decoded).trim() || undefined; break
-      case 'X-CUSTOM2': contact.custom2 = unescapeVCard(decoded).trim() || undefined; break
-      case 'X-CUSTOM3': contact.custom3 = unescapeVCard(decoded).trim() || undefined; break
-      case 'X-CUSTOM4': contact.custom4 = unescapeVCard(decoded).trim() || undefined; break
+      case 'X-CUSTOM1':
+        contact.custom1 = unescapeVCard(decoded).trim() || undefined
+        break
+      case 'X-CUSTOM2':
+        contact.custom2 = unescapeVCard(decoded).trim() || undefined
+        break
+      case 'X-CUSTOM3':
+        contact.custom3 = unescapeVCard(decoded).trim() || undefined
+        break
+      case 'X-CUSTOM4':
+        contact.custom4 = unescapeVCard(decoded).trim() || undefined
+        break
 
       default: {
         // Keep what we do not model instead of dropping it: the builder
@@ -326,7 +340,13 @@ export function parseVCard(raw: string, uid: string): Contact {
 
   // Fallback display name
   if (!contact.displayName) {
-    const parts = [contact.prefix, contact.firstName, contact.middleName, contact.lastName, contact.suffix]
+    const parts = [
+      contact.prefix,
+      contact.firstName,
+      contact.middleName,
+      contact.lastName,
+      contact.suffix
+    ]
     const name = parts.filter(Boolean).join(' ').trim()
     contact.displayName = name || contact.organization || contact.emails[0]?.value || uid
   }
@@ -357,7 +377,9 @@ function decodeXmlEntities(text: string): string {
  * Parses a CardDAV REPORT XML response and returns all contacts.
  * Uses regex to handle namespace prefixes reliably (e.g. <d:response>, <CR:address-data>).
  */
-export function parseCardDAVReport(xmlText: string): { href: string; vcardRaw: string; etag?: string }[] {
+export function parseCardDAVReport(
+  xmlText: string
+): { href: string; vcardRaw: string; etag?: string }[] {
   const results: { href: string; vcardRaw: string; etag?: string }[] = []
 
   const responseRegex = /<[^:>]*:?response[^>]*>([\s\S]*?)<\/[^:>]*:?response>/gi

@@ -9,7 +9,6 @@
     @confirm="onConfirm"
   >
     <template #content>
-
       <!-- LIST -->
       <template v-if="state === 'list'">
         <p v-if="localGroups.length === 0" class="no-duplicates">
@@ -76,7 +75,11 @@
       <!-- PREVIEW -->
       <template v-else-if="state === 'preview' && previewMerged">
         <p class="preview-intro">
-          {{ $gettext('The following %{n} contacts will be merged into one:', { n: previewSelected.length }) }}
+          {{
+            $gettext('The following %{n} contacts will be merged into one:', {
+              n: previewSelected.length
+            })
+          }}
         </p>
         <!-- Every scalar field of every source, so nothing is discarded
              without the user having seen it first (issue #5). -->
@@ -90,7 +93,8 @@
               <li v-if="c.birthday">{{ $gettext('Birthday') }}: {{ c.birthday }}</li>
               <li v-for="i in 4" :key="`custom${i}`">
                 <template v-if="[c.custom1, c.custom2, c.custom3, c.custom4][i - 1]">
-                  {{ $gettext('Custom %{n}', { n: i }) }}: {{ [c.custom1, c.custom2, c.custom3, c.custom4][i - 1] }}
+                  {{ $gettext('Custom %{n}', { n: i }) }}:
+                  {{ [c.custom1, c.custom2, c.custom3, c.custom4][i - 1] }}
                 </template>
               </li>
               <li v-if="c.note">{{ $gettext('Note') }}: {{ c.note }}</li>
@@ -142,7 +146,6 @@
 
         <p v-if="mergeError" class="merge-error">{{ mergeError }}</p>
       </template>
-
     </template>
   </oc-modal>
 </template>
@@ -175,7 +178,13 @@ function conflictMessage(err: unknown): string | null {
 // Keep a local mutable copy so we can remove merged groups without closing
 const localGroups = ref<DuplicateGroup[]>([])
 
-watch(() => props.groups, (g) => { localGroups.value = [...g] }, { immediate: true })
+watch(
+  () => props.groups,
+  (g) => {
+    localGroups.value = [...g]
+  },
+  { immediate: true }
+)
 
 // ---- Checkbox state ----
 const checkedByGroup = ref(new Map<string, Set<string>>())
@@ -242,23 +251,20 @@ const merging = ref(false)
 const mergingAll = ref(false)
 const mergeError = ref<string | null>(null)
 
-const hasAnyMergeable = computed(() =>
-  localGroups.value.some((g) => checkedCount(g.key) >= 2)
-)
+const hasAnyMergeable = computed(() => localGroups.value.some((g) => checkedCount(g.key) >= 2))
 
 const modalTitle = computed(() => {
   if (state.value === 'preview') return $gettext('Merge contacts - Preview')
   if (state.value === 'confirm-all') return $gettext('Merge all duplicates')
   return $gettext('Duplicate contacts')
 })
-const cancelLabel = computed(() =>
-  state.value === 'list' ? $gettext('Close') : $gettext('Back')
-)
+const cancelLabel = computed(() => (state.value === 'list' ? $gettext('Close') : $gettext('Back')))
 const confirmLabel = computed(() =>
   merging.value ? $gettext('Merging…') : $gettext('Confirm merge')
 )
 const mergeAllLabel = computed(() => {
-  if (state.value === 'confirm-all') return mergingAll.value ? $gettext('Merging…') : $gettext('Merge all')
+  if (state.value === 'confirm-all')
+    return mergingAll.value ? $gettext('Merging…') : $gettext('Merge all')
   return $gettext('Merge all')
 })
 
@@ -298,16 +304,21 @@ async function mergeAll() {
     }
     emit('merged')
   } catch (err) {
-    mergeError.value =
-      conflictMessage(err) ?? (err instanceof Error ? err.message : String(err))
+    mergeError.value = conflictMessage(err) ?? (err instanceof Error ? err.message : String(err))
   } finally {
     mergingAll.value = false
   }
 }
 
 async function onConfirm() {
-  if (state.value === 'list') { state.value = 'confirm-all'; return }
-  if (state.value === 'confirm-all') { mergeAll(); return }
+  if (state.value === 'list') {
+    state.value = 'confirm-all'
+    return
+  }
+  if (state.value === 'confirm-all') {
+    mergeAll()
+    return
+  }
   if (state.value !== 'preview' || !previewMerged.value) return
   merging.value = true
   mergeError.value = null
@@ -321,9 +332,7 @@ async function onConfirm() {
 
     // Delete the duplicates
     await Promise.all(
-      toDelete
-        .filter((c) => c.href)
-        .map((c) => deleteContactEntry(c.href!, c.etag))
+      toDelete.filter((c) => c.href).map((c) => deleteContactEntry(c.href!, c.etag))
     )
 
     // Remove the merged group from the local list
@@ -336,8 +345,7 @@ async function onConfirm() {
     emit('merged')
     state.value = 'list'
   } catch (err) {
-    mergeError.value =
-      conflictMessage(err) ?? (err instanceof Error ? err.message : String(err))
+    mergeError.value = conflictMessage(err) ?? (err instanceof Error ? err.message : String(err))
   } finally {
     merging.value = false
   }

@@ -1,6 +1,5 @@
 <template>
   <div class="prm-notes">
-
     <!-- Composer: a note is the most frequent thing to add, so it is always
          one click away instead of hidden behind a dialog. -->
     <form class="prm-composer" @submit.prevent="submit">
@@ -40,7 +39,12 @@
     <p v-if="!notes.length" class="prm-empty">{{ $gettext('No notes yet.') }}</p>
 
     <ul v-else class="prm-list">
-      <li v-for="note in sorted" :key="note.id" class="prm-item" :class="{ 'prm-item--pinned': note.pinned }">
+      <li
+        v-for="note in sorted"
+        :key="note.id"
+        class="prm-item"
+        :class="{ 'prm-item--pinned': note.pinned }"
+      >
         <div class="prm-item-head">
           <oc-icon v-if="note.pinned" name="pushpin" size="small" class="prm-pin" />
           <span v-if="note.title" class="prm-item-title">{{ note.title }}</span>
@@ -59,7 +63,6 @@
         <p class="prm-item-body">{{ note.body }}</p>
       </li>
     </ul>
-
   </div>
 </template>
 

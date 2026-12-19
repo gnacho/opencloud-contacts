@@ -7,7 +7,9 @@ describe('mailtoHref', () => {
   })
 
   it('encodes characters that would add header fields or recipients', () => {
-    expect(mailtoHref('a@b.de?bcc=evil@x.de&body=hi')).toBe('mailto:a@b.de%3Fbcc%3Devil@x.de%26body%3Dhi')
+    expect(mailtoHref('a@b.de?bcc=evil@x.de&body=hi')).toBe(
+      'mailto:a@b.de%3Fbcc%3Devil@x.de%26body%3Dhi'
+    )
     expect(mailtoHref('a@b.de,evil@x.de')).toBe('mailto:a@b.de%2Cevil@x.de')
     expect(mailtoHref('a@b.de#x')).toBe('mailto:a@b.de%23x')
   })

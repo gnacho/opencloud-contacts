@@ -131,7 +131,10 @@ export interface PRMClient {
   updateReminder(id: number, input: ReminderInput): Promise<PRMReminder>
   deleteReminder(id: number): Promise<void>
   dismissReminder(id: number): Promise<PRMReminder>
-  upcomingReminders(book: string, opts?: { from?: number; until?: number; limit?: number }): Promise<PRMReminder[]>
+  upcomingReminders(
+    book: string,
+    opts?: { from?: number; until?: number; limit?: number }
+  ): Promise<PRMReminder[]>
 
   listActivities(book: string, contact: string): Promise<PRMActivity[]>
   createActivity(book: string, contact: string, input: ActivityInput): Promise<PRMActivity>
@@ -144,7 +147,12 @@ export interface PRMClient {
   deleteTask(id: number): Promise<void>
   openTasks(book: string, limit?: number): Promise<PRMTask[]>
 
-  timeline(book: string, contact: string, cursor?: TimelineCursor | null, limit?: number): Promise<TimelinePage>
+  timeline(
+    book: string,
+    contact: string,
+    cursor?: TimelineCursor | null,
+    limit?: number
+  ): Promise<TimelinePage>
   summary(book: string): Promise<BookSummary>
   contactSummary(book: string, contact: string): Promise<ContactSummary | null>
   contacts(book: string): Promise<string[]>
@@ -153,7 +161,8 @@ export interface PRMClient {
 export function createPRMClient(options: PRMClientOptions): PRMClient {
   // Resolved per call, not captured: a host that installs its own fetch after
   // the client was built would otherwise be bypassed for the rest of the session.
-  const doFetch: typeof fetch = options.fetchImpl ?? ((input, init) => globalThis.fetch(input, init))
+  const doFetch: typeof fetch =
+    options.fetchImpl ?? ((input, init) => globalThis.fetch(input, init))
   const base = `${options.origin.replace(/\/$/, '')}${PRM_BASE}`
 
   async function request<T>(method: string, path: string, query: string, body?: Body): Promise<T> {
@@ -185,7 +194,7 @@ export function createPRMClient(options: PRMClientOptions): PRMClient {
       throw new PRMRequestError(response.status, await errorMessage(response))
     }
     if (response.status === 204) return undefined as T
-    return await response.json() as T
+    return (await response.json()) as T
   }
 
   /** Error text of a rejected request, falling back to the status line. */
@@ -207,14 +216,11 @@ export function createPRMClient(options: PRMClientOptions): PRMClient {
   /** The five CRUD routes every collection shares. */
   function collection<T, I>(name: string) {
     return {
-      list: (book: string, contact: string) =>
-        request<T[]>('GET', name, scopeQuery(book, contact)),
+      list: (book: string, contact: string) => request<T[]>('GET', name, scopeQuery(book, contact)),
       create: (book: string, contact: string, input: I) =>
         request<T>('POST', name, scopeQuery(book, contact), input as Body),
-      update: (id: number, input: I) =>
-        request<T>('PUT', `${name}/${id}`, '', input as Body),
-      remove: (id: number) =>
-        request<void>('DELETE', `${name}/${id}`, '')
+      update: (id: number, input: I) => request<T>('PUT', `${name}/${id}`, '', input as Body),
+      remove: (id: number) => request<void>('DELETE', `${name}/${id}`, '')
     }
   }
 
@@ -239,14 +245,17 @@ export function createPRMClient(options: PRMClientOptions): PRMClient {
     createReminder: reminders.create,
     updateReminder: reminders.update,
     deleteReminder: reminders.remove,
-    dismissReminder: (id: number) =>
-      request<PRMReminder>('POST', `reminders/${id}/dismiss`, ''),
+    dismissReminder: (id: number) => request<PRMReminder>('POST', `reminders/${id}/dismiss`, ''),
     upcomingReminders: (book, opts = {}) =>
-      request<PRMReminder[]>('GET', 'reminders/upcoming', scopeQuery(book, undefined, {
-        from: opts.from,
-        until: opts.until,
-        limit: opts.limit
-      })),
+      request<PRMReminder[]>(
+        'GET',
+        'reminders/upcoming',
+        scopeQuery(book, undefined, {
+          from: opts.from,
+          until: opts.until,
+          limit: opts.limit
+        })
+      ),
 
     listActivities: activities.list,
     createActivity: activities.create,
@@ -261,10 +270,14 @@ export function createPRMClient(options: PRMClientOptions): PRMClient {
       request<PRMTask[]>('GET', 'tasks/open', scopeQuery(book, undefined, { limit })),
 
     timeline: (book, contact, cursor = null, limit) =>
-      request<TimelinePage>('GET', 'timeline', scopeQuery(book, contact, {
-        ...cursorParams(cursor),
-        limit
-      })),
+      request<TimelinePage>(
+        'GET',
+        'timeline',
+        scopeQuery(book, contact, {
+          ...cursorParams(cursor),
+          limit
+        })
+      ),
 
     summary: (book) => request<BookSummary>('GET', 'summary', scopeQuery(book)),
 

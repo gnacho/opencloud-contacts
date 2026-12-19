@@ -91,7 +91,8 @@ describe('every component tag resolves to the name it was imported under', () =>
       // The mirror image: an import no tag uses is dead weight that the bundler
       // strips, which is how a whole feature can vanish from a build.
       const unused = imports.filter(
-        (imported) => !tags.some((tag) => tag === imported || capitalize(camelize(tag)) === imported)
+        (imported) =>
+          !tags.some((tag) => tag === imported || capitalize(camelize(tag)) === imported)
       )
       expect(unused, `components imported but never used in ${name}`).toEqual([])
     })
