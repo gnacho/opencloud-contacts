@@ -386,6 +386,23 @@ export function useCardDAV() {
   }
 
   /**
+   * The address books, discovered if they are not known yet.
+   *
+   * Exposed for a screen that needs the collections without the contacts in
+   * them: the phone connection code carries the book paths, and loading every
+   * contact of every book to learn them is a listing nobody asked for. The
+   * result goes through the same store as the contact list, so the two cannot
+   * disagree about the set of books or about which one is the default.
+   */
+  async function listAddressBooks(): Promise<AddressBook[]> {
+    const known = addressBookStore.addressBooks.value
+    if (known.length) return [...known]
+    const books = await discoverAddressBooks(await getAppToken())
+    addressBookStore.setAddressBooks(books)
+    return books
+  }
+
+  /**
    * The book new contacts and imports go to: an explicitly passed href, the
    * remembered default, or - as a last resort - the first discovered book.
    */
@@ -947,6 +964,7 @@ export function useCardDAV() {
     deleteContactsBatch,
     moveContactsBatch,
     deleteAllContacts,
+    listAddressBooks,
     createAddressBook,
     renameAddressBook,
     deleteAddressBook,

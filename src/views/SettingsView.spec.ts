@@ -11,7 +11,18 @@ import { mountWithGettext, textsOf } from '../test-utils/mount'
  * web runtime.
  */
 vi.mock('@opencloud-eu/web-pkg', () => ({
-  useAuthStore: () => ({ accessToken: 'tok' })
+  useAuthStore: () => ({ accessToken: 'tok' }),
+  useUserStore: () => ({ user: { id: 'uuid', onPremisesSamAccountName: 'ada@example.org' } })
+}))
+
+// The phone pairing section is replaced by a marker component, and not left
+// running: it lists the account's app tokens on mount, and a child's requests
+// are made *before* the parent's, so the fake fetch would answer that listing
+// with the settings reply this file queued and then hand the settings request
+// whatever came next. It has its own spec; what matters here is that the
+// screen mounts it.
+vi.mock('../components/MobileLink.vue', () => ({
+  default: { name: 'MobileLink', render: (): null => null }
 }))
 
 const SettingsView = (await import('./SettingsView.vue')).default
@@ -275,6 +286,15 @@ describe('the language reminders arrive in', () => {
     const { wrapper } = await open([{ status: 200, body: { ntfy_topic: '', language: 'es' } }])
 
     expect(notice(wrapper)).toBeUndefined()
+  })
+
+  // Pairing a phone is about this account's credentials and not about the
+  // relationship module, so it is offered even where the module is absent -
+  // which is the condition that hides everything else on this screen.
+  it('offers to pair a phone even where the relationship module is not installed', async () => {
+    const { wrapper } = await open([{ status: 404 }])
+
+    expect(wrapper.findComponent({ name: 'MobileLink' }).exists()).toBe(true)
   })
 })
 

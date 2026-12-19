@@ -16,6 +16,7 @@ A CardDAV contacts web application for [OpenCloud](https://opencloud.eu) 8.x, bu
 - Find and merge duplicate contacts (single group or all at once)
 - Import contacts from Thunderbird CSV export
 - Fully integrated into the OpenCloud UI (left sidebar, app menu)
+- Pair the [phone app](https://github.com/gnacho/ocrm-mobile) by scanning a code, and cut it off again from the same screen
 - Optional relationship features: notes, important dates, reminders, logged interactions, tasks, relationships with a family tree, gifts, debts, pets, life events, a journal of the address book and a per-contact timeline (see below)
 
 ## Tech Stack
@@ -170,6 +171,44 @@ Nothing else is needed on this side: the app talks to the module with the
 OpenCloud Bearer token of the session, so there is no second login and no
 separate app token.
 
+## The phone app
+
+[ocrm-mobile](https://github.com/gnacho/ocrm-mobile) is an Android client for
+the same contacts and the same relationship state, built to work offline. It
+needs a server, a login, a credential and the address books to read, and typing
+four of those into a phone by hand is how one of them ends up wrong, so
+**Settings → Phone app** hands it all over at once, as a QR to scan or as text
+to paste:
+
+```
+ocrm1:<base64url of {"v":1,"server","user","token","books","expires"}>
+```
+
+The reader is `ConnectionCode.decode` in that client and the writer is
+[`src/utils/mobile-link.ts`](src/utils/mobile-link.ts) here. It refuses to build
+a code with a field missing, because the phone answers an incomplete one with
+"invalid code" and its user has no way to tell which part was dropped.
+
+Three things about it are worth knowing before handing one out:
+
+- **It is an account-wide app password.** Anybody who photographs the screen has
+  the account until the token is revoked, which is why the code is never
+  persisted here, is shown only while the screen is open, and can be revoked
+  from the same place it was created.
+- **The phone's token is its own.** A separate label (`ocrm-mobile`) and a one
+  year expiry, not the hourly `contacts-app` ones this app mints for CardDAV and
+  revokes when the tab closes: a background sync that stops at the hour is an
+  app that silently does nothing. Revoking a phone therefore cuts off that phone
+  and nothing else.
+- **The books travel as collection paths**, which is exactly the key the
+  relationship module stores state by. A code carrying a full URL, or a path
+  without its trailing slash, produces a phone whose every lookup misses in
+  silence rather than failing.
+
+Over plain `http://` the screen refuses to create one and says so. The phone
+rejects such a code anyway unless it is a debug build, and the only thing a
+silent one would achieve is sending the password in clear text first.
+
 ## CSV Import
 
 Supports Thunderbird address book exports (CSV, German column headers). To import:
@@ -210,14 +249,16 @@ src/
 │   ├── PRMBelongings.vue       # Belongings tab (three sections)
 │   ├── PRMGifts.vue            # Gifts and ideas
 │   ├── PRMDebts.vue            # Debts, with a balance per currency
-│   └── PRMPets.vue             # Pets
+│   ├── PRMPets.vue             # Pets
+│   └── MobileLink.vue          # Pairing the phone app (QR, code, revoking)
 ├── test-utils/
 │   └── mount.ts                # Mounts a component with the host's globals
 ├── composables/
 │   ├── useCardDAV.ts           # CardDAV communication
 │   ├── useContactStore.ts      # Shared reactive state
 │   ├── usePRM.ts               # Relationship state of one contact
-│   └── useJournal.ts           # Journal of an address book
+│   ├── useJournal.ts           # Journal of an address book
+│   └── useMobileLink.ts        # App tokens handed to the phone app
 └── utils/
     ├── vcard-parser.ts         # vCard 3/4 → Contact, keeping what it cannot model
     ├── vcard-builder.ts        # Contact → vCard 3.0, writing all of it back
@@ -228,7 +269,8 @@ src/
     ├── money.ts                # Minor units in, locale text out, no floats
     ├── relationship-labels.ts  # Wording for the relationship catalogue
     ├── relationship-tree.ts    # Deterministic layout of the family tree
-    └── species-labels.ts       # Wording for the pet species catalogue
+    ├── species-labels.ts       # Wording for the pet species catalogue
+    └── mobile-link.ts          # The `ocrm1:` connection code the phone reads
 ```
 
 ## What a save is allowed to change
