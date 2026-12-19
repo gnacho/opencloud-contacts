@@ -23,10 +23,21 @@ const push = vi.fn()
 const deleteContactEntry = vi.fn(() => Promise.resolve())
 const loadContacts = vi.fn(() => Promise.resolve())
 
+// The route, as the router would hand it over: `/contact/:uid` is declared by
+// this app, so `params.uid` is already parsed and decoded. The view used to
+// seed itself from `window.location.pathname` instead, which is why these
+// tests used to pick a contact by rewriting the address bar.
+const route = ref({ path: '/contacts/contact/g1', params: { uid: 'g1' } })
+
+/** Navigate, the way the router does: one route object, params and all. */
+function goTo(uid: string) {
+  route.value = { path: `/contacts/contact/${uid}`, params: { uid } }
+}
+
 vi.mock('@opencloud-eu/web-pkg', () => ({
-  // `route.value.path` is watched to keep the shown contact in step with
-  // browser navigation, so this has to be a ref.
-  useRoute: () => ref({ path: '/contacts/contact/g1' }),
+  // Watched to keep the shown contact in step with browser navigation, so this
+  // has to be a ref.
+  useRoute: () => route,
   useRouter: () => ({ push }),
   useUserStore: () => ({ user: { id: 'u-1' } })
 }))
@@ -69,11 +80,7 @@ beforeEach(() => {
   push.mockClear()
   deleteContactEntry.mockClear()
   deleteContactEntry.mockResolvedValue(undefined)
-  // The first uid comes from the address bar, not from the route object.
-  Object.defineProperty(window, 'location', {
-    value: new URL('http://localhost:3000/contacts/contact/g1') as unknown as Location,
-    writable: true
-  })
+  goTo('g1')
   store.setContacts([group, contact('a', { displayName: 'Ana' })])
   store.setNavigationList([])
 })
@@ -128,10 +135,7 @@ describe('ContactDetailView - deleting a group', () => {
 
 describe('ContactDetailView - deleting a contact', () => {
   beforeEach(() => {
-    Object.defineProperty(window, 'location', {
-      value: new URL('http://localhost:3000/contacts/contact/a') as unknown as Location,
-      writable: true
-    })
+    goTo('a')
   })
 
   it('keeps the wording it had, group text and all out of the way', async () => {
@@ -143,5 +147,67 @@ describe('ContactDetailView - deleting a contact', () => {
     expect(dialog.text()).toContain('Delete "Ana"?')
     // A person has no members, so the note must not follow the dialog around.
     expect(dialog.find('.group-delete-note').exists()).toBe(false)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Issue #59: which contact is on screen came from `window.location.pathname` on
+// the first render and from the router on every later one. Two sources for one
+// fact, and the address bar is the one that is stale inside a client-side
+// navigation.
+// ---------------------------------------------------------------------------
+
+describe('ContactDetailView - which contact it shows', () => {
+  it('takes the uid from the route parameter the router already parsed', () => {
+    goTo('a')
+    const wrapper = mountWithGettext(ContactDetailView)
+
+    expect(wrapper.text()).toContain('Ana')
+  })
+
+  it('follows a navigation that only the router knows about', async () => {
+    goTo('a')
+    const wrapper = mountWithGettext(ContactDetailView)
+    expect(wrapper.text()).toContain('Ana')
+
+    // No `window.location` anywhere: this is what a click on a related contact
+    // does, and the address bar of a jsdom test never changes for it.
+    goTo('g1')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('Friends')
+  })
+
+  it('still finds the uid in the path when the host hands over no parameter', () => {
+    // A route the host has not matched against this app's own records yet. The
+    // path is part of the same object, so this costs nothing and beats an
+    // empty page.
+    route.value = { path: '/contacts/contact/a', params: {} as { uid: string } }
+    const wrapper = mountWithGettext(ContactDetailView)
+
+    expect(wrapper.text()).toContain('Ana')
+  })
+
+  it('decodes a uid that had to be escaped in the path', () => {
+    store.setContacts([contact('urn:uuid:7f/1', { displayName: 'Escaped' })])
+    route.value = {
+      path: '/contacts/contact/urn%3Auuid%3A7f%2F1',
+      params: {} as { uid: string }
+    }
+    const wrapper = mountWithGettext(ContactDetailView)
+
+    expect(wrapper.text()).toContain('Escaped')
+  })
+
+  it('keeps the last contact on screen while navigating away to the list', async () => {
+    goTo('a')
+    const wrapper = mountWithGettext(ContactDetailView)
+
+    route.value = { path: '/contacts/list', params: {} as { uid: string } }
+    await wrapper.vm.$nextTick()
+
+    // Blanking the card mid-transition would flash an empty page on the way
+    // out, which is why this is a guarded ref and not a computed.
+    expect(wrapper.text()).toContain('Ana')
   })
 })

@@ -44,6 +44,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useGettext } from 'vue3-gettext'
+import { avatarStyle, initialsOf } from '../utils/avatar'
 
 const props = defineProps<{
   modelValue: string // data URI or empty
@@ -55,35 +56,9 @@ const emit = defineEmits<{ (e: 'update:modelValue', value: string): void }>()
 const { $gettext } = useGettext()
 const fileInput = ref<HTMLInputElement | null>(null)
 
-const palette = [
-  '#0063BE',
-  '#006F67',
-  '#9B4D00',
-  '#7B2D8B',
-  '#C31F39',
-  '#00647A',
-  '#4A6741',
-  '#7A4700',
-  '#2B5EA7',
-  '#8A3B6B'
-]
+const initials = computed(() => initialsOf(props.displayName))
 
-function stringToColor(str: string): string {
-  let hash = 0
-  for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash)
-  return palette[Math.abs(hash) % palette.length]
-}
-
-const initials = computed(() => {
-  const parts = props.displayName.trim().split(/\s+/)
-  if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
-  return props.displayName.slice(0, 2).toUpperCase()
-})
-
-const previewStyle = computed(() => {
-  if (props.modelValue) return {}
-  return { backgroundColor: stringToColor(props.displayName || '?') }
-})
+const previewStyle = computed(() => avatarStyle(props.modelValue, props.displayName))
 
 const uploadError = ref('')
 
