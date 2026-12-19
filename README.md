@@ -83,7 +83,13 @@ OpenCloud uses Bearer tokens (OAuth2/OIDC via Keycloak). Radicale only accepts H
 2. Exchanges it for an App Token via `POST /auth-app/tokens`
 3. Uses `Basic base64(username:app-token)` for all CardDAV requests
 
-The app token is cached in `localStorage` and refreshed automatically on auth errors.
+An app token is an account-wide app password, so it is **never persisted**. It
+is held in memory for the lifetime of the page, expires after an hour (renewed
+five minutes early so a long batch does not run into the expiry), and is dropped
+and replaced when a request comes back `401` or `403`. Closing the tab revokes
+it. A page reload simply obtains a new one, which is the point: nothing readable
+by another script on the origin is left behind. Tokens written to `localStorage`
+by older versions are revoked and removed on first use.
 
 ## Relationship features (optional)
 

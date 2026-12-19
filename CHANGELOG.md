@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- The README no longer claims app tokens are cached in `localStorage`. They are
+  held in memory only, expire after an hour, are dropped on `401`/`403` and are
+  revoked when the tab closes; tokens left in `localStorage` by older versions
+  are revoked and removed on first use. The code was already correct, the
+  documentation described an earlier design and did so as a security claim
 - The relationship panel is actually rendered. It was used as `<prm-panel>`
   while the import was called `PRMPanel`, and Vue resolves a kebab-case tag by
   camelising it, so it looked for `PrmPanel`, found nothing and rendered
