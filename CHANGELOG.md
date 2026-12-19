@@ -2,6 +2,33 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.11.0] - 2026-12-19
+
+### Added
+- Reminder delivery can be switched on from the app, in a Settings page of its
+  own. The server has been delivering due reminders over ntfy since ocapps
+  v0.1.24 - the part a browser tab cannot do, because a reminder falls due on a
+  day nobody has the app open - but it publishes to a topic stored per user,
+  with no instance-wide fallback, and nothing here ever set one. The feature
+  was deployed, working, and off for everybody
+- The topic field says what it is: on ntfy, knowing a topic is all it takes to
+  subscribe to it *and* to publish to it, so it is a password rather than a
+  name. There is a Generate button, its output avoids vowels and the 0/o and
+  1/l pairs because the string is copied into a phone by hand, and it does not
+  save on its own - a topic nobody has subscribed to yet delivers nowhere
+- A note, where delivery is turned on, that a notification carries only the
+  text written for the reminder. The server stores a vCard UID and holds no
+  credential to read the card, so there is no contact name to include
+
+### Fixed
+- Deleting a group asks first, and declining either dialog means the group and
+  its contacts stay
+- A CardDAV failure says what it means instead of showing the request that
+  failed
+- Counted strings ask gettext for the plural rather than printing "(s)"
+- Destructive actions look destructive, without relying on a prop the design
+  system does not have
+
 ## [0.10.0] - 2026-12-19
 
 ### Added
