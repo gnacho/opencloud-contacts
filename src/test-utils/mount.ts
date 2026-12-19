@@ -1,3 +1,7 @@
+/* eslint-disable vue/one-component-per-file, vue/component-definition-name-casing --
+ * This file is the stub registry for the host's design system, so defining
+ * several components in it is the point. The names have to be the kebab-case
+ * tags the templates use (`oc-modal`), because that is what Vue resolves. */
 import { enableAutoUnmount, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach } from 'vitest'
 import { defineComponent, h, type Component } from 'vue'
@@ -41,7 +45,111 @@ const stubs: Record<string, Component> = {
   // whatever the component was meant to show from every assertion.
   'oc-search-bar': passthrough('input', 'oc-search-bar'),
   'oc-info-drop': passthrough('div', 'oc-info-drop'),
-  'oc-modal': passthrough('div', 'oc-modal')
+  'oc-modal': ocModalStub()
+}
+
+/**
+ * `oc-modal` is the root element of every dialog in this app, so a stub that
+ * only renders the default slot makes a dialog test prove nothing about the
+ * part the user actually operates: the title and the two action buttons live
+ * in the component, not in the slot.
+ *
+ * This one mirrors the real OcModal of `@opencloud-eu/web-pkg` v8.3.0, which
+ * is the version in `package.json`, read from
+ * `packages/design-system/src/components/OcModal/OcModal.vue` at tag v8.3.0:
+ *
+ * - the title is an `<h2>` and the dialog is `role="dialog"` labelled by it;
+ * - the header always carries a close button whose accessible name is the
+ *   translated "Cancel", and it emits `cancel`;
+ * - the footer shows the confirm button, labelled `buttonConfirmText` and
+ *   defaulting to "Confirm", disabled by `buttonConfirmDisabled`;
+ * - the footer shows a second, textual Cancel button **only** when
+ *   `showCancelAction` is set. That default is why a dialog that passes a
+ *   cancel label and nothing else gets no textual Cancel at all.
+ *
+ * Deliberately not modelled: the focus trap, the spinner delay and the
+ * built-in input. No dialog here uses `has-input`, and a fake focus trap would
+ * assert the stub rather than the app.
+ */
+function ocModalStub(): Component {
+  return defineComponent({
+    name: 'oc-modal',
+    props: {
+      title: { type: String, default: '' },
+      buttonConfirmText: { type: String, default: 'Confirm' },
+      buttonConfirmDisabled: { type: Boolean, default: false },
+      showCancelAction: { type: Boolean, default: false },
+      hideActions: { type: Boolean, default: false },
+      hideConfirmButton: { type: Boolean, default: false },
+      hideCancelButton: { type: Boolean, default: false },
+      elementClass: { type: String, default: '' }
+    },
+    emits: ['cancel', 'confirm'],
+    setup(props, { slots, emit }) {
+      return () => {
+        const header = [h('h2', { class: 'oc-modal-title-text' }, props.title)]
+        if (!props.hideCancelButton) {
+          header.push(
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'oc-modal-title-actions-cancel',
+                'aria-label': 'Cancel',
+                onClick: () => emit('cancel')
+              },
+              '×'
+            )
+          )
+        }
+
+        const actions = []
+        if (!props.hideActions) {
+          if (props.showCancelAction) {
+            actions.push(
+              h(
+                'button',
+                {
+                  type: 'button',
+                  class: 'oc-modal-body-actions-cancel',
+                  onClick: () => emit('cancel')
+                },
+                'Cancel'
+              )
+            )
+          }
+          if (!props.hideConfirmButton) {
+            actions.push(
+              h(
+                'button',
+                {
+                  type: 'button',
+                  class: 'oc-modal-body-actions-confirm',
+                  disabled: props.buttonConfirmDisabled,
+                  // The real component refuses to emit while disabled, rather
+                  // than relying on the browser swallowing the click.
+                  onClick: () => {
+                    if (!props.buttonConfirmDisabled) emit('confirm')
+                  }
+                },
+                props.buttonConfirmText
+              )
+            )
+          }
+        }
+
+        return h('div', { class: ['oc-modal', props.elementClass], role: 'dialog' }, [
+          h('div', { class: 'oc-modal-title' }, header),
+          // The real component renders the `content` slot, not the default
+          // one, and every dialog in this app passes `<template #content>`.
+          // A stub that only rendered the default slot would show an empty
+          // body and let a test assert nothing while looking green.
+          h('div', { class: 'oc-modal-body' }, (slots.content ?? slots.default)?.()),
+          h('div', { class: 'oc-modal-body-actions' }, actions)
+        ])
+      }
+    }
+  })
 }
 
 export type Language = 'en' | 'es'
