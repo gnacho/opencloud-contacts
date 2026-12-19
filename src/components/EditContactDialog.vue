@@ -352,6 +352,9 @@ const form = reactive({
 // saved into the OTHER contact's href. Close instead — the edit no longer
 // matches what is on screen.
 const openedUid = props.contact.uid
+
+/** Whether the form had a picture to show when it opened. See `save`. */
+const openedWithPhoto = Boolean(props.contact.photoUrl)
 watch(
   () => props.contact.uid,
   (uid) => {
@@ -393,8 +396,12 @@ async function save() {
   }
 
   // Taking the picture off has to take the preserved ones with it, or the one
-  // the app never showed becomes the one it shows next.
-  const toSave = updated.photoUrl ? updated : withoutPhotos(updated)
+  // the app never showed becomes the one it shows next. But an empty field is
+  // only a removal when there was something in it to remove: a photo the
+  // parser declines to model (a URL, a second one, base64 it could not read)
+  // leaves the field empty from the start, so treating that as a removal made
+  // the save delete a picture the user was never shown and never touched.
+  const toSave = updated.photoUrl || !openedWithPhoto ? updated : withoutPhotos(updated)
 
   try {
     // Belt-and-suspenders: the uid watcher closes the dialog when the route

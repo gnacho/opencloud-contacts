@@ -20,9 +20,13 @@ vi.mock('../composables/useCardDAV', () => ({
   useCardDAV: () => ({ updateContact, loadContacts, ContactConflictError })
 }))
 
+/** The list the dialog looks itself up in to write the save back. A test that
+ *  needs the contact to be in it puts it here. */
+const storeContacts = { value: [] as Contact[] }
+
 vi.mock('../composables/useContactStore', () => ({
   useContactStore: () => ({
-    contacts: { value: [] as Contact[] },
+    contacts: storeContacts,
     knownGroups: { value: [] as string[] },
     setContacts
   })
@@ -58,6 +62,7 @@ beforeEach(() => {
   updateContact.mockResolvedValue('"new-etag"')
   loadContacts.mockClear()
   setContacts.mockClear()
+  storeContacts.value = []
 })
 
 describe('EditContactDialog', () => {
@@ -133,6 +138,76 @@ describe('EditContactDialog', () => {
 
     expect(wrapper.emitted('close')).toHaveLength(1)
     expect(updateContact).not.toHaveBeenCalled()
+  })
+
+  it('keeps a photo it never displayed when the contact is saved untouched', async () => {
+    // A photo the parser declines to model - a URL, a second one, base64 it
+    // cannot read - is preserved as a raw line and never reaches the picture
+    // field, which therefore opens empty. Opening such a contact and pressing
+    // Save is not an edit, and used to delete the photo.
+    const wrapper = mountWithGettext(EditContactDialog, {
+      contact: contact({
+        photoUrl: undefined,
+        unrecognized: ['PHOTO;VALUE=URI:https://example.com/face.jpg']
+      })
+    })
+
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    const [, vcard] = updateContact.mock.calls[0] as unknown as [string, string, string]
+    expect(vcard).toContain('PHOTO;VALUE=URI:https://example.com/face.jpg')
+  })
+
+  it('takes the preserved photos along when the displayed one is removed', async () => {
+    // Here the empty field is a removal: the user saw a picture and cleared
+    // it, so a hidden one left behind would put a different face on the
+    // contact at the next read.
+    const wrapper = mountWithGettext(EditContactDialog, {
+      contact: contact({
+        photoUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+        unrecognized: ['PHOTO;VALUE=URI:https://example.com/face.jpg']
+      })
+    })
+
+    await wrapper.findComponent({ name: 'avatar-upload' }).vm.$emit('update:modelValue', '')
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    const [, vcard] = updateContact.mock.calls[0] as unknown as [string, string, string]
+    expect(vcard).not.toContain('PHOTO')
+  })
+
+  it('cannot be saved twice by pressing the button again', async () => {
+    let release: () => void = () => {}
+    updateContact.mockImplementationOnce(
+      () => new Promise<string>((resolve) => (release = () => resolve('"new-etag"')))
+    )
+    const wrapper = mountWithGettext(EditContactDialog, { contact: contact() })
+    const confirm = () => wrapper.find('.oc-modal-body-actions-confirm')
+
+    await confirm().trigger('click')
+    await vi.waitUntil(() => confirm().attributes('disabled') !== undefined, { timeout: 2000 })
+    await confirm().trigger('click')
+
+    // Two PUTs of the same card race each other, and the second carries an
+    // etag the first has already replaced.
+    expect(updateContact).toHaveBeenCalledTimes(1)
+    release()
+  })
+
+  it('stores the etag the save returned, not the one it sent', async () => {
+    const stored = contact()
+    storeContacts.value = [stored]
+    const wrapper = mountWithGettext(EditContactDialog, { contact: stored })
+
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await vi.waitUntil(() => setContacts.mock.calls.length > 0, { timeout: 2000 })
+
+    // Keeping the old etag makes the next save of the same contact fail with a
+    // 412 the user cannot explain, having changed nothing in between.
+    const list = setContacts.mock.calls[0][0] as Contact[]
+    expect(list.find((c) => c.uid === 'u-1')?.etag).toBe('"new-etag"')
   })
 
   it('names every field it labels', () => {
