@@ -526,8 +526,19 @@ export function parseCardDAVReport(
  * Uses regex (same approach as parseCardDAVReport) to handle namespace prefixes
  * like <d:response>, <d:href>, <card:addressbook> reliably.
  */
-export function parseAddressBookPropfind(xmlText: string): string[] {
-  const hrefs: string[] = []
+/**
+ * An address book as a PROPFIND describes it: where it lives and what it is
+ * called. The two are independent, which is the whole point: the href is the
+ * collection path and does not move, the display name is a property a rename
+ * changes.
+ */
+export interface AddressBookEntry {
+  href: string
+  displayName?: string
+}
+
+export function parseAddressBookPropfind(xmlText: string): AddressBookEntry[] {
+  const books: AddressBookEntry[] = []
 
   const responseRegex = /<[^:>]*:?response[^>]*>([\s\S]*?)<\/[^:>]*:?response>/gi
   let responseMatch: RegExpExecArray | null
@@ -540,8 +551,30 @@ export function parseAddressBookPropfind(xmlText: string): string[] {
 
     const hrefMatch = /<[^:>]*:?href[^>]*>([\s\S]*?)<\/[^:>]*:?href>/i.exec(block)
     const href = hrefMatch ? hrefMatch[1].trim() : ''
-    if (href) hrefs.push(href)
+    if (!href) continue
+
+    // The PROPFIND has always asked for displayname; it used to be parsed and
+    // dropped. It is the only thing that follows a rename, since a DAV rename
+    // is a PROPPATCH of displayname and leaves the collection path alone.
+    const nameMatch = /<[^:>]*:?displayname[^>]*>([\s\S]*?)<\/[^:>]*:?displayname>/i.exec(block)
+    const displayName = nameMatch ? unescapeXml(nameMatch[1].trim()) : ''
+
+    books.push(displayName ? { href, displayName } : { href })
   }
 
-  return hrefs
+  return books
+}
+
+/**
+ * The five entities an XML document can carry without a DTD. A display name
+ * with an ampersand in it arrives escaped, and putting the raw text on screen
+ * would show the user "Family &amp; friends".
+ */
+function unescapeXml(text: string): string {
+  return text
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&')
 }

@@ -92,6 +92,21 @@ export function bookFromHref(href: string | undefined): string {
   return path.slice(0, cut + 1)
 }
 
+/**
+ * The scope key of an address book from the book's own URL, the counterpart of
+ * bookFromHref for a collection rather than a contact.
+ *
+ * Both have to agree exactly or a lookup by book silently misses: a server is
+ * free to serve a collection href without a trailing slash, while every
+ * contact inside it yields a key that ends in one.
+ */
+export function collectionPathOf(url: string | undefined): string {
+  if (!url) return ''
+  const path = url.startsWith('http') ? safePathname(url) : url
+  if (!path || path === '/') return ''
+  return path.endsWith('/') ? path : `${path}/`
+}
+
 function safePathname(url: string): string {
   try {
     return new URL(url).pathname

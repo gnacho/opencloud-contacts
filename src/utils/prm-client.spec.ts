@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   bookFromHref,
+  collectionPathOf,
   createPRMClient,
   cursorParams,
   PRMRequestError,
@@ -72,6 +73,36 @@ describe('bookFromHref', () => {
     expect(bookFromHref('abc.vcf')).toBe('')
     expect(bookFromHref('/abc.vcf')).toBe('')
     expect(bookFromHref('http://[bad')).toBe('')
+  })
+})
+
+describe('collectionPathOf', () => {
+  it('agrees with bookFromHref for the same collection', () => {
+    // This is the whole reason the function exists. The PRM scope key of a
+    // contact comes from its own href; the name of a book comes from the
+    // book's URL. If the two disagree by so much as a trailing slash, every
+    // lookup by book misses and the panel comes back empty.
+    const book = 'https://cloud.example.com/carddav/u-1/contacts/'
+    expect(collectionPathOf(book)).toBe(bookFromHref(`${book}abc.vcf`))
+  })
+
+  it('adds the trailing slash a server may omit', () => {
+    // A collection href without a trailing slash is legal, and plenty of
+    // servers send one.
+    expect(collectionPathOf('https://cloud.example.com/carddav/u-1/contacts')).toBe(
+      '/carddav/u-1/contacts/'
+    )
+  })
+
+  it('accepts a path as well as an absolute URL', () => {
+    expect(collectionPathOf('/carddav/u-1/contacts/')).toBe('/carddav/u-1/contacts/')
+  })
+
+  it('has no key for nothing, or for the root', () => {
+    expect(collectionPathOf(undefined)).toBe('')
+    expect(collectionPathOf('')).toBe('')
+    expect(collectionPathOf('/')).toBe('')
+    expect(collectionPathOf('http://[bad')).toBe('')
   })
 })
 

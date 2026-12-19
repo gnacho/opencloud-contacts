@@ -107,12 +107,13 @@ import { useContactStore } from '../composables/useContactStore'
 import { useCardDAV } from '../composables/useCardDAV'
 import { useJournal } from '../composables/useJournal'
 import { bookFromHref } from '../utils/prm-client'
+import { bookLabel } from '../utils/book-label'
 import { APP_ID } from '../config'
 
 const { $gettext } = useGettext()
 const router = useRouter()
 const { contacts } = useContactStore()
-const { loadContacts } = useCardDAV()
+const { loadContacts, bookNames } = useCardDAV()
 const journal = useJournal()
 
 const book = ref('')
@@ -138,10 +139,7 @@ const books = computed(() => {
 })
 
 function labelOf(path: string): string {
-  // The last non-empty segment of the collection path, which is the name the
-  // server gave the book.
-  const parts = path.split('/').filter(Boolean)
-  return decodeURIComponent(parts[parts.length - 1] ?? path)
+  return bookLabel(path, bookNames.value)
 }
 
 /** Only the contacts of the book in view: a mention is scoped to it. */

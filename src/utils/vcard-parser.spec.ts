@@ -580,6 +580,91 @@ describe('parseAddressBookPropfind', () => {
       </d:multistatus>`
 
     const result = parseAddressBookPropfind(xml)
-    expect(result).toEqual(['/carddav/users/frank/contacts/'])
+    expect(result).toEqual([{ href: '/carddav/users/frank/contacts/' }])
+  })
+
+  it('keeps the display name the server reports', () => {
+    // Verbatim from davcloud, which is the server this app is deployed
+    // against: the rename it implements is a PROPPATCH of DAV:displayname,
+    // and the collection path never moves. So the display name is the only
+    // thing that follows a rename, and dropping it meant the UI went on
+    // labelling a book with a name the user had already changed.
+    const xml = `
+      <d:multistatus xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav">
+        <d:response>
+          <d:href>/carddav/u-1/def-addressbook/</d:href>
+          <d:propstat>
+            <d:prop>
+              <d:displayname>Family &amp; friends</d:displayname>
+              <d:resourcetype><d:collection/><card:addressbook/></d:resourcetype>
+            </d:prop>
+          </d:propstat>
+        </d:response>
+      </d:multistatus>`
+
+    expect(parseAddressBookPropfind(xml)).toEqual([
+      { href: '/carddav/u-1/def-addressbook/', displayName: 'Family & friends' }
+    ])
+  })
+
+  it('reports no display name when the collection has none', () => {
+    // A book with no displayname set is normal, and must be distinguishable
+    // from one named the empty string: the caller falls back to the last path
+    // segment only in the first case.
+    const xml = `
+      <d:multistatus xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav">
+        <d:response>
+          <d:href>/carddav/u-1/contacts/</d:href>
+          <d:propstat>
+            <d:prop>
+              <d:displayname/>
+              <d:resourcetype><d:collection/><card:addressbook/></d:resourcetype>
+            </d:prop>
+          </d:propstat>
+        </d:response>
+      </d:multistatus>`
+
+    expect(parseAddressBookPropfind(xml)).toEqual([{ href: '/carddav/u-1/contacts/' }])
+  })
+
+  it('does not take the display name of a sibling collection', () => {
+    // The display name has to come from inside the same response block as the
+    // href. A regex run over the whole document would pair the first name it
+    // found with every book.
+    const xml = `
+      <d:multistatus xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav">
+        <d:response>
+          <d:href>/carddav/u-1/</d:href>
+          <d:propstat>
+            <d:prop>
+              <d:displayname>frank</d:displayname>
+              <d:resourcetype><d:collection/></d:resourcetype>
+            </d:prop>
+          </d:propstat>
+        </d:response>
+        <d:response>
+          <d:href>/carddav/u-1/work/</d:href>
+          <d:propstat>
+            <d:prop>
+              <d:displayname>Work</d:displayname>
+              <d:resourcetype><d:collection/><card:addressbook/></d:resourcetype>
+            </d:prop>
+          </d:propstat>
+        </d:response>
+        <d:response>
+          <d:href>/carddav/u-1/private/</d:href>
+          <d:propstat>
+            <d:prop>
+              <d:displayname>Private</d:displayname>
+              <d:resourcetype><d:collection/><card:addressbook/></d:resourcetype>
+            </d:prop>
+          </d:propstat>
+        </d:response>
+      </d:multistatus>`
+
+    expect(parseAddressBookPropfind(xml)).toEqual([
+      { href: '/carddav/u-1/work/', displayName: 'Work' },
+      { href: '/carddav/u-1/private/', displayName: 'Private' }
+    ])
   })
 })
