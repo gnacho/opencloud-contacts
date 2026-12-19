@@ -40,6 +40,12 @@ export function useVirtualRows(options: {
   viewport: Ref<HTMLElement | null>
   /** When false, the whole list is rendered and nothing is observed. */
   enabled: Ref<boolean>
+  /**
+   * Called before each reading of the viewport, for callers whose row height or
+   * row contents depend on how wide it is - a grid of cards fits a different
+   * number per row at a different width, so both of those change with it.
+   */
+  onRead?: () => void
 }): VirtualRows {
   const scrollTop = ref(0)
   const viewportHeight = ref(0)
@@ -74,6 +80,7 @@ export function useVirtualRows(options: {
   function readViewport() {
     const el = options.viewport.value
     if (!el) return
+    options.onRead?.()
     scrollTop.value = el.scrollTop
     viewportHeight.value = el.clientHeight
   }
