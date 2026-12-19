@@ -1,7 +1,6 @@
 <template>
   <oc-modal
     :title="$gettext('Address books')"
-    :button-cancel-text="$gettext('Close')"
     :button-confirm-text="$gettext('Close')"
     @cancel="onClose"
     @confirm="onClose"

@@ -56,6 +56,7 @@
     "Bird": "Pájaro",
     "Birthday": "Cumpleaños",
     "Born": "Nacimiento",
+    "Close": "Cerrar",
     "born %{date}": "nació el %{date}",
     "Bought a home": "Compró una casa",
     "Breed": "Raza",

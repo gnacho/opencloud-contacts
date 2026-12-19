@@ -43,7 +43,13 @@ vi.mock('../composables/useCardDAV', async () => {
       loadContacts,
       updateContactsBatch: vi.fn(() => Promise.resolve([])),
       deleteAllContacts: vi.fn(),
-      discardAppTokens: vi.fn()
+      discardAppTokens: vi.fn(),
+      // The view renders an address-book picker from these, so they have to be
+      // real refs here too: reading `.length` off an undefined is what the
+      // template does otherwise, and every test in this file dies at mount.
+      addressBooks: ref<{ href: string; displayName: string }[]>([]),
+      defaultBook: ref<{ href: string; displayName: string } | null>(null),
+      setDefaultBook: vi.fn()
     })
   }
 })
