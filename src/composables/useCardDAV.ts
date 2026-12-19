@@ -1,6 +1,7 @@
 import { ref, readonly } from 'vue'
 import { useAuthStore, useUserStore } from '@opencloud-eu/web-pkg'
 import { parseVCard, parseCardDAVReport, parseAddressBookPropfind } from '../utils/vcard-parser'
+import { collectionPathOf } from '../utils/prm-client'
 import { dedupeContacts } from '../utils/contact-dedup'
 import { contactHref, isSafeCardDAVPath } from '../utils/carddav-url'
 import { useContactStore } from './useContactStore'
@@ -17,6 +18,13 @@ export class ContactConflictError extends Error {
     super(`Contact changed on the server: ${href} (412 Precondition Failed)`)
     this.name = 'ContactConflictError'
   }
+}
+
+/** An address book as discovery found it: its URL, and the name the server
+ *  gives it, which is absent when the book has no displayname set. */
+interface DiscoveredBook {
+  url: string
+  displayName?: string
 }
 
 const PROPFIND_BODY = `<?xml version="1.0" encoding="utf-8" ?>
@@ -105,6 +113,16 @@ function migrateLegacyTokens(userId: string, bearerToken: string): void {
 // Module-level counter so concurrent loadContacts() calls across any component
 // instance can detect stale writes. Incremented at the start of every load;
 // only the latest invocation is allowed to commit results to the store.
+/**
+ * Display name of each address book, keyed by its collection path.
+ *
+ * Module level, like the token cache, because the refs returned by this
+ * composable are created per call: the view that loads the contacts and the
+ * view that needs to name a book are not the same instance, and a per-instance
+ * map would be empty in the one that only reads.
+ */
+const bookNames = ref<Record<string, string>>({})
+
 let loadEpoch = 0
 
 // In-flight token requests keyed by userId — prevents two concurrent callers
@@ -273,7 +291,7 @@ export function useCardDAV() {
     return resolved
   }
 
-  async function discoverAddressBooks(appToken: string): Promise<string[]> {
+  async function discoverAddressBooks(appToken: string): Promise<DiscoveredBook[]> {
     const url = getUserPath()
     const response = await fetch(url, {
       method: 'PROPFIND',
@@ -289,9 +307,15 @@ export function useCardDAV() {
     const xml = await response.text()
     const books = parseAddressBookPropfind(xml)
 
-    if (books.length === 0) return [url]
+    // A server that reports no address book still has to be usable: the user
+    // path itself is treated as the one collection, which is what Radicale's
+    // flat layout looks like before any book exists.
+    if (books.length === 0) return [{ url }]
 
-    return books.map((href) => resolveCardDAVUrl(href))
+    return books.map((book) => ({
+      url: resolveCardDAVUrl(book.href),
+      displayName: book.displayName
+    }))
   }
 
   async function fetchContactsFromBook(bookUrl: string, appToken: string): Promise<Contact[]> {
@@ -336,12 +360,24 @@ export function useCardDAV() {
       const addressBooks = await discoverAddressBooks(appToken)
       const allContacts: Contact[] = []
 
-      for (const bookUrl of addressBooks) {
-        const bookContacts = await fetchContactsFromBook(bookUrl, appToken)
+      for (const book of addressBooks) {
+        const bookContacts = await fetchContactsFromBook(book.url, appToken)
         allContacts.push(...bookContacts)
       }
 
       if (epoch !== loadEpoch) return // stale — a newer load has started
+
+      // Kept so the UI can name a book the way the server names it. Without
+      // this the only name on hand is the collection path, which a rename does
+      // not touch: a renamed book went on being labelled with its old name.
+      // After the staleness check, like the contacts: a superseded load must
+      // not leave its names behind either.
+      const names: Record<string, string> = {}
+      for (const book of addressBooks) {
+        const key = collectionPathOf(book.url)
+        if (key && book.displayName) names[key] = book.displayName
+      }
+      bookNames.value = names
 
       const deduped = dedupeContacts(allContacts)
       contacts.value = deduped
@@ -383,7 +419,7 @@ export function useCardDAV() {
     const addressBooks = await discoverAddressBooks(appToken)
     const allHrefs: string[] = []
 
-    for (const bookUrl of addressBooks) {
+    for (const { url: bookUrl } of addressBooks) {
       // Use PROPFIND (not REPORT) so we get ALL hrefs regardless of vCard validity.
       // parseCardDAVReport filters on BEGIN:VCARD content and would miss broken entries.
       const response = await fetch(bookUrl, {
@@ -437,7 +473,7 @@ export function useCardDAV() {
     const addressBooks = await discoverAddressBooks(appToken)
     if (!addressBooks.length) throw new Error('No address book found')
 
-    const bookUrl = addressBooks[0]
+    const bookUrl = addressBooks[0].url
     const url = contactHref(bookUrl, uid)
 
     const response = await fetch(url, {
@@ -470,7 +506,7 @@ export function useCardDAV() {
     const addressBooks = await discoverAddressBooks(appToken)
     if (!addressBooks.length) throw new Error('No address book found')
 
-    const bookUrl = addressBooks[0]
+    const bookUrl = addressBooks[0].url
     const results: { uid: string; href: string; error?: string }[] = new Array(items.length)
     let completed = 0
 
@@ -607,6 +643,7 @@ export function useCardDAV() {
 
   return {
     contacts: readonly(contacts),
+    bookNames: readonly(bookNames),
     loading: readonly(loading),
     error: readonly(error),
     ContactConflictError,
