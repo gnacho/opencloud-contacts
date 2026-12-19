@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   bookFromHref,
+  isValidNtfyTopic,
+  suggestNtfyTopic,
   collectionPathOf,
   createPRMClient,
   cursorParams,
@@ -402,5 +404,118 @@ describe('belongings', () => {
 
     expect(species).toEqual([{ slug: 'cat' }])
     expect(calls[0].url).toBe('https://cloud.example.com/index.php/apps/prm/api/v1/pet-species')
+  })
+})
+
+describe('isValidNtfyTopic', () => {
+  it('accepts what ntfy accepts', () => {
+    expect(isValidNtfyTopic('prm-abc123')).toBe(true)
+    expect(isValidNtfyTopic('A_b-9')).toBe(true)
+    expect(isValidNtfyTopic('x'.repeat(64))).toBe(true)
+  })
+
+  it('accepts the empty string, which is how delivery is turned off', () => {
+    // Not a separate "disabled" flag: clearing the field is what the backend
+    // reads as off, so rejecting empty would make it impossible to stop.
+    expect(isValidNtfyTopic('')).toBe(true)
+  })
+
+  it('rejects what the server would reject, before the round trip', () => {
+    expect(isValidNtfyTopic('x'.repeat(65))).toBe(false)
+    expect(isValidNtfyTopic('has space')).toBe(false)
+    expect(isValidNtfyTopic('slash/es')).toBe(false)
+    expect(isValidNtfyTopic('acentuado-ñ')).toBe(false)
+    // A topic goes into a URL path, so these matter beyond mere validation.
+    expect(isValidNtfyTopic('../escape')).toBe(false)
+    expect(isValidNtfyTopic('a?b')).toBe(false)
+  })
+})
+
+describe('suggestNtfyTopic', () => {
+  it('suggests something nobody is going to guess, and that ntfy accepts', () => {
+    const topic = suggestNtfyTopic()
+    expect(isValidNtfyTopic(topic)).toBe(true)
+    expect(topic.startsWith('prm-')).toBe(true)
+    expect(topic.length).toBe(20)
+  })
+
+  it('does not repeat itself', () => {
+    const many = new Set(Array.from({ length: 50 }, () => suggestNtfyTopic()))
+    expect(many.size).toBe(50)
+  })
+
+  it('avoids characters that are misread when typed into a phone', () => {
+    // The user copies this to another device by hand, so 0/o and 1/l are a
+    // support request waiting to happen.
+    //
+    // Every position of the alphabet is probed, not one: filling the bytes
+    // with a single value only ever reaches the same letter, so a mutant that
+    // restored the full a-z0-9 alphabet survived this assertion while the test
+    // still looked like it was about look-alikes.
+    const walked = [0, 16, 32].map((offset) =>
+      suggestNtfyTopic(
+        (n) => new Uint8Array(Array.from({ length: n }, (_, i) => i + offset))
+      ).slice(4)
+    )
+    const seen = new Set(walked.join(''))
+    expect(seen.size).toBeGreaterThanOrEqual(28)
+    for (const char of seen) expect(char).not.toMatch(/[01lo]/)
+    // Vowels too: a random string that spells something is a string somebody
+    // will decide is memorable and reuse.
+    expect(walked.join('')).not.toMatch(/[aeiu]/)
+  })
+
+  it('draws from the source it was given, so randomness is testable', () => {
+    const first = suggestNtfyTopic((n) => new Uint8Array(n).fill(0))
+    const second = suggestNtfyTopic((n) => new Uint8Array(n).fill(0))
+    expect(first).toBe(second)
+  })
+})
+
+describe('settings', () => {
+  it('reads the per-user settings without a book scope', () => {
+    // Deliberately unscoped: the topic belongs to the person, not to one of
+    // their address books, which is why there is no ?book= here.
+    const { prm, calls } = client([{ status: 200, body: { ntfy_topic: 'prm-xyz' } }])
+    return prm.settings().then((out) => {
+      expect(out).toEqual({ ntfy_topic: 'prm-xyz' })
+      expect(calls[0].url).toBe('https://cloud.example.com/index.php/apps/prm/api/v1/settings')
+      expect(calls[0].method).toBe('GET')
+    })
+  })
+
+  it('treats an unset topic as an empty string rather than an error', () => {
+    const { prm } = client([{ status: 200, body: { ntfy_topic: '' } }])
+    return prm.settings().then((out) => expect(out.ntfy_topic).toBe(''))
+  })
+
+  it('saves with PUT and sends the topic as the body', () => {
+    const { prm, calls } = client([{ status: 200, body: { ntfy_topic: 'prm-xyz' } }])
+    return prm.saveSettings({ ntfy_topic: 'prm-xyz' }).then(() => {
+      expect(calls[0].method).toBe('PUT')
+      expect(calls[0].body).toBe(JSON.stringify({ ntfy_topic: 'prm-xyz' }))
+      expect(calls[0].headers['Content-Type']).toBe('application/json')
+    })
+  })
+
+  it('sends an empty topic as an empty topic, not as an omitted field', () => {
+    // An omitted field would leave the stored topic untouched, so clearing the
+    // box would look like it worked and change nothing.
+    const { prm, calls } = client([{ status: 200, body: { ntfy_topic: '' } }])
+    return prm.saveSettings({ ntfy_topic: '' }).then(() => {
+      expect(calls[0].body).toBe(JSON.stringify({ ntfy_topic: '' }))
+    })
+  })
+
+  it('reports a rejected topic as a request error, not as prm being down', () => {
+    const { prm } = client([{ status: 400, text: 'invalid topic' }])
+    return expect(prm.saveSettings({ ntfy_topic: 'no good' })).rejects.toBeInstanceOf(
+      PRMRequestError
+    )
+  })
+
+  it('reports the module being off as unavailable, so the view can hide itself', () => {
+    const { prm } = client([{ status: 404 }])
+    return expect(prm.settings()).rejects.toBeInstanceOf(PRMUnavailableError)
   })
 })
