@@ -1,7 +1,14 @@
 <template>
-  <div class="contacts-cards" role="group" :aria-label="$gettext('Contacts')">
+  <div ref="viewport" class="contacts-cards" role="group" :aria-label="$gettext('Contacts')">
+    <div
+      v-if="padTop > 0"
+      class="grid-spacer"
+      aria-hidden="true"
+      :style="{ height: `${padTop}px` }"
+    />
+
     <article
-      v-for="contact in contacts"
+      v-for="contact in cards"
       :key="contact.uid"
       class="contact-card"
       role="button"
@@ -43,6 +50,13 @@
 
       <contact-category-chips :categories="contact.categories" class="card-categories" />
     </article>
+
+    <div
+      v-if="padBottom > 0"
+      class="grid-spacer"
+      aria-hidden="true"
+      :style="{ height: `${padBottom}px` }"
+    />
   </div>
 </template>
 
@@ -60,16 +74,38 @@
  *
  * Selection is passed in as a `Set` rather than an array: an array meant an
  * `includes` per card per render, which is the list length squared.
+ *
+ * A long book renders a window of cards rather than all of them, the same way
+ * the table does; see `VIRTUALISE_ABOVE`.
  */
+import { computed, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import type { Contact } from '../types/contact'
+import { useVirtualRows } from '../composables/useVirtualRows'
 import ContactAvatar from './ContactAvatar.vue'
 import ContactCategoryChips from './ContactCategoryChips.vue'
 import ContactChannelLink from './ContactChannelLink.vue'
 
+/**
+ * How many cards it takes before the window is worth its complexity.
+ *
+ * Measured in Chrome with this grid's own markup: 10000 cards cost 738 ms of
+ * layout before the first paint and 25 ms a frame to scroll, and a window of 50
+ * costs 4 ms and 16 ms a frame, which is the frame itself. `content-visibility:
+ * auto` was measured too, since a card is a grid item and can take `contain:
+ * size` where a table row cannot: it fixes the first layout (61 ms) and makes
+ * scrolling worse than doing nothing at all (43 ms a frame), because every jump
+ * then lays out the cards it just revealed. The same threshold as the table,
+ * for the same reason: below it there is nothing to fix.
+ */
+const VIRTUALISE_ABOVE = 1000
+
+/** Assumed until a rendered card can be measured, and in anything without layout. */
+const ASSUMED_ROW_PITCH = 160
+
 const { $gettext } = useGettext()
 
-defineProps<{
+const props = defineProps<{
   contacts: Contact[]
   selected: Set<string>
 }>()
@@ -78,6 +114,61 @@ const emit = defineEmits<{
   open: [contact: Contact]
   'toggle-select': [uid: string, event: MouseEvent]
 }>()
+
+// The grid is the scrolling element already, and the spacers are grid items of
+// its own, which is why they have to span every column.
+const viewport = ref<HTMLElement | null>(null)
+const virtualised = computed(() => props.contacts.length > VIRTUALISE_ABOVE)
+
+/**
+ * How many cards the grid put on a row, and how far apart the rows are.
+ *
+ * Both are read off the rendered cards rather than worked out from the CSS,
+ * because `repeat(auto-fill, minmax(15rem, 1fr))` is answered by the browser and
+ * the answer changes with the width of the window, the font size and the zoom.
+ * The unit of the window is a row of cards, not a card: a spacer standing in for
+ * part of a row would push the rest of the grid out of its columns.
+ */
+const columns = ref(1)
+const rowPitch = ref(ASSUMED_ROW_PITCH)
+
+function measureGrid(): void {
+  const el = viewport.value
+  if (!el) return
+  const cards = el.querySelectorAll<HTMLElement>('.contact-card')
+  if (cards.length < 2) return
+
+  const top = cards[0].offsetTop
+  let perRow = 1
+  while (perRow < cards.length && cards[perRow].offsetTop === top) perRow++
+  // A single row of cards says nothing about where the next one starts, and
+  // nothing in jsdom has a position at all.
+  if (perRow >= cards.length) return
+
+  columns.value = perRow
+  const pitch = cards[perRow].offsetTop - top
+  if (pitch > 0) rowPitch.value = pitch
+}
+
+// Rows, not cards: that is what the spacers are measured in.
+const rowCount = computed(() => Math.ceil(props.contacts.length / columns.value))
+
+// Measured through the composable's hook rather than on mount: the hook runs
+// whenever the viewport is read, which includes the moment it is attached to,
+// so a separate measurement after the first render would be the same call twice.
+const { start, end, padTop, padBottom } = useVirtualRows({
+  total: rowCount,
+  rowHeight: rowPitch,
+  viewport,
+  enabled: virtualised,
+  // The number of columns changes with the width of the viewport, and so does
+  // the height of a row, so both are re-read whenever it is.
+  onRead: measureGrid
+})
+
+const cards = computed(() =>
+  props.contacts.slice(start.value * columns.value, end.value * columns.value)
+)
 </script>
 
 <style scoped>
@@ -89,6 +180,13 @@ const emit = defineEmits<{
   gap: 0.75rem;
   align-content: start;
   padding-bottom: 0.5rem;
+}
+
+/* Virtualised mode only, and they are grid items like the cards, so they have
+   to span every column: a spacer sitting in one column would leave the rest of
+   that row to be filled by cards that belong elsewhere. */
+.grid-spacer {
+  grid-column: 1 / -1;
 }
 
 .contact-card {

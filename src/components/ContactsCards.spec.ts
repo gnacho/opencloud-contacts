@@ -151,3 +151,127 @@ describe('ContactsCards - selection', () => {
     expect(event.shiftKey).toBe(true)
   })
 })
+
+describe('ContactsCards - a book too long to render', () => {
+  /**
+   * jsdom gives every element an `offsetTop` of zero, so the grid cannot tell
+   * where one row of cards ends and the next begins and falls back to one card
+   * per row of an assumed height. That is what makes these numbers writable:
+   * one assumed screenful of 20 rows, plus 8 rows of overscan at each end.
+   */
+  const PITCH = 160
+  const WINDOW = 20 + 8 * 2
+
+  const book = (n: number): Contact[] =>
+    Array.from({ length: n }, (_, i) =>
+      contact({ uid: `card-${i}`, displayName: `Contact ${String(i).padStart(5, '0')}` })
+    )
+
+  const cardNames = (w: VueWrapper) =>
+    w.findAll('.contact-card .contact-name').map((span) => span.text())
+
+  async function scrollTo(w: VueWrapper, top: number, clientHeight = 0) {
+    Object.defineProperty(w.element, 'scrollTop', { value: top, configurable: true })
+    if (clientHeight) {
+      Object.defineProperty(w.element, 'clientHeight', { value: clientHeight, configurable: true })
+    }
+    w.element.dispatchEvent(new Event('scroll'))
+    await w.vm.$nextTick()
+  }
+
+  it('renders every card of an ordinary book', () => {
+    const wrapper = mountCards({ contacts: book(1000) })
+
+    expect(wrapper.findAll('.contact-card')).toHaveLength(1000)
+    expect(wrapper.findAll('.grid-spacer')).toHaveLength(0)
+  })
+
+  it('renders a window of a long one', () => {
+    const wrapper = mountCards({ contacts: book(5000) })
+
+    expect(wrapper.findAll('.contact-card')).toHaveLength(WINDOW)
+    expect(cardNames(wrapper)[0]).toBe('Contact 00000')
+  })
+
+  it('stands in for the cards it leaves out, so the scrollbar does not lie', () => {
+    const wrapper = mountCards({ contacts: book(5000) })
+    const spacers = wrapper.findAll('.grid-spacer')
+
+    expect(spacers).toHaveLength(1)
+    expect(spacers[0].attributes('style')).toContain(`${(5000 - WINDOW) * PITCH}px`)
+    expect(spacers[0].attributes('aria-hidden')).toBe('true')
+  })
+
+  it('moves the window with the scroll', async () => {
+    const wrapper = mountCards({ contacts: book(5000) })
+
+    await scrollTo(wrapper, 100 * PITCH)
+
+    expect(cardNames(wrapper)[0]).toBe('Contact 00092')
+    const spacers = wrapper.findAll('.grid-spacer')
+    expect(spacers).toHaveLength(2)
+    expect(spacers[0].attributes('style')).toContain(`${92 * PITCH}px`)
+    for (const spacer of spacers) expect(spacer.attributes('aria-hidden')).toBe('true')
+  })
+
+  it('counts the cards on a row and takes whole rows at a time', async () => {
+    // What a browser does and jsdom will not: four cards sharing a row, the next
+    // row 200px below. The window is then four times as many cards, because a
+    // spacer can only stand in for whole rows - part of a row would push the
+    // cards after it out of their columns.
+    // 5002 rather than a multiple of four, so that the last row holds two cards
+    // and dropping it would be visible.
+    const wrapper = mountCards({ contacts: book(5002) })
+    // Let the measurement that happens on mount have its turn first, where
+    // every card is still at the top of the grid and nothing can be counted.
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('.contact-card')).toHaveLength(WINDOW)
+
+    const cards = (wrapper.element as HTMLElement).querySelectorAll<HTMLElement>('.contact-card')
+    cards.forEach((card, i) => {
+      Object.defineProperty(card, 'offsetTop', {
+        value: Math.floor(i / 4) * 200,
+        configurable: true
+      })
+    })
+
+    await scrollTo(wrapper, 0, 900)
+
+    // A 900px viewport of 200px rows is 5 rows, plus the overscan, of 4 cards.
+    const rows = 5 + 16
+    expect(wrapper.findAll('.contact-card')).toHaveLength(rows * 4)
+    expect(wrapper.find('.grid-spacer').attributes('style')).toContain(
+      `${(Math.ceil(5002 / 4) - rows) * 200}px`
+    )
+  })
+
+  it('keeps the last, incomplete row of cards', async () => {
+    // `ceil`, not `floor`: 5002 cards in rows of four is 1251 rows, the last of
+    // which holds two, and a grid one row short would cut them off with no way
+    // to scroll to them.
+    const wrapper = mountCards({ contacts: book(5002) })
+    const cards = (wrapper.element as HTMLElement).querySelectorAll<HTMLElement>('.contact-card')
+    cards.forEach((card, i) => {
+      Object.defineProperty(card, 'offsetTop', {
+        value: Math.floor(i / 4) * 200,
+        configurable: true
+      })
+    })
+
+    // Scrolled to the very end of 1251 rows of 200px.
+    await scrollTo(wrapper, 1251 * 200, 900)
+
+    const names = cardNames(wrapper)
+    expect(names[names.length - 1]).toBe('Contact 05001')
+  })
+
+  it('still answers for the whole book when every card is selected', () => {
+    const all = book(5000)
+    const wrapper = mountCards({ contacts: all, selected: new Set(all.map((c) => c.uid)) })
+
+    expect(wrapper.findAll('.contact-card')).toHaveLength(WINDOW)
+    expect(
+      wrapper.findAll('.card-select').every((box) => (box.element as HTMLInputElement).checked)
+    ).toBe(true)
+  })
+})
