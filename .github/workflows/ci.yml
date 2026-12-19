@@ -40,6 +40,17 @@ jobs:
       - name: Test
         run: pnpm test
 
+      # Until now a pull request never built: the only build was in the release
+      # job, which runs on tags. So anything that breaks only under the bundler
+      # reached a release unseen, which is not hypothetical - the update check
+      # shipped reading a data: URI Vite had inlined, and no test in src/ can
+      # see that, because the tests do not run the bundler.
+      - name: Build
+        run: pnpm build
+
+      - name: Check the built bundle
+        run: pnpm verify:bundle
+
   release:
     name: Build and publish the extension zip
     needs: checks
@@ -70,6 +81,11 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      # Checked again here rather than trusted from the checks job: this is a
+      # different build, and it is the one that gets zipped and published.
+      - name: Check the built bundle
+        run: pnpm verify:bundle
 
       - name: Package
         run: |
