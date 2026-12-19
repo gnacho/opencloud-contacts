@@ -215,7 +215,12 @@
     </div>
 
     <!-- Card grid -->
-    <div v-else-if="viewMode === 'cards'" class="contacts-cards" role="group" :aria-label="$gettext('Contacts')">
+    <div
+      v-else-if="viewMode === 'cards'"
+      class="contacts-cards"
+      role="group"
+      :aria-label="$gettext('Contacts')"
+    >
       <article
         v-for="contact in filteredContacts"
         :key="contact.uid"
@@ -279,7 +284,11 @@
     <!-- Contact table -->
     <div v-else class="contacts-table-wrapper">
       <table class="contacts-table">
-        <caption class="sr-only">{{ $gettext('Contacts') }}</caption>
+        <caption class="sr-only">
+          {{
+            $gettext('Contacts')
+          }}
+        </caption>
         <thead>
           <tr>
             <th class="col-avatar" aria-hidden="true"></th>

@@ -34,7 +34,13 @@
       </button>
     </nav>
 
-    <div id="prm-panel" class="prm-panel-body" role="tabpanel" :aria-labelledby="`prm-tab-${active}`" tabindex="0">
+    <div
+      id="prm-panel"
+      class="prm-panel-body"
+      role="tabpanel"
+      :aria-labelledby="`prm-tab-${active}`"
+      tabindex="0"
+    >
       <template v-if="active === 'overview'">
         <dl class="prm-facts">
           <div class="prm-fact">

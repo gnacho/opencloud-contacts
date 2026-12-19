@@ -80,51 +80,51 @@ beforeEach(() => {
   loadContacts.mockClear()
 })
 
-describe.each([
-  ['cards', '.contact-card'] as const,
-  ['list', '.contact-row'] as const
-])('ContactsView %s rows', (viewMode, selector) => {
-  it('is announced as a button and is in the tab order', async () => {
-    const wrapper = await mountWithContacts(viewMode)
-    const rows = wrapper.findAll(selector)
-    expect(rows.length).toBe(CONTACTS.length)
-    for (const row of rows) {
-      expect(row.attributes('role')).toBe('button')
-      // Without tabindex the role is a lie: a screen reader announces a button
-      // the keyboard can never reach.
-      expect(row.attributes('tabindex')).toBe('0')
-    }
-  })
+describe.each([['cards', '.contact-card'] as const, ['list', '.contact-row'] as const])(
+  'ContactsView %s rows',
+  (viewMode, selector) => {
+    it('is announced as a button and is in the tab order', async () => {
+      const wrapper = await mountWithContacts(viewMode)
+      const rows = wrapper.findAll(selector)
+      expect(rows.length).toBe(CONTACTS.length)
+      for (const row of rows) {
+        expect(row.attributes('role')).toBe('button')
+        // Without tabindex the role is a lie: a screen reader announces a button
+        // the keyboard can never reach.
+        expect(row.attributes('tabindex')).toBe('0')
+      }
+    })
 
-  it('opens the contact on click', async () => {
-    const wrapper = await mountWithContacts(viewMode)
-    await wrapper.findAll(selector)[0].trigger('click')
-    expect(push).toHaveBeenCalledTimes(1)
-    expect(push.mock.calls[0][0]).toContain(encodeURIComponent('u-1'))
-  })
+    it('opens the contact on click', async () => {
+      const wrapper = await mountWithContacts(viewMode)
+      await wrapper.findAll(selector)[0].trigger('click')
+      expect(push).toHaveBeenCalledTimes(1)
+      expect(push.mock.calls[0][0]).toContain(encodeURIComponent('u-1'))
+    })
 
-  it('opens the contact on Enter', async () => {
-    const wrapper = await mountWithContacts(viewMode)
-    await wrapper.findAll(selector)[1].trigger('keyup', { key: 'Enter' })
-    expect(push).toHaveBeenCalledTimes(1)
-    expect(push.mock.calls[0][0]).toContain(encodeURIComponent('u-2'))
-  })
+    it('opens the contact on Enter', async () => {
+      const wrapper = await mountWithContacts(viewMode)
+      await wrapper.findAll(selector)[1].trigger('keyup', { key: 'Enter' })
+      expect(push).toHaveBeenCalledTimes(1)
+      expect(push.mock.calls[0][0]).toContain(encodeURIComponent('u-2'))
+    })
 
-  it('opens the contact on Space', async () => {
-    // Space is what a screen reader user presses on anything role="button";
-    // left unhandled it scrolls the page instead.
-    const wrapper = await mountWithContacts(viewMode)
-    await wrapper.findAll(selector)[0].trigger('keyup', { key: ' ' })
-    expect(push).toHaveBeenCalledTimes(1)
-  })
+    it('opens the contact on Space', async () => {
+      // Space is what a screen reader user presses on anything role="button";
+      // left unhandled it scrolls the page instead.
+      const wrapper = await mountWithContacts(viewMode)
+      await wrapper.findAll(selector)[0].trigger('keyup', { key: ' ' })
+      expect(push).toHaveBeenCalledTimes(1)
+    })
 
-  it('ignores a key that is not an activation key', async () => {
-    const wrapper = await mountWithContacts(viewMode)
-    await wrapper.findAll(selector)[0].trigger('keyup', { key: 'a' })
-    await wrapper.findAll(selector)[0].trigger('keyup', { key: 'Tab' })
-    expect(push).not.toHaveBeenCalled()
-  })
-})
+    it('ignores a key that is not an activation key', async () => {
+      const wrapper = await mountWithContacts(viewMode)
+      await wrapper.findAll(selector)[0].trigger('keyup', { key: 'a' })
+      await wrapper.findAll(selector)[0].trigger('keyup', { key: 'Tab' })
+      expect(push).not.toHaveBeenCalled()
+    })
+  }
+)
 
 describe('ContactsView accessible names', () => {
   it('names the card grid in the current language rather than hard-coding German', async () => {

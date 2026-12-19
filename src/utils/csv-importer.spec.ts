@@ -41,7 +41,11 @@ describe('parseThunderbirdCSV', () => {
 
 describe('csvContactToVCard', () => {
   it('serializes pager number as TEL;TYPE=PAGER', () => {
-    const { vcard } = csvContactToVCard({ ...emptyContact(), firstName: 'A', pager: '0123' }, undefined, id)
+    const { vcard } = csvContactToVCard(
+      { ...emptyContact(), firstName: 'A', pager: '0123' },
+      undefined,
+      id
+    )
     expect(vcard).toContain('TEL;TYPE=PAGER:0123')
   })
 

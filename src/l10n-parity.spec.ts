@@ -105,10 +105,7 @@ describe('extractCalls', () => {
   })
 
   it('reads both $ngettext arguments', () => {
-    expect(extractCalls("$ngettext('one dog', 'many dogs', n)")).toEqual([
-      'one dog',
-      'many dogs'
-    ])
+    expect(extractCalls("$ngettext('one dog', 'many dogs', n)")).toEqual(['one dog', 'many dogs'])
   })
 
   it('unescapes a quote inside a msgid', () => {
