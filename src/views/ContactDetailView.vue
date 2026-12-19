@@ -109,16 +109,20 @@
             <span class="bcard-row-label">{{ emailLabel(email.type) }}</span>
             <span class="bcard-row-value">{{ email.value }}</span>
           </a>
-          <a
+          <!-- A span when the number cannot be dialled, see #104: the row still
+               shows it, it just does not pretend to call it. -->
+          <component
+            :is="telHref(phone.value) ? 'a' : 'div'"
             v-for="(phone, i) in contact.phones"
             :key="`p${i}`"
-            :href="telHref(phone.value)"
-            class="bcard-row bcard-row--link"
+            :href="telHref(phone.value) ?? undefined"
+            class="bcard-row"
+            :class="{ 'bcard-row--link': telHref(phone.value) }"
           >
             <oc-icon name="phone" size="small" class="bcard-row-icon" />
             <span class="bcard-row-label">{{ phoneLabel(phone.type) }}</span>
             <span class="bcard-row-value">{{ phone.value }}</span>
-          </a>
+          </component>
           <div v-for="(addr, i) in contact.addresses" :key="`a${i}`" class="bcard-row">
             <oc-icon name="map-pin" size="small" class="bcard-row-icon" />
             <span class="bcard-row-label">{{ addr.type || $gettext('Address') }}</span>
@@ -144,11 +148,7 @@
           >
             <oc-icon name="mail" size="small" />{{ $gettext('Email') }}
           </oc-button>
-          <oc-button
-            v-if="contact.phones.length"
-            appearance="outline"
-            @click="openHref(telHref(contact.phones[0].value))"
-          >
+          <oc-button v-if="callHref" appearance="outline" @click="openHref(callHref)">
             <oc-icon name="phone" size="small" />{{ $gettext('Call') }}
           </oc-button>
           <oc-button appearance="outline" @click="downloadVCard">
@@ -313,6 +313,17 @@ watch(
 )
 
 const contact = computed<Contact | undefined>(() => findByUid(currentUid.value))
+
+/**
+ * The number the Call button dials, or null when there is nothing to dial:
+ * either the card holds no phone at all, or the first one cannot be expressed
+ * as a tel: URI (#104). A button that is there but does nothing when pressed
+ * is the one outcome worth avoiding.
+ */
+const callHref = computed(() => {
+  const first = contact.value?.phones[0]?.value
+  return first ? telHref(first) : null
+})
 
 // A KIND:group card is a container of members, not a person: it gets its own
 // card here (members as links, no person fields, no person editor).
