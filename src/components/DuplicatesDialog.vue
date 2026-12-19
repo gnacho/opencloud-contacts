@@ -168,6 +168,7 @@ import { useGettext } from 'vue3-gettext'
 import { useCardDAV } from '../composables/useCardDAV'
 import { contactToVCard } from '../utils/vcard-builder'
 import { mergeContacts } from '../utils/duplicates'
+import { cardDAVMessage } from '../utils/carddav-error'
 import type { DuplicateGroup } from '../utils/duplicates'
 import type { Contact } from '../types/contact'
 
@@ -324,7 +325,7 @@ async function mergeAll() {
       localGroups.value = localGroups.value.filter((g) => g.key !== group.key)
     }
   } catch (err) {
-    mergeError.value = conflictMessage(err) ?? (err instanceof Error ? err.message : String(err))
+    mergeError.value = conflictMessage(err) ?? cardDAVMessage(err, $gettext)
   } finally {
     mergingAll.value = false
     // Emitted on the way out, not only on success. A run that merged two
@@ -371,7 +372,7 @@ async function onConfirm() {
     emit('merged')
     state.value = 'list'
   } catch (err) {
-    mergeError.value = conflictMessage(err) ?? (err instanceof Error ? err.message : String(err))
+    mergeError.value = conflictMessage(err) ?? cardDAVMessage(err, $gettext)
   } finally {
     merging.value = false
   }

@@ -302,6 +302,7 @@ import { useGettext } from 'vue3-gettext'
 import { useCardDAV } from '../composables/useCardDAV'
 import { useContactStore } from '../composables/useContactStore'
 import { contactToVCard, withoutPhotos } from '../utils/vcard-builder'
+import { cardDAVMessage } from '../utils/carddav-error'
 import type { Contact, ContactEmail, ContactPhone, ContactAddress } from '../types/contact'
 import AvatarUpload from './AvatarUpload.vue'
 
@@ -430,7 +431,7 @@ async function save() {
         'This contact was changed on the server or on another device. Reload the contacts and apply your changes again.'
       )
     } else {
-      saveError.value = err instanceof Error ? err.message : String(err)
+      saveError.value = cardDAVMessage(err, $gettext)
     }
   } finally {
     saving.value = false

@@ -137,6 +137,7 @@ import { useGettext } from 'vue3-gettext'
 import { parseThunderbirdCSV, csvContactToVCard, type CsvContact } from '../utils/csv-importer'
 import { parseVCardFile } from '../utils/vcard-file'
 import { contactToVCard } from '../utils/vcard-builder'
+import { cardDAVMessage } from '../utils/carddav-error'
 import { useCardDAV } from '../composables/useCardDAV'
 import { useContactStore } from '../composables/useContactStore'
 import type { Contact } from '../types/contact'
@@ -271,7 +272,9 @@ async function startImport() {
       const results = await putContactsBatch(items, (done) => (doneCount.value = done), bookUrl)
       for (let i = 0; i < results.length; i++) {
         if (results[i].error) {
-          errors.value.push(`${displayName(parsed.value.contacts[i])}: ${results[i].error}`)
+          errors.value.push(
+            `${displayName(parsed.value.contacts[i])}: ${cardDAVMessage(results[i].error, $gettext)}`
+          )
         }
       }
     } else {
@@ -281,12 +284,14 @@ async function startImport() {
       const results = await putContactsBatch(items, (done) => (doneCount.value = done), bookUrl)
       for (let i = 0; i < results.length; i++) {
         if (results[i].error) {
-          errors.value.push(`${parsed.value.contacts[i].displayName}: ${results[i].error}`)
+          errors.value.push(
+            `${parsed.value.contacts[i].displayName}: ${cardDAVMessage(results[i].error, $gettext)}`
+          )
         }
       }
     }
   } catch (err) {
-    errors.value.push(err instanceof Error ? err.message : String(err))
+    errors.value.push(cardDAVMessage(err, $gettext))
   } finally {
     importing.value = false
     done.value = true

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mountWithGettext } from '../test-utils/mount'
+import { CardDAVError } from '../utils/carddav-error'
 import type { Contact } from '../types/contact'
 import type { DuplicateGroup } from '../utils/duplicates'
 
@@ -145,7 +146,9 @@ describe('DuplicatesDialog', () => {
     // First group merges, second one fails. Two contacts are already gone from
     // the server at that point, so a parent that does not reload goes on
     // showing them and the next action on one of them 404s.
-    updateContact.mockResolvedValueOnce('"new-etag"').mockRejectedValueOnce(new Error('boom'))
+    updateContact
+      .mockResolvedValueOnce('"new-etag"')
+      .mockRejectedValueOnce(new CardDAVError('PUT', 500, 'Internal Server Error'))
     const wrapper = mountWithGettext(DuplicatesDialog, { groups: groups() })
 
     await confirm(wrapper).trigger('click')
@@ -155,7 +158,7 @@ describe('DuplicatesDialog', () => {
 
     expect(deleteContactEntry).toHaveBeenCalledTimes(1)
     expect(wrapper.emitted('merged')).toHaveLength(1)
-    expect(wrapper.text()).toContain('boom')
+    expect(wrapper.text()).toContain('The server failed to answer (PUT 500 Internal Server Error)')
   })
 
   it('goes back to the list instead of closing while confirming', async () => {

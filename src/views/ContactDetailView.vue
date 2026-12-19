@@ -246,6 +246,7 @@ import { useContactStore } from '../composables/useContactStore'
 import { useCardDAV } from '../composables/useCardDAV'
 import { contactToVCard } from '../utils/vcard-builder'
 import { mailtoHref, telHref } from '../utils/links'
+import { cardDAVMessage } from '../utils/carddav-error'
 import EditContactDialog from '../components/EditContactDialog.vue'
 import PRMPanel from '../components/PRMPanel.vue'
 import type { Contact } from '../types/contact'
@@ -380,7 +381,7 @@ async function confirmDelete() {
     showDeleteConfirm.value = false
     router.push(`/${APP_ID}/list`)
   } catch (err) {
-    deleteError.value = err instanceof Error ? err.message : String(err)
+    deleteError.value = cardDAVMessage(err, $gettext)
   } finally {
     deleting.value = false
   }

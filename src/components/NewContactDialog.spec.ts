@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mountWithGettext } from '../test-utils/mount'
+import { CardDAVError } from '../utils/carddav-error'
 
 const putContact = vi.fn(() => Promise.resolve('https://cloud.example.com/carddav/u-1/book/x.vcf'))
 const setContacts = vi.fn()
@@ -105,12 +106,12 @@ describe('NewContactDialog', () => {
   })
 
   it('reports a failed write instead of pretending the contact exists', async () => {
-    putContact.mockRejectedValueOnce(new Error('507 Insufficient Storage'))
+    putContact.mockRejectedValueOnce(new CardDAVError('PUT', 507, 'Insufficient Storage'))
     const wrapper = mountWithGettext(NewContactDialog)
     await fill(wrapper, 'First name', 'Ana')
 
     await confirm(wrapper).trigger('click')
-    await vi.waitUntil(() => wrapper.text().includes('507'), { timeout: 2000 })
+    await vi.waitUntil(() => wrapper.text().includes('out of space'), { timeout: 2000 })
 
     expect(wrapper.emitted('created')).toBeUndefined()
     expect(setContacts).not.toHaveBeenCalled()
@@ -228,12 +229,12 @@ describe('NewContactDialog', () => {
   })
 
   it('stays open after a failure so the typing is not lost', async () => {
-    putContact.mockRejectedValueOnce(new Error('507 Insufficient Storage'))
+    putContact.mockRejectedValueOnce(new CardDAVError('PUT', 507, 'Insufficient Storage'))
     const wrapper = mountWithGettext(NewContactDialog)
     await fill(wrapper, 'First name', 'Ana')
 
     await confirm(wrapper).trigger('click')
-    await vi.waitUntil(() => wrapper.text().includes('507'), { timeout: 2000 })
+    await vi.waitUntil(() => wrapper.text().includes('out of space'), { timeout: 2000 })
 
     // Closing on failure throws away everything that was typed, and the error
     // would be reported over a screen the user can no longer act on.
