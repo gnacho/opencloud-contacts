@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- Opening a contact whose photo the app cannot display and pressing Save
+  deleted the photo. The empty picture field was read as the user having
+  removed it, but a photo kept as a URL, a second photo or base64 the parser
+  could not read never reaches that field, so it was empty from the start. It
+  is a removal only when there was a picture on screen to remove
+- The import dialog could not show the errors it produced. The error list was
+  rendered inside the preview, and a file that fails to parse leaves no
+  preview, so the dialog went back to the drop zone saying nothing at all
+- A file the parser read but found no contacts in was accepted in silence,
+  which on screen is indistinguishable from the click not registering
+
+### Added
+- Tests for the avatar picker, the one dialog component still without any:
+  what it puts in the card, which is a resized re-encode of the file and not
+  the file
+
 ## [0.9.0] - 2026-12-19
 
 ### Added
