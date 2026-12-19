@@ -1,3 +1,10 @@
+/*
+ * This file is a bag of stand-ins for the host's global components, so two of
+ * the Vue rules do not apply to it: there is deliberately more than one
+ * component here, and each is named after the custom element it stands in for
+ * (`oc-modal`, not `OcModal`), because the name is what the templates look up.
+ */
+/* eslint-disable vue/one-component-per-file, vue/component-definition-name-casing */
 import { enableAutoUnmount, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach } from 'vitest'
 import { defineComponent, h, type Component } from 'vue'
@@ -31,7 +38,66 @@ function passthrough(tag: string, cls: string): Component {
  * disables, and a click is a click. A `<div>` with a handler would pass tests
  * that the browser fails.
  */
+/**
+ * `oc-modal` is the root element of every dialog, so without a stub a dialog
+ * mounts to nothing and cannot be tested at all.
+ *
+ * It renders the title and the two footer buttons the host's modal provides,
+ * because they are not part of the dialog's own template: the confirm button
+ * is what calls `save`, and testing a save by invoking the method instead
+ * would stop proving that the button is wired to it or that
+ * `button-confirm-disabled` keeps it from being pressed twice.
+ *
+ * It is a stand-in written from how this app uses the real component, not a
+ * copy of it: it is deliberately thin, and whatever it does not model, a test
+ * cannot claim to cover.
+ */
+const ocModal: Component = defineComponent({
+  name: 'oc-modal',
+  props: {
+    title: { type: String, default: '' },
+    buttonCancelText: { type: String, default: 'Cancel' },
+    buttonConfirmText: { type: String, default: 'Confirm' },
+    buttonConfirmDisabled: { type: Boolean, default: false }
+  },
+  emits: ['cancel', 'confirm'],
+  setup(props, { slots, emit }) {
+    return () =>
+      h('div', { class: 'oc-modal' }, [
+        h('h2', { class: 'oc-modal-title' }, props.title),
+        // The dialogs fill the `content` slot, which is the real component's
+        // name for its body; the default slot is accepted too so a stub user
+        // cannot silently render nothing.
+        h('div', { class: 'oc-modal-body' }, [slots.content?.(), slots.default?.()]),
+        h('div', { class: 'oc-modal-footer' }, [
+          h(
+            'button',
+            { class: 'oc-modal-cancel', type: 'button', onClick: () => emit('cancel') },
+            props.buttonCancelText
+          ),
+          h(
+            'button',
+            {
+              class: 'oc-modal-confirm',
+              type: 'button',
+              disabled: props.buttonConfirmDisabled,
+              onClick: () => {
+                // A disabled button does not fire a click in a browser, and
+                // jsdom agrees, but the handler is guarded anyway so a test
+                // that calls trigger('click') on it cannot pass what the
+                // browser would refuse.
+                if (!props.buttonConfirmDisabled) emit('confirm')
+              }
+            },
+            props.buttonConfirmText
+          )
+        ])
+      ])
+  }
+})
+
 const stubs: Record<string, Component> = {
+  'oc-modal': ocModal,
   'oc-button': passthrough('button', 'oc-button'),
   'oc-icon': passthrough('span', 'oc-icon'),
   'oc-spinner': passthrough('span', 'oc-spinner'),
