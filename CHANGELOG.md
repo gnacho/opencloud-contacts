@@ -2,6 +2,38 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.12.0] - 2026-12-19
+
+### Added
+- Show one address book at a time. Somebody with a shared book of colleagues
+  and a private one of family was being shown a single merged list with no way
+  to tell which card lived where, and no way to work on one book alone
+- Move contacts to another address book. CardDAV has no move: the card is
+  written to the destination and only then deleted from the source, so an
+  interrupted move leaves a copy rather than nothing, and what actually moved
+  is reported per contact instead of claiming success for the batch
+
+### Changed
+- A long address book no longer stalls the browser. Measured in Chrome with
+  this app's own markup, 10000 contacts cost 730 ms of layout before the first
+  paint and 58 ms a frame to scroll, which is visible jank on every drag of the
+  scrollbar. Above a thousand contacts the table and the card grid now render
+  the screenful being looked at plus a little either side, and stand in for the
+  rest with spacers of the right height, so the scrollbar still measures the
+  whole book: 2 ms of layout and 16 ms a frame, one frame at 60 Hz, at any
+  length. Below a thousand nothing changed - that costs a tenth of a second
+  once, and a plain table lets a row be as tall as its contents need
+- Sorting a long book is 33 times faster at 10000 contacts, by comparing with
+  one collator and one precomputed key per card instead of building both for
+  every comparison
+
+### Fixed
+- Phone links are built to the grammar RFC 3966 actually defines, so a number
+  written with spaces, dashes or parentheses still dials
+- A failure from the relationship panel is worded when it is shown rather than
+  when it happens, so it is translated into the language being read
+- Counted strings in the label editor ask gettext for the plural form
+
 ## [0.11.0] - 2026-12-19
 
 ### Added
