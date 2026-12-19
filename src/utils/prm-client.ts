@@ -22,7 +22,11 @@ import type {
   PRMDate,
   PRMNote,
   PRMReminder,
+  PRMRelationship,
   PRMTask,
+  RelationshipGraph,
+  RelationshipInput,
+  RelationshipType,
   ReminderInput,
   TaskInput,
   TimelineCursor,
@@ -147,6 +151,18 @@ export interface PRMClient {
   deleteTask(id: number): Promise<void>
   openTasks(book: string, limit?: number): Promise<PRMTask[]>
 
+  listRelationships(book: string, contact: string): Promise<PRMRelationship[]>
+  createRelationship(
+    book: string,
+    contact: string,
+    input: RelationshipInput
+  ): Promise<PRMRelationship>
+  updateRelationship(id: number, input: RelationshipInput): Promise<PRMRelationship>
+  deleteRelationship(id: number): Promise<void>
+  /** The catalogue of types, which the picker is built from. */
+  relationshipTypes(): Promise<RelationshipType[]>
+  relationshipGraph(book: string, contact: string, depth?: number): Promise<RelationshipGraph>
+
   timeline(
     book: string,
     contact: string,
@@ -229,6 +245,7 @@ export function createPRMClient(options: PRMClientOptions): PRMClient {
   const reminders = collection<PRMReminder, ReminderInput>('reminders')
   const activities = collection<PRMActivity, ActivityInput>('activities')
   const tasks = collection<PRMTask, TaskInput>('tasks')
+  const relationships = collection<PRMRelationship, RelationshipInput>('relationships')
 
   return {
     listNotes: notes.list,
@@ -268,6 +285,20 @@ export function createPRMClient(options: PRMClientOptions): PRMClient {
     deleteTask: tasks.remove,
     openTasks: (book, limit) =>
       request<PRMTask[]>('GET', 'tasks/open', scopeQuery(book, undefined, { limit })),
+
+    listRelationships: relationships.list,
+    createRelationship: relationships.create,
+    updateRelationship: relationships.update,
+    deleteRelationship: relationships.remove,
+    relationshipTypes: () => request<RelationshipType[]>('GET', 'relationship-types', ''),
+    // depth is left out when absent rather than sent as 0: the backend's own
+    // default is the single source of what "a family tree" means by default.
+    relationshipGraph: (book, contact, depth) =>
+      request<RelationshipGraph>(
+        'GET',
+        'relationships/graph',
+        scopeQuery(book, contact, { depth })
+      ),
 
     timeline: (book, contact, cursor = null, limit) =>
       request<TimelinePage>(

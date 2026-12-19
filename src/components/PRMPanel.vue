@@ -98,6 +98,28 @@
         />
       </template>
 
+      <template v-else-if="active === 'relationships'">
+        <PRMRelationships
+          :relationships="prm.relationships.value"
+          :types="prm.relationshipTypes.value"
+          :contacts="contacts"
+          :uid="uid"
+          :busy="prm.loading.value"
+          @add="prm.addRelationship"
+          @edit="prm.editRelationship"
+          @remove="prm.removeRelationship"
+          @navigate="(target: string) => emit('navigate', target)"
+        />
+        <h3 class="prm-subhead">{{ $gettext('Family tree') }}</h3>
+        <PRMFamilyTree
+          :graph="prm.graph.value"
+          :contacts="contacts"
+          :loading="prm.graphLoading.value"
+          @reload="(depth: number) => prm.loadGraph(depth)"
+          @navigate="(target: string) => emit('navigate', target)"
+        />
+      </template>
+
       <PRMTasks
         v-else-if="active === 'tasks'"
         :tasks="prm.tasks.value"
@@ -119,24 +141,44 @@ import { formatInstant } from '../utils/prm-format'
 import PRMActivities from './PRMActivities.vue'
 import PRMDates from './PRMDates.vue'
 import PRMNotes from './PRMNotes.vue'
+import PRMFamilyTree from './PRMFamilyTree.vue'
+import PRMRelationships from './PRMRelationships.vue'
 import PRMReminders from './PRMReminders.vue'
 import PRMTasks from './PRMTasks.vue'
 import PRMTimeline from './PRMTimeline.vue'
 import type { PRMDate, ReminderPrefill } from '../types/prm'
 
-const props = defineProps<{
-  /** vCard UID of the contact the state belongs to. */
-  uid: string
-  /** CardDAV URL of the vCard; the address book is derived from it. */
-  href?: string
-  /** Raw vCard BDAY, offered as a shortcut in the dates tab. */
-  birthday?: string
+const props = withDefaults(
+  defineProps<{
+    /** vCard UID of the contact the state belongs to. */
+    uid: string
+    /** CardDAV URL of the vCard; the address book is derived from it. */
+    href?: string
+    /** Raw vCard BDAY, offered as a shortcut in the dates tab. */
+    birthday?: string
+    /**
+     * Contacts of this address book, used to turn the UIDs the module stores
+     * into names and to offer the relationship picker. The module keeps no
+     * names of its own: identity stays in CardDAV.
+     */
+    contacts?: Array<{ uid: string; displayName: string }>
+  }>(),
+  // href and birthday keep their absent value on purpose: an empty string
+  // would be a vCard with a blank birthday rather than one without.
+  { href: undefined, birthday: undefined, contacts: () => [] }
+)
+
+const emit = defineEmits<{
+  /** A related contact was clicked; the view owns the routing. */
+  navigate: [uid: string]
 }>()
+
+const contacts = computed(() => props.contacts)
 
 const { $gettext, current: locale } = useGettext()
 const prm = usePRM()
 
-type TabId = 'overview' | 'timeline' | 'notes' | 'activities' | 'dates' | 'tasks'
+type TabId = 'overview' | 'timeline' | 'notes' | 'activities' | 'dates' | 'tasks' | 'relationships'
 const active = ref<TabId>('overview')
 const prefill = ref<ReminderPrefill | null>(null)
 
@@ -148,8 +190,24 @@ const tabs = computed<Array<{ id: TabId; label: string; count: number }>>(() => 
   { id: 'notes', label: $gettext('Notes'), count: prm.notes.value.length },
   { id: 'activities', label: $gettext('Interactions'), count: prm.activities.value.length },
   { id: 'dates', label: $gettext('Dates'), count: prm.dates.value.length },
-  { id: 'tasks', label: $gettext('Tasks'), count: openTaskCount.value }
+  { id: 'tasks', label: $gettext('Tasks'), count: openTaskCount.value },
+  {
+    id: 'relationships',
+    label: $gettext('Relationships'),
+    count: prm.relationships.value.length
+  }
 ])
+
+/**
+ * The catalogue and the graph are only fetched when the tab is first opened.
+ * Loading them with the contact would mean two requests per contact for a view
+ * most visits never reach.
+ */
+watch(active, (tab) => {
+  if (tab !== 'relationships') return
+  void prm.ensureRelationshipTypes()
+  if (!prm.graph.value) void prm.loadGraph()
+})
 
 /** The first few timeline rows, as the overview is a glance, not a log. */
 const recent = computed(() => prm.timeline.value.slice(0, 5))

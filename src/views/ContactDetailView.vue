@@ -138,7 +138,13 @@
       <!-- Relationship state served by the optional ocapps prm module. It
            renders nothing when the module is absent, so the view stays a
            plain contact card on an instance without it. -->
-      <PRMPanel :uid="contact.uid" :href="contact.href" :birthday="contact.birthday" />
+      <PRMPanel
+        :uid="contact.uid"
+        :href="contact.href"
+        :birthday="contact.birthday"
+        :contacts="relatableContacts"
+        @navigate="goToContact"
+      />
 
       <!-- Edit dialog -->
       <edit-contact-dialog
@@ -286,6 +292,22 @@ async function confirmDelete() {
   } finally {
     deleting.value = false
   }
+}
+
+/**
+ * The address book as the relationship panel needs it: a UID and a name. The
+ * prm module stores UIDs and holds no names of its own, so every name on that
+ * panel is resolved here, from the contacts already loaded.
+ */
+const relatableContacts = computed(() =>
+  contacts.value.map((c) => ({ uid: c.uid, displayName: c.displayName }))
+)
+
+/** Open a related contact. Keeps currentUid in step, like the arrows do. */
+function goToContact(uid: string) {
+  if (!uid || uid === currentUid.value) return
+  currentUid.value = uid
+  router.push(`/${APP_ID}/contact/${encodeURIComponent(uid)}`)
 }
 
 function goPrev() {

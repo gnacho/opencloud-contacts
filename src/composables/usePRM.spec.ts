@@ -252,3 +252,160 @@ describe('usePRM', () => {
     expect(JSON.parse(bodies[1]).completed_at).toBeNull()
   })
 })
+
+describe('usePRM relationships', () => {
+  const GRAPH = {
+    status: 200,
+    body: {
+      root: 'uid-1',
+      depth: 2,
+      nodes: [{ contact: 'uid-1', depth: 0 }],
+      edges: [] as Array<{ from: string; to: string; type: string; id: number }>,
+      truncated: false
+    }
+  }
+  const withRelationships: Record<string, Reply> = {
+    ...loaded,
+    relationships: {
+      status: 200,
+      body: [{ id: 9, contact: 'uid-1', other: 'uid-2', type: 'parent' }]
+    },
+    'relationship-types': {
+      status: 200,
+      body: [{ slug: 'parent', inverse: 'child', group: 'family' }]
+    },
+    'relationships/graph': GRAPH
+  }
+
+  it('loads the relationships together with the rest of the contact', async () => {
+    const { impl, calls } = route(withRelationships)
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+
+    expect(prm.relationships.value).toHaveLength(1)
+    expect(calls).toContain('GET relationships')
+    // The catalogue and the tree are not part of a contact load: they would be
+    // two more requests per contact for a view most visits never open.
+    expect(calls).not.toContain('GET relationship-types')
+    expect(calls).not.toContain('GET relationships/graph')
+  })
+
+  it('fetches the type catalogue once and keeps it', async () => {
+    const { impl } = route(withRelationships)
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+
+    const after = route(withRelationships)
+    vi.stubGlobal('fetch', after.impl)
+    await prm.ensureRelationshipTypes()
+    await prm.ensureRelationshipTypes()
+
+    expect(prm.relationshipTypes.value).toHaveLength(1)
+    expect(after.calls).toEqual(['GET relationship-types'])
+  })
+
+  it('loads the family graph on demand', async () => {
+    const { impl } = route(withRelationships)
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+
+    const after = route(withRelationships)
+    vi.stubGlobal('fetch', after.impl)
+    await prm.loadGraph(3)
+
+    expect(prm.graph.value?.root).toBe('uid-1')
+    expect(after.calls).toEqual(['GET relationships/graph'])
+    expect(prm.graphLoading.value).toBe(false)
+  })
+
+  // A relationship that was added or removed changes the tree. Leaving a tree
+  // on screen that contradicts the list right above it is the kind of bug a
+  // user reports as "it did not save".
+  it('refreshes a tree already on screen after a relationship changes', async () => {
+    const { impl } = route(withRelationships)
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+    await prm.loadGraph()
+
+    const after = route(withRelationships)
+    vi.stubGlobal('fetch', after.impl)
+    await prm.addRelationship({ other: 'uid-3', type: 'sibling' })
+
+    expect(after.calls).toContain('POST relationships')
+    expect(after.calls).toContain('GET relationships/graph')
+  })
+
+  it('does not fetch a tree nobody is looking at', async () => {
+    const { impl } = route(withRelationships)
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+
+    const after = route(withRelationships)
+    vi.stubGlobal('fetch', after.impl)
+    await prm.removeRelationship(9)
+
+    expect(after.calls).not.toContain('GET relationships/graph')
+  })
+
+  it('edits from the perspective of the contact on screen', async () => {
+    const bodies: string[] = []
+    const impl = ((url: string, init: RequestInit = {}) => {
+      const path = new URL(url).pathname.replace('/index.php/apps/prm/api/v1/', '')
+      if (init.body) bodies.push(init.body as string)
+      const reply = withRelationships[path] ?? { status: 200, body: [] }
+      const payload = reply.body === undefined ? '' : JSON.stringify(reply.body)
+      return Promise.resolve({
+        ok: true,
+        status: reply.status,
+        json: () => Promise.resolve(JSON.parse(payload)),
+        text: () => Promise.resolve(payload)
+      } as Response)
+    }) as unknown as typeof fetch
+    vi.stubGlobal('fetch', impl)
+
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+    bodies.length = 0
+    await prm.editRelationship(9, { type: 'child' })
+
+    // Without the perspective the backend would take "child" as the stored
+    // direction and silently flip the relationship.
+    expect(JSON.parse(bodies[0])).toEqual({ type: 'child', perspective: 'uid-1' })
+  })
+
+  it('forgets the graph of the previous contact but keeps the catalogue', async () => {
+    const { impl } = route(withRelationships)
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+    await prm.ensureRelationshipTypes()
+    await prm.loadGraph()
+    expect(prm.graph.value).not.toBeNull()
+
+    await prm.load(HREF.replace('abc.vcf', 'def.vcf'), 'uid-2')
+
+    // The graph belongs to a contact; the catalogue belongs to the build.
+    expect(prm.graph.value).toBeNull()
+    expect(prm.relationshipTypes.value).toHaveLength(1)
+  })
+
+  // The other half of that rule: the retry button reloads the same contact,
+  // and blanking the tree there would leave an empty canvas that nothing
+  // refetches until the tab is closed and opened again.
+  it('keeps the tree when the same contact is reloaded', async () => {
+    const { impl } = route(withRelationships)
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+    await prm.loadGraph()
+
+    await prm.load(HREF, 'uid-1')
+
+    expect(prm.graph.value?.root).toBe('uid-1')
+  })
+})

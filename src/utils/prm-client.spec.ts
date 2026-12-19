@@ -249,3 +249,63 @@ describe('createPRMClient', () => {
     await expect(prm.listNotes('b', 'uid-1')).rejects.toThrow('HTTP 400')
   })
 })
+
+describe('relationships', () => {
+  it('scopes the list and the create, and keys the edit by id alone', async () => {
+    const { prm, calls } = client([
+      { status: 200, body: [] },
+      { status: 201, body: { id: 7 } },
+      { status: 200, body: { id: 7 } },
+      { status: 204 }
+    ])
+    await prm.listRelationships('/book/', 'uid-1')
+    await prm.createRelationship('/book/', 'uid-1', { other: 'uid-2', type: 'parent' })
+    await prm.updateRelationship(7, { type: 'child', perspective: 'uid-2' })
+    await prm.deleteRelationship(7)
+
+    expect(calls[0].url).toContain('relationships?book=%2Fbook%2F&contact=uid-1')
+    expect(calls[0].method).toBe('GET')
+    expect(calls[1].method).toBe('POST')
+    expect(JSON.parse(calls[1].body as string)).toEqual({ other: 'uid-2', type: 'parent' })
+    expect(calls[2].url).toContain('relationships/7')
+    expect(calls[2].url).not.toContain('book=')
+    // The perspective travels: without it the backend would store the slug as
+    // given and flip a relationship edited from its inverted side.
+    expect(JSON.parse(calls[2].body as string)).toEqual({ type: 'child', perspective: 'uid-2' })
+    expect(calls[3].method).toBe('DELETE')
+  })
+
+  it('asks for the type catalogue with no scope at all', async () => {
+    const { prm, calls } = client([
+      { status: 200, body: [{ slug: 'parent', inverse: 'child', group: 'family' }] }
+    ])
+    const types = await prm.relationshipTypes()
+    expect(types).toHaveLength(1)
+    expect(calls[0].url).toBe(
+      'https://cloud.example.com/index.php/apps/prm/api/v1/relationship-types'
+    )
+  })
+
+  it('leaves the depth out of the graph request when it is not given', async () => {
+    const { prm, calls } = client([
+      { status: 200, body: { root: 'uid-1', depth: 2, nodes: [], edges: [], truncated: false } },
+      { status: 200, body: { root: 'uid-1', depth: 3, nodes: [], edges: [], truncated: false } }
+    ])
+    await prm.relationshipGraph('/book/', 'uid-1')
+    await prm.relationshipGraph('/book/', 'uid-1', 3)
+
+    // Sending depth=0 would override the backend's own default, which is the
+    // single definition of what "a family tree" means by default.
+    expect(calls[0].url).not.toContain('depth=')
+    expect(calls[1].url).toContain('depth=3')
+  })
+
+  it('reports a refused relationship instead of swallowing it', async () => {
+    const { prm } = client([
+      { status: 400, body: { error: 'that relationship is already recorded' } }
+    ])
+    await expect(
+      prm.createRelationship('/book/', 'uid-1', { other: 'uid-2', type: 'parent' })
+    ).rejects.toThrow('that relationship is already recorded')
+  })
+})
