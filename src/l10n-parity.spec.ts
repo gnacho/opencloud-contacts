@@ -67,7 +67,7 @@ function sources(dir: string): string[] {
 
 describe('Spanish translations', () => {
   it('cover every string the app can show', () => {
-    const es = (translations as Record<string, Record<string, string>>).es
+    const es = (translations as Record<string, Record<string, unknown>>).es
     const missing: string[] = []
 
     for (const file of sources(SRC)) {
@@ -84,7 +84,7 @@ describe('Spanish translations', () => {
     // A translation left behind after its string was reworded is dead weight
     // that reads as coverage: the next person adding the same idea sees an
     // entry already there and assumes it is wired up.
-    const es = (translations as Record<string, Record<string, string>>).es
+    const es = (translations as Record<string, Record<string, unknown>>).es
     const used = new Set<string>()
     for (const file of sources(SRC)) {
       for (const msgid of extractCalls(readFileSync(file, 'utf8'))) used.add(msgid)

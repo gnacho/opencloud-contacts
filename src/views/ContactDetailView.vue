@@ -35,8 +35,63 @@
         </div>
       </div>
 
+      <!-- Group card: a container of members, not a person -->
+      <div v-if="isGroup" class="bcard" :style="{ '--bcard-accent': accentColor }">
+        <div class="bcard-header">
+          <div class="bcard-avatar" :style="avatarStyle(contact)">
+            <span class="avatar-initials">{{ initials(contact) }}</span>
+          </div>
+          <div class="bcard-header-info">
+            <h1 class="bcard-name">{{ contact.displayName }}</h1>
+            <p class="bcard-title">
+              <span class="contact-badge">{{ $gettext('Group') }}</span>
+            </p>
+          </div>
+        </div>
+        <div class="bcard-body">
+          <div class="bcard-row">
+            <oc-icon name="group" size="small" class="bcard-row-icon" />
+            <span class="bcard-row-label">{{ $gettext('Members') }}</span>
+            <span class="bcard-row-value">
+              <template
+                v-for="({ member, contact: memberContact }, i) in groupMembers(contact)"
+                :key="member"
+              >
+                <button
+                  v-if="memberContact"
+                  type="button"
+                  class="group-member-link"
+                  @click="goToContact(memberContact.uid)"
+                >
+                  {{ memberContact.displayName }}
+                </button>
+                <span v-else class="group-member-unknown">{{ memberUid(member) }}</span>
+                <span v-if="i < (contact.members?.length ?? 0) - 1" class="group-member-sep"
+                  >,
+                </span>
+              </template>
+              <span v-if="!contact.members?.length" class="text-muted">{{
+                $gettext('No members.')
+              }}</span>
+            </span>
+          </div>
+        </div>
+        <div class="bcard-toolbar">
+          <span class="bcard-toolbar-note">{{
+            $gettext('Editing groups is not supported yet.')
+          }}</span>
+          <div class="bcard-toolbar-spacer" />
+          <oc-button appearance="outline" variation="danger" @click="confirmDelete">
+            <oc-icon name="delete-bin" size="small" />{{ $gettext('Delete') }}
+          </oc-button>
+        </div>
+        <p class="group-delete-note">
+          {{ $gettext('Deleting this group does not delete its members.') }}
+        </p>
+      </div>
+
       <!-- Business card -->
-      <div class="bcard" :style="{ '--bcard-accent': accentColor }">
+      <div v-else class="bcard" :style="{ '--bcard-accent': accentColor }">
         <!-- Header: avatar + name -->
         <div class="bcard-header">
           <div class="bcard-avatar" :style="avatarStyle(contact)">
@@ -200,7 +255,15 @@ const { $gettext } = useGettext()
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
-const { navigationList, contacts, findByUid, setContacts, setNavigationList } = useContactStore()
+const {
+  navigationList,
+  contacts,
+  findByUid,
+  setContacts,
+  setNavigationList,
+  resolveMember,
+  memberUid
+} = useContactStore()
 const { deleteContactEntry, loadContacts, loading } = useCardDAV()
 
 const showEdit = ref(false)
@@ -235,6 +298,15 @@ watch(
 )
 
 const contact = computed<Contact | undefined>(() => findByUid(currentUid.value))
+
+// A KIND:group card is a container of members, not a person: it gets its own
+// card here (members as links, no person fields, no person editor).
+const isGroup = computed(() => contact.value?.kind === 'group')
+
+/** A group's members resolved to their loaded contacts, in card order. */
+function groupMembers(group: Contact): { member: string; contact?: Contact }[] {
+  return (group.members ?? []).map((member) => ({ member, contact: resolveMember(member) }))
+}
 
 // A reload or a shared link lands here with an empty store: the list view was
 // the only place that ever fetched the contacts, so this view looked up a
@@ -579,6 +651,44 @@ function avatarStyle(c: Contact): Record<string, string> {
 
 .bcard-toolbar-spacer {
   flex: 1;
+}
+
+.bcard-toolbar-note {
+  font-size: 0.8rem;
+  color: var(--oc-color-text-muted);
+}
+
+.group-delete-note {
+  margin: 0;
+  padding: 0.5rem 2rem 0.75rem;
+  font-size: 0.8rem;
+  color: var(--oc-color-text-muted);
+}
+
+.group-member-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: inherit;
+  color: var(--oc-color-swatch-brand-default);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.group-member-link:hover {
+  text-decoration: underline;
+}
+
+.group-member-unknown {
+  color: var(--oc-color-text-muted);
+}
+
+.group-member-sep {
+  color: var(--oc-color-text-muted);
+}
+
+.text-muted {
+  color: var(--oc-color-text-muted);
 }
 
 /* --- Detail cards --- */

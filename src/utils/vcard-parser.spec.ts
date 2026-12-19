@@ -717,3 +717,60 @@ describe('parseAddressBookPropfind', () => {
     ])
   })
 })
+
+describe('parseVCard - group cards (KIND:group)', () => {
+  it('reads a vCard 4.0 group and its urn:uuid members', () => {
+    const contact = parseVCard(
+      [
+        'BEGIN:VCARD',
+        'VERSION:4.0',
+        'FN:Friends',
+        'KIND:group',
+        'MEMBER:urn:uuid:11111111-1111-1111-1111-111111111111',
+        'MEMBER:urn:uuid:22222222-2222-2222-2222-222222222222',
+        'UID:group-001',
+        'END:VCARD'
+      ].join('\r\n'),
+      'fallback-id'
+    )
+
+    expect(contact.kind).toBe('group')
+    expect(contact.members).toEqual([
+      'urn:uuid:11111111-1111-1111-1111-111111111111',
+      'urn:uuid:22222222-2222-2222-2222-222222222222'
+    ])
+  })
+
+  it('reads Apple vCard 3.0 spelling of the same card', () => {
+    const contact = parseVCard(
+      [
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'FN:Friends',
+        'X-ADDRESSBOOKSERVER-KIND:group',
+        'X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:11111111-1111-1111-1111-111111111111',
+        'UID:group-002',
+        'END:VCARD'
+      ].join('\r\n'),
+      'fallback-id'
+    )
+
+    expect(contact.kind).toBe('group')
+    expect(contact.members).toEqual(['urn:uuid:11111111-1111-1111-1111-111111111111'])
+  })
+
+  it('leaves a non-group KIND in the preserved lines, not in kind', () => {
+    const raw = [
+      'BEGIN:VCARD',
+      'VERSION:4.0',
+      'FN:Jane',
+      'KIND:individual',
+      'UID:jane-001',
+      'END:VCARD'
+    ].join('\r\n')
+    const contact = parseVCard(raw, 'fallback-id')
+
+    expect(contact.kind).toBeUndefined()
+    expect(contact.unrecognized).toContain('KIND:individual')
+  })
+})

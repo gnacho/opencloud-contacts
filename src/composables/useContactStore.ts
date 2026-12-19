@@ -18,9 +18,25 @@ const knownGroups = computed<string[]>(() => {
   return [...groups].sort()
 })
 
+// A KIND:group card names a set of people, not a person, so the two are split
+// here and rendered in different places: `people` in the contact list, `groups`
+// in their own section.
+const people = computed(() => contacts.value.filter((c) => c.kind !== 'group'))
+const groups = computed(() => contacts.value.filter((c) => c.kind === 'group'))
+
 export function useContactStore() {
   function findByUid(uid: string): Contact | undefined {
     return contacts.value.find((c) => c.uid === uid)
+  }
+
+  /** The bare UID a MEMBER value names: Apple writes urn:uuid:<uid>. */
+  function memberUid(member: string): string {
+    return member.replace(/^urn:uuid:/i, '')
+  }
+
+  /** Resolve a MEMBER value to the loaded contact it names, if any. */
+  function resolveMember(member: string): Contact | undefined {
+    return findByUid(memberUid(member))
   }
 
   function setContacts(list: Contact[]) {
@@ -31,5 +47,16 @@ export function useContactStore() {
     navigationList.value = list
   }
 
-  return { contacts, navigationList, knownGroups, findByUid, setContacts, setNavigationList }
+  return {
+    contacts,
+    navigationList,
+    knownGroups,
+    people,
+    groups,
+    findByUid,
+    memberUid,
+    resolveMember,
+    setContacts,
+    setNavigationList
+  }
 }

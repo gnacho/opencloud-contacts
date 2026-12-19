@@ -60,7 +60,7 @@
         <oc-button
           :aria-label="$gettext('Export contacts')"
           appearance="outline"
-          :disabled="!contacts.length"
+          :disabled="!people.length"
           @click="exportContacts"
         >
           <oc-icon name="download" size="small" />
@@ -130,7 +130,7 @@
 
         <!-- Find duplicates -->
         <oc-button
-          v-if="contacts.length"
+          v-if="people.length"
           :aria-label="$gettext('Find duplicate contacts')"
           :title="$gettext('Find duplicate contacts')"
           appearance="raw"
@@ -157,7 +157,7 @@
           :title="$gettext('Reload contacts')"
           appearance="raw"
           class="contacts-reload"
-          @click="loadContacts"
+          @click="reloadContacts"
         >
           <oc-icon name="restart" />
         </oc-button>
@@ -213,6 +213,59 @@
       </template>
     </oc-modal>
 
+    <!-- Delete selected confirmation dialog -->
+    <oc-modal
+      v-if="showDeleteSelected"
+      :title="$gettext('Delete selected contacts')"
+      :button-confirm-text="deletingSelected ? $gettext('Deleting…') : $gettext('Delete')"
+      :button-confirm-disabled="deletingSelected"
+      show-cancel-action
+      @cancel="showDeleteSelected = false"
+      @confirm="deleteSelected"
+    >
+      <template #content>
+        <p>
+          {{
+            $gettext('This will permanently delete the selected contacts. This cannot be undone.')
+          }}
+        </p>
+        <div v-if="deletingSelected" class="delete-progress">
+          <div class="progress-bar">
+            <div
+              class="progress-fill"
+              :style="{ width: selectedTotal ? (selectedDone / selectedTotal) * 100 + '%' : '0%' }"
+            />
+          </div>
+          <p class="progress-label">{{ selectedDone }} / {{ selectedTotal }}</p>
+        </div>
+        <p v-if="selectedError" class="delete-error">{{ selectedError }}</p>
+      </template>
+    </oc-modal>
+
+    <!-- Selection action bar -->
+    <div v-if="selectedCount" class="selection-bar">
+      <span class="selection-count">
+        {{
+          $ngettext('1 contact selected', '%{n} contacts selected', selectedCount, {
+            n: selectedCount
+          })
+        }}
+      </span>
+      <oc-button appearance="outline" size="small" @click="clearSelection">
+        <oc-icon name="close" size="small" />
+        {{ $gettext('Clear selection') }}
+      </oc-button>
+      <oc-button
+        appearance="filled"
+        variation="danger"
+        size="small"
+        @click="showDeleteSelected = true"
+      >
+        <oc-icon name="delete-bin" size="small" />
+        {{ $gettext('Delete') }}
+      </oc-button>
+    </div>
+
     <!-- Error -->
     <oc-info-drop
       v-if="error"
@@ -229,7 +282,10 @@
     </div>
 
     <!-- Empty state -->
-    <div v-else-if="!loading && filteredContacts.length === 0" class="contacts-empty">
+    <div
+      v-else-if="filteredPeople.length === 0 && filteredGroups.length === 0"
+      class="contacts-empty"
+    >
       <oc-icon name="contacts-book" size="xxlarge" color="var(--oc-color-text-muted)" />
       <p v-if="searchQuery">
         {{ $gettext('No contacts match your search.') }}
@@ -239,181 +295,244 @@
       </p>
     </div>
 
-    <!-- Card grid -->
-    <div
-      v-else-if="viewMode === 'cards'"
-      class="contacts-cards"
-      role="group"
-      :aria-label="$gettext('Contacts')"
-    >
-      <article
-        v-for="contact in filteredContacts"
-        :key="contact.uid"
-        class="contact-card"
-        role="button"
-        tabindex="0"
-        @click="openContact(contact)"
-        @keyup.enter="openContact(contact)"
-        @keyup.space.prevent="openContact(contact)"
+    <!-- Groups + people -->
+    <template v-else>
+      <!-- Group cards (KIND:group): a container of members, not a person -->
+      <section
+        v-if="filteredGroups.length"
+        class="groups-section"
+        :aria-label="$gettext('Groups')"
       >
-        <div class="card-head">
-          <div
-            class="avatar avatar-lg"
-            :style="avatarStyle(contact)"
-            :aria-hidden="!!contact.photoUrl"
-          >
-            <img
-              v-if="contact.photoUrl"
-              :src="contact.photoUrl"
-              :alt="contact.displayName"
-              class="avatar-img"
-            />
-            <span v-else class="avatar-initials">{{ initials(contact) }}</span>
-          </div>
-          <div class="card-title-block">
-            <span class="contact-name">{{ contact.displayName }}</span>
-            <span v-if="contact.title" class="contact-title">{{ contact.title }}</span>
-            <span v-if="contact.organization" class="card-org">{{ contact.organization }}</span>
-          </div>
-        </div>
+        <h2 class="groups-title">{{ $gettext('Groups') }}</h2>
+        <ul class="groups-list">
+          <li v-for="group in filteredGroups" :key="group.uid" class="group-item">
+            <button type="button" class="group-name" @click="openContact(group)">
+              {{ group.displayName }}
+            </button>
+            <span class="contact-badge">{{ $gettext('Group') }}</span>
+            <span class="group-members">
+              <template v-for="({ member, contact }, i) in groupMembers(group)" :key="member">
+                <button
+                  v-if="contact"
+                  type="button"
+                  class="group-member-link"
+                  @click="openContact(contact)"
+                >
+                  {{ contact.displayName }}
+                </button>
+                <span v-else class="group-member-unknown">{{ memberUid(member) }}</span>
+                <span v-if="i < (group.members?.length ?? 0) - 1" class="group-member-sep">, </span>
+              </template>
+            </span>
+          </li>
+        </ul>
+      </section>
 
-        <div v-if="contact.emails.length || contact.phones.length" class="card-lines">
-          <a
-            v-if="contact.emails.length"
-            :href="mailtoHref(contact.emails[0].value)"
-            class="contact-link card-line"
-            @click.stop
-          >
-            <oc-icon name="mail" size="small" />
-            <span class="card-line-text">{{ contact.emails[0].value }}</span>
-          </a>
-          <a
-            v-if="contact.phones.length"
-            :href="telHref(contact.phones[0].value)"
-            class="contact-link card-line"
-            @click.stop
-          >
-            <oc-icon name="phone" size="small" />
-            <span class="card-line-text">{{ contact.phones[0].value }}</span>
-          </a>
-        </div>
-
-        <div v-if="contact.categories?.length" class="contact-categories card-categories">
-          <span v-for="cat in contact.categories" :key="cat" class="contact-category-chip">{{
-            cat
-          }}</span>
-        </div>
-      </article>
-    </div>
-
-    <!-- Contact table -->
-    <div v-else class="contacts-table-wrapper">
-      <table class="contacts-table">
-        <caption class="sr-only">
-          {{
-            $gettext('Contacts')
-          }}
-        </caption>
-        <thead>
-          <tr>
-            <th class="col-avatar" aria-hidden="true"></th>
-            <th
-              v-for="col in columns"
-              :key="col.key"
-              :class="col.sortable === false ? '' : 'col-sortable'"
-              :aria-sort="
-                col.sortable !== false && sortKey === col.key
-                  ? sortAsc
-                    ? 'ascending'
-                    : 'descending'
-                  : 'none'
-              "
-              @click="col.sortable !== false && setSort(col.key as typeof sortKey)"
+      <!-- Card grid -->
+      <div
+        v-if="viewMode === 'cards' && filteredPeople.length"
+        class="contacts-cards"
+        role="group"
+        :aria-label="$gettext('Contacts')"
+      >
+        <article
+          v-for="contact in filteredPeople"
+          :key="contact.uid"
+          class="contact-card"
+          role="button"
+          tabindex="0"
+          @click="openContact(contact)"
+          @keyup.enter="openContact(contact)"
+          @keyup.space.prevent="openContact(contact)"
+        >
+          <input
+            type="checkbox"
+            class="card-select"
+            :checked="isSelected(contact.uid)"
+            :aria-label="$gettext('Select %{name}', { name: contact.displayName })"
+            @click.stop="toggleSelect(contact.uid, $event)"
+          />
+          <div class="card-head">
+            <div
+              class="avatar avatar-lg"
+              :style="avatarStyle(contact)"
+              :aria-hidden="!!contact.photoUrl"
             >
-              <span class="col-label">
-                {{ col.label }}
-                <oc-icon
-                  v-if="col.sortable !== false && sortKey === col.key"
-                  :name="sortAsc ? 'arrow-up-s' : 'arrow-down-s'"
-                  size="small"
-                  class="col-sort-icon"
-                />
-              </span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="contact in filteredContacts"
-            :key="contact.uid"
-            class="contact-row"
-            role="button"
-            tabindex="0"
-            @click="openContact(contact)"
-            @keyup.enter="openContact(contact)"
-            @keyup.space.prevent="openContact(contact)"
-          >
-            <!-- Avatar -->
-            <td class="col-avatar">
-              <div class="avatar" :style="avatarStyle(contact)" :aria-hidden="!!contact.photoUrl">
-                <img
-                  v-if="contact.photoUrl"
-                  :src="contact.photoUrl"
-                  :alt="contact.displayName"
-                  class="avatar-img"
-                />
-                <span v-else class="avatar-initials">{{ initials(contact) }}</span>
-              </div>
-            </td>
-
-            <!-- Name -->
-            <td class="col-name">
+              <img
+                v-if="contact.photoUrl"
+                :src="contact.photoUrl"
+                :alt="contact.displayName"
+                class="avatar-img"
+              />
+              <span v-else class="avatar-initials">{{ initials(contact) }}</span>
+            </div>
+            <div class="card-title-block">
               <span class="contact-name">{{ contact.displayName }}</span>
               <span v-if="contact.title" class="contact-title">{{ contact.title }}</span>
-            </td>
+              <span v-if="contact.organization" class="card-org">{{ contact.organization }}</span>
+            </div>
+          </div>
 
-            <!-- Groups -->
-            <td class="col-groups">
-              <span v-if="contact.categories?.length" class="contact-categories">
-                <span v-for="cat in contact.categories" :key="cat" class="contact-category-chip">{{
-                  cat
-                }}</span>
-              </span>
-              <span v-else class="text-muted">–</span>
-            </td>
+          <div v-if="contact.emails.length || contact.phones.length" class="card-lines">
+            <a
+              v-if="contact.emails.length"
+              :href="mailtoHref(contact.emails[0].value)"
+              class="contact-link card-line"
+              @click.stop
+            >
+              <oc-icon name="mail" size="small" />
+              <span class="card-line-text">{{ contact.emails[0].value }}</span>
+            </a>
+            <a
+              v-if="contact.phones.length"
+              :href="telHref(contact.phones[0].value)"
+              class="contact-link card-line"
+              @click.stop
+            >
+              <oc-icon name="phone" size="small" />
+              <span class="card-line-text">{{ contact.phones[0].value }}</span>
+            </a>
+          </div>
 
-            <!-- Organisation -->
-            <td class="col-org">{{ contact.organization ?? '–' }}</td>
+          <div v-if="contact.categories?.length" class="contact-categories card-categories">
+            <span v-for="cat in contact.categories" :key="cat" class="contact-category-chip">{{
+              cat
+            }}</span>
+          </div>
+        </article>
+      </div>
 
-            <!-- Primary email -->
-            <td class="col-email">
-              <a
-                v-if="contact.emails.length"
-                :href="mailtoHref(contact.emails[0].value)"
-                class="contact-link"
-                @click.stop
+      <!-- Contact table -->
+      <div v-else-if="filteredPeople.length" class="contacts-table-wrapper">
+        <table class="contacts-table">
+          <caption class="sr-only">
+            {{
+              $gettext('Contacts')
+            }}
+          </caption>
+          <thead>
+            <tr>
+              <th class="col-select">
+                <input
+                  type="checkbox"
+                  class="select-all-checkbox"
+                  :checked="allSelected"
+                  :indeterminate="someSelected"
+                  :aria-label="$gettext('Select all')"
+                  @change="toggleSelectAll"
+                />
+              </th>
+              <th class="col-avatar" aria-hidden="true"></th>
+              <th
+                v-for="col in columns"
+                :key="col.key"
+                :class="col.sortable === false ? '' : 'col-sortable'"
+                :aria-sort="
+                  col.sortable !== false && sortKey === col.key
+                    ? sortAsc
+                      ? 'ascending'
+                      : 'descending'
+                    : 'none'
+                "
+                @click="col.sortable !== false && setSort(col.key as typeof sortKey)"
               >
-                {{ contact.emails[0].value }}
-              </a>
-              <span v-else class="text-muted">–</span>
-            </td>
+                <span class="col-label">
+                  {{ col.label }}
+                  <oc-icon
+                    v-if="col.sortable !== false && sortKey === col.key"
+                    :name="sortAsc ? 'arrow-up-s' : 'arrow-down-s'"
+                    size="small"
+                    class="col-sort-icon"
+                  />
+                </span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="contact in filteredPeople"
+              :key="contact.uid"
+              class="contact-row"
+              role="button"
+              tabindex="0"
+              @click="openContact(contact)"
+              @keyup.enter="openContact(contact)"
+              @keyup.space.prevent="openContact(contact)"
+            >
+              <!-- Select -->
+              <td class="col-select">
+                <input
+                  type="checkbox"
+                  :checked="isSelected(contact.uid)"
+                  :aria-label="$gettext('Select %{name}', { name: contact.displayName })"
+                  @click.stop="toggleSelect(contact.uid, $event)"
+                />
+              </td>
+              <!-- Avatar -->
+              <td class="col-avatar">
+                <div class="avatar" :style="avatarStyle(contact)" :aria-hidden="!!contact.photoUrl">
+                  <img
+                    v-if="contact.photoUrl"
+                    :src="contact.photoUrl"
+                    :alt="contact.displayName"
+                    class="avatar-img"
+                  />
+                  <span v-else class="avatar-initials">{{ initials(contact) }}</span>
+                </div>
+              </td>
 
-            <!-- Primary phone -->
-            <td class="col-phone">
-              <a
-                v-if="contact.phones.length"
-                :href="telHref(contact.phones[0].value)"
-                class="contact-link"
-                @click.stop
-              >
-                {{ contact.phones[0].value }}
-              </a>
-              <span v-else class="text-muted">–</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+              <!-- Name -->
+              <td class="col-name">
+                <span class="contact-name">{{ contact.displayName }}</span>
+                <span v-if="contact.title" class="contact-title">{{ contact.title }}</span>
+              </td>
+
+              <!-- Groups -->
+              <td class="col-groups">
+                <span v-if="contact.categories?.length" class="contact-categories">
+                  <span
+                    v-for="cat in contact.categories"
+                    :key="cat"
+                    class="contact-category-chip"
+                    >{{ cat }}</span
+                  >
+                </span>
+                <span v-else class="text-muted">–</span>
+              </td>
+
+              <!-- Organisation -->
+              <td class="col-org">{{ contact.organization ?? '–' }}</td>
+
+              <!-- Primary email -->
+              <td class="col-email">
+                <a
+                  v-if="contact.emails.length"
+                  :href="mailtoHref(contact.emails[0].value)"
+                  class="contact-link"
+                  @click.stop
+                >
+                  {{ contact.emails[0].value }}
+                </a>
+                <span v-else class="text-muted">–</span>
+              </td>
+
+              <!-- Primary phone -->
+              <td class="col-phone">
+                <a
+                  v-if="contact.phones.length"
+                  :href="telHref(contact.phones[0].value)"
+                  class="contact-link"
+                  @click.stop
+                >
+                  {{ contact.phones[0].value }}
+                </a>
+                <span v-else class="text-muted">–</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
 
     <footer class="contacts-footer">
       © 2026
@@ -444,19 +563,29 @@ import { APP_ID } from '../config'
 import { findDuplicates } from '../utils/duplicates'
 import type { DuplicateGroup } from '../utils/duplicates'
 
-const { $gettext } = useGettext()
+const { $gettext, $ngettext } = useGettext()
 const {
   loading,
   error,
   loadContacts,
   updateContactsBatch,
   deleteAllContacts,
+  deleteContactsBatch,
   discardAppTokens,
   addressBooks,
   defaultBook,
   setDefaultBook
 } = useCardDAV()
-const { contacts, knownGroups, setNavigationList, setContacts } = useContactStore()
+const {
+  contacts,
+  people,
+  groups,
+  knownGroups,
+  memberUid,
+  resolveMember,
+  setNavigationList,
+  setContacts
+} = useContactStore()
 const router = useRouter()
 
 const settingGroup = ref(false)
@@ -466,7 +595,7 @@ const groupError = ref<string | null>(null)
 const bulkGroup = ref($gettext('All'))
 
 const contactsWithoutGroup = computed(() =>
-  contacts.value.filter((c) => !c.categories?.length && c.href)
+  people.value.filter((c) => !c.categories?.length && c.href)
 )
 
 async function setDefaultGroup() {
@@ -519,13 +648,14 @@ const showDuplicates = ref(false)
 const duplicateGroups = ref<DuplicateGroup[]>([])
 
 function openDuplicates() {
-  duplicateGroups.value = findDuplicates(contacts.value)
+  duplicateGroups.value = findDuplicates(people.value)
   showDuplicates.value = true
 }
 
 async function onMerged() {
+  clearSelection()
   await loadContacts()
-  duplicateGroups.value = findDuplicates(contacts.value)
+  duplicateGroups.value = findDuplicates(people.value)
 }
 
 const searchQuery = ref('')
@@ -575,7 +705,7 @@ const selectedBookHref = computed<string>({
 })
 
 function exportContacts() {
-  const csv = exportContactsToCSV(contacts.value)
+  const csv = exportContactsToCSV(people.value)
   const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -587,7 +717,14 @@ function exportContacts() {
 
 async function onImportDone() {
   showImport.value = false
+  clearSelection()
   await loadContacts()
+}
+
+/** Reload from the server: the rows may change, so the selection goes first. */
+function reloadContacts() {
+  clearSelection()
+  loadContacts()
 }
 
 async function deleteAll() {
@@ -611,13 +748,144 @@ async function deleteAll() {
   }
 }
 
+// --- Multi-select (#56) ---------------------------------------------------
+// Selection is a view concern: it records which rows are checked right now,
+// not anything about the contacts themselves, so it lives here rather than in
+// the store. It is cleared whenever the visible set changes (reload, filter),
+// because a checkbox the user can no longer see is how they delete the wrong
+// people.
+
+const selectedUids = ref<string[]>([])
+const lastSelectedUid = ref<string | null>(null)
+
+const selectedCount = computed(() => selectedUids.value.length)
+
+const selectedContacts = computed(() =>
+  selectedUids.value
+    .map((uid) => contacts.value.find((c) => c.uid === uid))
+    .filter((c): c is Contact => !!c && !!c.href)
+)
+
+const allSelected = computed(
+  () => filteredPeople.value.length > 0 && filteredPeople.value.every((c) => isSelected(c.uid))
+)
+const someSelected = computed(() => selectedCount.value > 0 && !allSelected.value)
+
+function isSelected(uid: string): boolean {
+  return selectedUids.value.includes(uid)
+}
+
+function clearSelection() {
+  selectedUids.value = []
+  lastSelectedUid.value = null
+}
+
+function toggleSelect(uid: string, event?: MouseEvent) {
+  // Shift+click selects the range between the last toggled row and this one,
+  // over the visible (filtered) list only, so a hidden row is never added.
+  if (event?.shiftKey && lastSelectedUid.value) {
+    const uids = filteredPeople.value.map((c) => c.uid)
+    const from = uids.indexOf(lastSelectedUid.value)
+    const to = uids.indexOf(uid)
+    if (from !== -1 && to !== -1) {
+      const [start, end] = from < to ? [from, to] : [to, from]
+      const next = new Set(selectedUids.value)
+      for (let i = start; i <= end; i++) next.add(uids[i])
+      selectedUids.value = [...next]
+      lastSelectedUid.value = uid
+      return
+    }
+  }
+  if (isSelected(uid)) {
+    selectedUids.value = selectedUids.value.filter((u) => u !== uid)
+  } else {
+    selectedUids.value = [...selectedUids.value, uid]
+  }
+  lastSelectedUid.value = uid
+}
+
+function toggleSelectAll() {
+  if (allSelected.value) {
+    clearSelection()
+  } else {
+    selectedUids.value = filteredPeople.value.map((c) => c.uid)
+    lastSelectedUid.value = null
+  }
+}
+
+// The selection must not outlive the list it was made against: a filter
+// change hides rows. Reloads and user switches clear it where they replace the
+// contacts (see the user-store watcher and reloadContacts below), because a
+// blanket watcher on the contacts reference would also wipe the failures a bulk
+// delete deliberately leaves selected.
+watch(searchQuery, () => clearSelection())
+
+const showDeleteSelected = ref(false)
+const deletingSelected = ref(false)
+const selectedDone = ref(0)
+const selectedTotal = ref(0)
+const selectedError = ref<string | null>(null)
+
+async function deleteSelected() {
+  const items = selectedContacts.value.map((c) => ({ href: c.href!, etag: c.etag }))
+  if (!items.length) return
+
+  deletingSelected.value = true
+  selectedDone.value = 0
+  selectedTotal.value = items.length
+  selectedError.value = null
+
+  try {
+    const results = await deleteContactsBatch(items, (done) => {
+      selectedDone.value = done
+    })
+
+    const failed = results.filter((r) => r.error || r.conflict)
+    const failedHrefs = new Set(failed.map((r) => r.href))
+    const succeededHrefs = new Set(
+      results.filter((r) => !r.error && !r.conflict).map((r) => r.href)
+    )
+
+    // Remove only what the server actually deleted; a failed href stays in the
+    // store so a reload can tell the user what is really there.
+    if (succeededHrefs.size) {
+      setContacts(contacts.value.filter((c) => !succeededHrefs.has(c.href!)))
+    }
+
+    // Keep only the failures selected: the ones that went are gone, the ones
+    // that did not stay checked so the user can retry or reload.
+    selectedUids.value = selectedUids.value.filter((uid) => {
+      const c = contacts.value.find((cc) => cc.uid === uid)
+      return c && failedHrefs.has(c.href!)
+    })
+    lastSelectedUid.value = null
+
+    if (failed.length) {
+      selectedError.value = $gettext('%{n} contact(s) could not be deleted.', {
+        n: failed.length
+      })
+    } else {
+      showDeleteSelected.value = false
+    }
+  } catch (err) {
+    selectedError.value = err instanceof Error ? err.message : String(err)
+  } finally {
+    deletingSelected.value = false
+  }
+}
+
+/** A group's members resolved to their loaded contacts, in card order. */
+function groupMembers(group: Contact): { member: string; contact?: Contact }[] {
+  return (group.members ?? []).map((member) => ({ member, contact: resolveMember(member) }))
+}
+
 function onCreated(contact: Contact) {
   showNew.value = false
   openContact(contact)
 }
 
 function openContact(contact: Contact) {
-  setNavigationList(filteredContacts.value)
+  setNavigationList(filteredPeople.value)
   router.push(`/${APP_ID}/contact/${encodeURIComponent(contact.uid)}`)
 }
 
@@ -653,20 +921,21 @@ function contactSortValue(c: Contact): string {
   }
 }
 
-const filteredContacts = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
+function matchesQuery(c: Contact, q: string): boolean {
+  return (
+    c.displayName.toLowerCase().includes(q) ||
+    c.organization?.toLowerCase().includes(q) ||
+    c.emails.some((e) => e.value.toLowerCase().includes(q)) ||
+    c.phones.some((p) => p.value.toLowerCase().includes(q)) ||
+    c.categories?.some((g) => g.toLowerCase().includes(q))
+  )
+}
 
-  const list = q
-    ? contacts.value.filter((c) => {
-        return (
-          c.displayName.toLowerCase().includes(q) ||
-          c.organization?.toLowerCase().includes(q) ||
-          c.emails.some((e) => e.value.toLowerCase().includes(q)) ||
-          c.phones.some((p) => p.value.toLowerCase().includes(q)) ||
-          c.categories?.some((g) => g.toLowerCase().includes(q))
-        )
-      })
-    : [...contacts.value]
+// The contact list shows people only; group cards are rendered in their own
+// section so a group is never mistaken for a person.
+const filteredPeople = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  const list = q ? people.value.filter((c) => matchesQuery(c, q)) : [...people.value]
 
   list.sort((a, b) => {
     const av = contactSortValue(a)
@@ -676,6 +945,12 @@ const filteredContacts = computed(() => {
   })
 
   return list
+})
+
+const filteredGroups = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  if (!q) return groups.value
+  return groups.value.filter((g) => g.displayName.toLowerCase().includes(q))
 })
 
 /** Consistent color from string */
@@ -722,6 +997,7 @@ watch(
   ([userId, token]) => {
     if (!userId) {
       // Logged out — clear contacts and drop/revoke the app token
+      clearSelection()
       setContacts([])
       discardAppTokens()
       lastLoadedUserId.value = null
@@ -731,6 +1007,7 @@ watch(
     if (userId !== lastLoadedUserId.value) {
       if (lastLoadedUserId.value) {
         // Different user — clear stale contacts and the previous user's app token
+        clearSelection()
         setContacts([])
         discardAppTokens()
         lastLoadedUserId.value = userId
@@ -1112,6 +1389,7 @@ watch(
 }
 
 .contact-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
@@ -1190,5 +1468,120 @@ watch(
 
 .card-categories {
   margin-top: auto;
+}
+
+/* --- Selection --- */
+.selection-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.75rem;
+  border-radius: 0.375rem;
+  background: var(--oc-color-background-highlight);
+  border: 1px solid var(--oc-color-border);
+}
+
+.selection-count {
+  flex: 1;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--oc-color-text-default);
+}
+
+.col-select {
+  width: 2.25rem;
+  padding-left: 1rem;
+}
+
+.select-all-checkbox,
+.card-select {
+  width: 1rem;
+  height: 1rem;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.card-select {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 1;
+}
+
+/* --- Groups section --- */
+.groups-section {
+  margin-bottom: 1.5rem;
+}
+
+.groups-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--oc-color-text-muted);
+  margin: 0 0 0.75rem;
+}
+
+.groups-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.group-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--oc-color-border);
+  border-radius: 0.5rem;
+  background: var(--oc-color-background-highlight);
+  max-width: 100%;
+}
+
+.group-name {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--oc-color-text-default);
+  cursor: pointer;
+}
+
+.group-name:hover {
+  color: var(--oc-color-swatch-brand-default);
+  text-decoration: underline;
+}
+
+.group-members {
+  font-size: 0.85rem;
+  color: var(--oc-color-text-muted);
+}
+
+.group-member-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: inherit;
+  color: var(--oc-color-swatch-brand-default);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.group-member-link:hover {
+  text-decoration: underline;
+}
+
+.group-member-unknown {
+  color: var(--oc-color-text-muted);
+}
+
+.group-member-sep {
+  color: var(--oc-color-text-muted);
 }
 </style>

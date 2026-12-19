@@ -566,3 +566,56 @@ describe('unknown parameters survive a round trip', () => {
     expect(out).toContain('X-OK=fine')
   })
 })
+
+describe('group cards round-trip', () => {
+  it('writes a 4.0 group back in the 3.0 spelling this app emits', () => {
+    // KIND and MEMBER are vCard 4.0 properties (RFC 6350 §6.1.4, §6.6.5). The
+    // builder declares VERSION:3.0, so the group must be written as
+    // X-ADDRESSBOOKSERVER-KIND / -MEMBER, the 3.0 spelling Apple exports, or a
+    // 3.0 reader would not recognise it as a group at all.
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:4.0',
+      'FN:Friends',
+      'KIND:group',
+      'MEMBER:urn:uuid:11111111-1111-1111-1111-111111111111',
+      'UID:group-001',
+      'END:VCARD'
+    )
+    const written = contactToVCard(parseVCard(raw, 'fallback'))
+
+    expect(written).toContain('VERSION:3.0')
+    expect(written).toContain('X-ADDRESSBOOKSERVER-KIND:group')
+    expect(written).toContain(
+      'X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:11111111-1111-1111-1111-111111111111'
+    )
+    // No bare KIND:group property line: the group is declared only in the
+    // 3.0 spelling (a plain substring check would also match the X- line).
+    expect(written).not.toMatch(/(^|\r\n)KIND:group(\r\n|$)/)
+    // And the rewritten card still reads back as a group with its member.
+    const reparsed = parseVCard(written, 'fallback')
+    expect(reparsed.kind).toBe('group')
+    expect(reparsed.members).toEqual(['urn:uuid:11111111-1111-1111-1111-111111111111'])
+  })
+
+  it('preserves an Apple 3.0 group verbatim through a save', () => {
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Friends',
+      'X-ADDRESSBOOKSERVER-KIND:group',
+      'X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:22222222-2222-2222-2222-222222222222',
+      'UID:group-002',
+      'END:VCARD'
+    )
+    const written = contactToVCard(parseVCard(raw, 'fallback'))
+
+    expect(written).toContain('X-ADDRESSBOOKSERVER-KIND:group')
+    expect(written).toContain(
+      'X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:22222222-2222-2222-2222-222222222222'
+    )
+    expect(parseVCard(written, 'fallback').members).toEqual([
+      'urn:uuid:22222222-2222-2222-2222-222222222222'
+    ])
+  })
+})
