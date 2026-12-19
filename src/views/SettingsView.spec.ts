@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { mountWithGettext } from '../test-utils/mount'
+import { mountWithGettext, textsOf } from '../test-utils/mount'
 
 /**
  * The screen that decides whether reminders are delivered at all.
@@ -41,10 +41,10 @@ function route(replies: Reply[]) {
 }
 
 /** Mount and let the load on mount settle. */
-async function open(replies: Reply[]) {
+async function open(replies: Reply[], language?: 'en' | 'es') {
   const { impl, calls, bodies } = route(replies)
   vi.stubGlobal('fetch', impl)
-  const wrapper = mountWithGettext(SettingsView)
+  const wrapper = mountWithGettext(SettingsView, undefined, { language })
   await flush(wrapper)
   return { wrapper, calls, bodies }
 }
@@ -92,7 +92,7 @@ describe('SettingsView', () => {
     await buttonNamed(wrapper, 'Save').trigger('click')
     await flush(wrapper)
 
-    expect(bodies[0]).toBe(JSON.stringify({ ntfy_topic: 'prm-xyz' }))
+    expect(bodies[0]).toBe(JSON.stringify({ ntfy_topic: 'prm-xyz', language: 'en' }))
     expect(wrapper.text()).toContain('Saved')
   })
 
@@ -121,7 +121,7 @@ describe('SettingsView', () => {
     await buttonNamed(wrapper, 'Save').trigger('click')
     await flush(wrapper)
 
-    expect(bodies[0]).toBe(JSON.stringify({ ntfy_topic: '' }))
+    expect(bodies[0]).toBe(JSON.stringify({ ntfy_topic: '', language: 'en' }))
     // Turning something off deserves a confirmation of what is now off.
     expect(wrapper.text()).toContain('no longer delivered')
   })
@@ -236,5 +236,87 @@ describe('SettingsView', () => {
 
     expect(wrapper.text()).toContain('Tema de ntfy')
     expect(wrapper.text()).toContain('Un tema es una contraseña')
+  })
+})
+
+// gnacho/ocapps#138: the sentence under the reminder label is written by the
+// server, so which language it uses is a fact about the server. Shown here
+// because it is otherwise invisible until a notification lands on a phone.
+describe('the language reminders arrive in', () => {
+  const notice = (wrapper: ReturnType<typeof mountWithGettext>) =>
+    textsOf(wrapper, '.st-hint').find((t) => t.includes('delivered in') || t.includes('llegan en'))
+
+  it('says Spanish when the server stored Spanish', async () => {
+    // Mounted in Spanish: the app and the server agreeing is the normal case,
+    // because the language is written from the app on every save.
+    const { wrapper } = await open(
+      [{ status: 200, body: { ntfy_topic: 'prm-abc', language: 'es' } }],
+      'es'
+    )
+
+    expect(notice(wrapper)).toBe(
+      'Los recordatorios llegan en español, el idioma de esta aplicación.'
+    )
+  })
+
+  it('says English for a user who never chose, which is what the server will send', async () => {
+    // "auto" is not shown as a third language: to the reader it means English,
+    // because that is what the server resolves it to off-request.
+    const { wrapper } = await open([
+      { status: 200, body: { ntfy_topic: 'prm-abc', language: 'auto' } }
+    ])
+
+    expect(notice(wrapper)).toBe('Reminders are delivered in English, the language of this app.')
+  })
+
+  it('says nothing at all while delivery is off', async () => {
+    // With no topic nothing is delivered, so announcing a language would be
+    // describing a notification that is never sent.
+    const { wrapper } = await open([{ status: 200, body: { ntfy_topic: '', language: 'es' } }])
+
+    expect(notice(wrapper)).toBeUndefined()
+  })
+})
+
+// The app's language and the stored one can disagree: the language travels
+// with each save, so switching the app to English and never reopening this
+// screen leaves Spanish reminders arriving. That is the one case where a
+// notice saying "the language of this app" would be a lie.
+describe('when the app and the server disagree about the language', () => {
+  const notice = (wrapper: ReturnType<typeof mountWithGettext>) =>
+    textsOf(wrapper, '.st-hint').find((t) => t.includes('delivered in') || t.includes('llegan en'))
+
+  it('names the mismatch instead of claiming the language of the app', async () => {
+    // App in English, server still wording Spanish from an earlier save.
+    const { wrapper } = await open(
+      [{ status: 200, body: { ntfy_topic: 'prm-abc', language: 'es' } }],
+      'en'
+    )
+
+    expect(notice(wrapper)).toBe(
+      'Reminders are delivered in Spanish. Save to switch them to English.'
+    )
+  })
+
+  it('treats auto and en as the same sentence, because the server does', async () => {
+    // "auto" is not a mismatch for an English app: off-request it resolves to
+    // English, so telling the user to save would be asking for a no-op.
+    const { wrapper } = await open(
+      [{ status: 200, body: { ntfy_topic: 'prm-abc', language: 'auto' } }],
+      'en'
+    )
+
+    expect(notice(wrapper)).toBe('Reminders are delivered in English, the language of this app.')
+  })
+
+  it('asks a Spanish reader to save when the server is still on English', async () => {
+    const { wrapper } = await open(
+      [{ status: 200, body: { ntfy_topic: 'prm-abc', language: 'auto' } }],
+      'es'
+    )
+
+    expect(notice(wrapper)).toBe(
+      'Los recordatorios llegan en inglés. Guarda para que pasen a llegar en español.'
+    )
   })
 })

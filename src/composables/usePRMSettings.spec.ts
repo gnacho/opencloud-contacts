@@ -6,7 +6,15 @@ vi.mock('@opencloud-eu/web-pkg', () => ({
   useAuthStore: () => ({ accessToken: 'tok' })
 }))
 
-const { usePRMSettings } = await import('./usePRMSettings')
+// The composable reads the language the app runs in to tell the backend which
+// language to word reminders in. The double is overridden per test where the
+// language is what is being asserted.
+const locale = { current: 'es' }
+vi.mock('vue3-gettext', () => ({
+  useGettext: () => locale
+}))
+
+const { usePRMSettings, reminderLanguage } = await import('./usePRMSettings')
 const { InvalidTopicError } = await import('../utils/prm-error')
 const { PRMRequestError } = await import('../utils/prm-client')
 
@@ -93,7 +101,7 @@ describe('usePRMSettings', () => {
 
     expect(await settings.save('prm-abc')).toBe(true)
     expect(calls).toEqual(['PUT settings'])
-    expect(bodies[0]).toBe(JSON.stringify({ ntfy_topic: 'prm-abc' }))
+    expect(bodies[0]).toBe(JSON.stringify({ ntfy_topic: 'prm-abc', language: 'es' }))
     // Saving a value equal to the stored one looks like nothing happened
     // without this.
     expect(settings.saved.value).toBe(true)
@@ -122,7 +130,7 @@ describe('usePRMSettings', () => {
     expect(await settings.save('')).toBe(true)
     // Not an omitted field: that would leave the stored topic untouched and
     // make clearing the box look like it worked while it kept delivering.
-    expect(bodies[0]).toBe(JSON.stringify({ ntfy_topic: '' }))
+    expect(bodies[0]).toBe(JSON.stringify({ ntfy_topic: '', language: 'es' }))
     expect(settings.topic.value).toBe('')
   })
 
@@ -132,7 +140,7 @@ describe('usePRMSettings', () => {
     const settings = usePRMSettings()
     await settings.save('  prm-abc  ')
 
-    expect(bodies[0]).toBe(JSON.stringify({ ntfy_topic: 'prm-abc' }))
+    expect(bodies[0]).toBe(JSON.stringify({ ntfy_topic: 'prm-abc', language: 'es' }))
   })
 
   it('rejects an invalid topic without asking the server', async () => {
@@ -208,5 +216,77 @@ describe('usePRMSettings', () => {
     // The user did not fix a 500 by typing, and hiding it would leave the form
     // looking like the save is pending.
     expect(settings.error.value).toBe(message)
+  })
+})
+
+// gnacho/ocapps#138: the server words reminders off-request, so it can only
+// use a language that was stored. These cover what this app stores and when.
+describe('the language reminders are delivered in', () => {
+  beforeEach(() => {
+    locale.current = 'es'
+  })
+
+  it('maps the language of the app to what the backend can actually word', () => {
+    expect(reminderLanguage('es')).toBe('es')
+    expect(reminderLanguage('es-ES')).toBe('es')
+    expect(reminderLanguage('es_ES')).toBe('es')
+    expect(reminderLanguage('EN')).toBe('en')
+    expect(reminderLanguage('en-GB')).toBe('en')
+    // Not a mistake and not a failure: the backend has two languages, and a
+    // reader of the German UI gets English rather than a German sentence this
+    // project does not have. "auto" is how the server is told to decide.
+    expect(reminderLanguage('de')).toBe('auto')
+    expect(reminderLanguage('')).toBe('auto')
+    // "espanol" is not a tag. A prefix match on "es" would accept it and a
+    // language nobody configured would start arriving in Spanish.
+    expect(reminderLanguage('esperanto')).toBe('auto')
+  })
+
+  it('reads back what the server says rather than what the app assumes', async () => {
+    // The server disagreeing with the app is the case worth covering: an
+    // instance upgraded without #138 ignores the field, and claiming on screen
+    // that reminders arrive in Spanish while English is sent is worse than
+    // saying nothing.
+    const { impl } = route([{ status: 200, body: { ntfy_topic: 'prm-abc' } }])
+    vi.stubGlobal('fetch', impl)
+    const settings = usePRMSettings()
+    await settings.load()
+
+    expect(settings.language.value).toBe('auto')
+  })
+
+  it('takes the stored language from the response when there is one', async () => {
+    const { impl } = route([{ status: 200, body: { ntfy_topic: 'prm-abc', language: 'es' } }])
+    vi.stubGlobal('fetch', impl)
+    const settings = usePRMSettings()
+    await settings.load()
+
+    expect(settings.language.value).toBe('es')
+  })
+
+  it('sends the language on every write, because the endpoint replaces rather than patches', async () => {
+    // This is the bug this change exists to avoid: omitting the field clears
+    // the stored language, so saving a topic would silently undo it.
+    locale.current = 'en-GB'
+    const { impl, bodies } = route([
+      { status: 200, body: { ntfy_topic: 'prm-abc', language: 'en' } },
+      { status: 200, body: { ntfy_topic: 'prm-def', language: 'en' } }
+    ])
+    vi.stubGlobal('fetch', impl)
+    const settings = usePRMSettings()
+
+    await settings.save('prm-abc')
+    await settings.save('prm-def')
+    expect(bodies[0]).toContain('"language":"en"')
+    expect(bodies[1]).toContain('"language":"en"')
+  })
+
+  it('tracks the language the server echoed after a save', async () => {
+    const { impl } = route([{ status: 200, body: { ntfy_topic: 'prm-abc', language: 'es' } }])
+    vi.stubGlobal('fetch', impl)
+    const settings = usePRMSettings()
+    await settings.save('prm-abc')
+
+    expect(settings.language.value).toBe('es')
   })
 })

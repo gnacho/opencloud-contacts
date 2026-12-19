@@ -519,4 +519,19 @@ export interface PRMSettings {
    * takes to subscribe to it *and* to publish to it.
    */
   ntfy_topic: string
+
+  /**
+   * Language the server words a delivered reminder in: `es`, `en`, or `auto`
+   * for "the user never chose", which the server resolves to English
+   * (gnacho/ocapps#138).
+   *
+   * It lives here, next to the topic, because delivery runs on a timer: there
+   * is no request behind it and therefore no `Accept-Language` to negotiate
+   * from, so the only possible source is something stored. This write is the
+   * one moment where the language the user reads the app in is known.
+   *
+   * Optional in the type so a response from a backend older than #138, which
+   * omits the field, is still a valid PRMSettings rather than a decode error.
+   */
+  language?: string
 }

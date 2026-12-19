@@ -79,6 +79,14 @@
         }}
       </p>
 
+      <!-- The server words the sentence under the label, so which language it
+           does that in is a fact about the server and not about this screen.
+           Shown because it is otherwise invisible until a notification lands
+           on a phone days later (gnacho/ocapps#138). -->
+      <p v-if="settings.topic.value" class="st-hint">
+        {{ languageNotice }}
+      </p>
+
       <!-- The payload carries the label and nothing else, so a label of
            "Birthday" produces a notification that says only "Birthday". Worth
            saying where delivery is switched on, not only where reminders are
@@ -99,10 +107,10 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { InvalidTopicError, prmMessage } from '../utils/prm-error'
 
-import { usePRMSettings } from '../composables/usePRMSettings'
+import { usePRMSettings, reminderLanguage } from '../composables/usePRMSettings'
 import { isValidNtfyTopic, suggestNtfyTopic } from '../utils/prm-client'
 
-const { $gettext } = useGettext()
+const { $gettext, interpolate, current } = useGettext()
 const settings = usePRMSettings()
 
 /**
@@ -124,6 +132,41 @@ const dirty = computed(() => draft.value.trim() !== settings.topic.value)
 // server rejection: aria-invalid on a 403 points at the wrong thing.
 const invalid = computed(() => settings.error.value instanceof InvalidTopicError)
 const errorMessage = computed(() => prmMessage(settings.error.value, $gettext))
+
+/**
+ * Which language the server will word the reminders in.
+ *
+ * Read off the server and not assumed from the app, because the two can
+ * disagree: the language travels with each save, so somebody who switches the
+ * app to English and never opens this screen again keeps receiving Spanish
+ * reminders. Saying "English, the language of this app" there would be a
+ * visible lie about a notification that is about to arrive in Spanish, so the
+ * mismatch is named instead, and the fix is the button already on screen.
+ *
+ * "auto" is not shown as a third language: off-request the server resolves it
+ * to English, so to the reader it *is* English, and that is what it says.
+ */
+function languageName(lang: string): string {
+  return lang === 'es' ? $gettext('Spanish') : $gettext('English')
+}
+
+const languageNotice = computed(() => {
+  // Compared as what the server will actually word, not as what is stored:
+  // "auto" and "en" are two values and one sentence.
+  const stored = settings.language.value === 'es' ? 'es' : 'en'
+  const wouldSend = reminderLanguage(current) === 'es' ? 'es' : 'en'
+
+  if (stored === wouldSend) {
+    return interpolate(
+      $gettext('Reminders are delivered in %{language}, the language of this app.'),
+      { language: languageName(stored) }
+    )
+  }
+  return interpolate(
+    $gettext('Reminders are delivered in %{language}. Save to switch them to %{appLanguage}.'),
+    { language: languageName(stored), appLanguage: languageName(wouldSend) }
+  )
+})
 
 function submit() {
   void settings.save(draft.value)
