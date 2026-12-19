@@ -253,6 +253,46 @@ describe('parseVCard — grouped properties', () => {
 // "TEL;type=CELL;type=pref:+34 600 111 222". A plain object kept only the last
 // one, so the phone was stored as type "pref" (labelled "pref" instead of
 // "Mobile") and saving normalised the card to "TEL;TYPE=pref", losing CELL.
+describe('parseVCard — base64 payloads next to other properties', () => {
+  it('does not swallow a grouped property that follows a photo', () => {
+    // Base64 padding ends the line in "=", which is also how quoted-printable
+    // marks a soft break, so the next line is only safe if it is recognised as
+    // a property. iOS writes "item1.X-ABLABEL", in lower case and with a group
+    // prefix, and that used to be eaten by the photo.
+    const payload = `${'a'.repeat(78)}==`
+    const contact = parseVCard(
+      [
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'FN:Jane Doe',
+        `PHOTO;ENCODING=b;TYPE=JPEG:${payload}`,
+        'item1.X-ABLABEL:Work direct',
+        'END:VCARD'
+      ].join('\r\n'),
+      'fallback-id'
+    )
+
+    expect(contact.photoUrl).toBe(`data:image/jpeg;base64,${payload}`)
+    expect(contact.unrecognized).toEqual(['item1.X-ABLABEL:Work direct'])
+  })
+
+  it('still joins a real quoted-printable soft break', () => {
+    const contact = parseVCard(
+      [
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'FN:Jane Doe',
+        'NOTE;ENCODING=QUOTED-PRINTABLE:first half=',
+        'second half',
+        'END:VCARD'
+      ].join('\r\n'),
+      'fallback-id'
+    )
+
+    expect(contact.note).toBe('first halfsecond half')
+  })
+})
+
 describe('parseVCard — repeated parameters', () => {
   it('keeps every value of a repeated parameter as a list', () => {
     const contact = parseVCard(
@@ -268,11 +308,13 @@ describe('parseVCard — repeated parameters', () => {
       'fallback-id'
     )
 
+    // PREF leaves the type and becomes the flag it is, rather than being
+    // dropped: the preferred entry stays preferred when the card is saved.
     expect(contact.phones).toEqual([
-      { value: '+34 600 111 222', type: 'CELL' },
+      { value: '+34 600 111 222', type: 'CELL', pref: true },
       { value: '+34 622 333 444', type: 'WORK,VOICE' }
     ])
-    expect(contact.emails).toEqual([{ value: 'jane@example.com', type: 'INTERNET' }])
+    expect(contact.emails).toEqual([{ value: 'jane@example.com', type: 'INTERNET', pref: true }])
   })
 
   it('still accepts a single comma-separated TYPE list', () => {
@@ -290,7 +332,7 @@ describe('parseVCard — repeated parameters', () => {
     expect(contact.phones).toEqual([{ value: '+34 611 222 333', type: 'CELL,VOICE' }])
   })
 
-  it('treats PREF alone as no type instead of labelling the entry "pref"', () => {
+  it('treats PREF as the flag it is instead of labelling the entry "pref"', () => {
     const contact = parseVCard(
       [
         'BEGIN:VCARD',
@@ -304,8 +346,8 @@ describe('parseVCard — repeated parameters', () => {
     )
 
     expect(contact.phones).toEqual([
-      { value: '+34 611 222 333', type: undefined },
-      { value: '+34 644 555 666', type: 'CELL' }
+      { value: '+34 611 222 333', type: undefined, pref: true },
+      { value: '+34 644 555 666', type: 'CELL', pref: true }
     ])
   })
 
@@ -323,13 +365,16 @@ describe('parseVCard — repeated parameters', () => {
       )
     )
 
-    expect(rebuilt).toContain('TEL;TYPE=CELL:+34 600 111 222')
+    // The type is the type and PREF rides beside it, in upper case and at the
+    // end: a lower case "pref" in the middle of the list is how it used to be
+    // mistaken for a type.
+    expect(rebuilt).toContain('TEL;TYPE=CELL,PREF:+34 600 111 222')
     expect(rebuilt).not.toContain('pref')
   })
 })
 
 describe('parseVCard — vCard 4.0 tel URIs and full ADR', () => {
-  it('strips the tel: scheme from a VALUE=uri phone, leaving PREF as no type', () => {
+  it('strips the tel: scheme from a VALUE=uri phone, keeping PREF as the flag', () => {
     const contact = parseVCard(
       [
         'BEGIN:VCARD',
@@ -341,7 +386,7 @@ describe('parseVCard — vCard 4.0 tel URIs and full ADR', () => {
       'fallback-id'
     )
 
-    expect(contact.phones).toEqual([{ value: '+34600111222', type: undefined }])
+    expect(contact.phones).toEqual([{ value: '+34600111222', type: undefined, pref: true }])
   })
 
   it('strips the tel: scheme even when VALUE=uri is absent', () => {

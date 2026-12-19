@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Contact } from '../types/contact'
 import { parseVCard } from './vcard-parser'
-import { contactToVCard } from './vcard-builder'
+import { contactToVCard, withoutPhotos } from './vcard-builder'
 
 /** The invariant: what I upload contains everything I read. */
 function model(c: Contact) {
@@ -15,6 +15,7 @@ function model(c: Contact) {
     suffix: c.suffix,
     organization: c.organization,
     department: c.department,
+    orgUnits: c.orgUnits,
     title: c.title,
     nickname: c.nickname,
     note: c.note,
@@ -168,20 +169,281 @@ describe('vCard round-trip over a real-world corpus', () => {
     expect(reparsed.unrecognized?.join('\n')).toContain('REV:20260102T030405Z')
   })
 
-  it('documents that ORG parts beyond the second are not modelled', () => {
-    // ORG:Company;Department;Team — the app models organization and
-    // department only. Pinned until a third field lands.
+  it('keeps every ORG component, not only the first two', () => {
+    // A team or unit level used to disappear on save, because the parser
+    // modelled two components and the builder wrote two back.
     const raw = card(
       'BEGIN:VCARD',
       'VERSION:3.0',
       'FN:Org Person',
-      'ORG:Company;Department;Team',
+      'ORG:Company;Department;Team;Squad',
       'UID:org-001',
       'END:VCARD'
     )
     const parsed = parseVCard(raw, 'fallback')
     expect(parsed.organization).toBe('Company')
     expect(parsed.department).toBe('Department')
+    expect(parsed.orgUnits).toEqual(['Team', 'Squad'])
+    expect(contactToVCard(parsed)).toContain('ORG:Company;Department;Team;Squad')
     expect(model(roundTrip(raw))).toEqual(model(parsed))
+  })
+
+  it('keeps a deeper ORG component when the ones before it are empty', () => {
+    // ORG:Company;;Team is legal: the department level is simply blank, and
+    // collapsing it would move the team up a level.
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Org Person',
+      'ORG:Company;;Team',
+      'UID:org-002',
+      'END:VCARD'
+    )
+    const parsed = parseVCard(raw, 'fallback')
+    expect(parsed.department).toBeUndefined()
+    expect(parsed.orgUnits).toEqual(['Team'])
+    expect(contactToVCard(parsed)).toContain('ORG:Company;;Team')
+  })
+
+  it('writes PREF once when the type it was given already carries it', () => {
+    // A contact built elsewhere, or one whose type was typed by hand, can
+    // arrive with PREF already inside the type. Appending the flag on top of
+    // it would write TYPE=CELL,PREF,PREF.
+    const written = contactToVCard({
+      uid: 'pref-004',
+      displayName: 'Pref Person',
+      raw: '',
+      emails: [],
+      phones: [{ value: '+34600000000', type: 'CELL,PREF', pref: true }],
+      addresses: []
+    })
+
+    expect(written).toContain('TEL;TYPE=CELL,PREF:+34600000000')
+    expect(written).not.toContain('PREF,PREF')
+  })
+
+  it('keeps an ORG level left blank between two that are filled', () => {
+    // ORG:Company;Department;;Team puts the team two levels under the
+    // department. Closing the gap promotes it one level.
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Org Person',
+      'ORG:Company;Department;;Team',
+      'UID:org-003',
+      'END:VCARD'
+    )
+    const parsed = parseVCard(raw, 'fallback')
+    expect(parsed.orgUnits).toEqual(['', 'Team'])
+    expect(contactToVCard(parsed)).toContain('ORG:Company;Department;;Team')
+    expect(model(roundTrip(raw))).toEqual(model(parsed))
+  })
+
+  it('keeps a unit on a card that names no company at all', () => {
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Org Person',
+      'ORG:;;Team',
+      'UID:org-004',
+      'END:VCARD'
+    )
+    const parsed = parseVCard(raw, 'fallback')
+    expect(parsed.organization).toBeUndefined()
+    expect(parsed.department).toBeUndefined()
+    expect(parsed.orgUnits).toEqual(['Team'])
+    expect(contactToVCard(parsed)).toContain('ORG:;;Team')
+    expect(model(roundTrip(raw))).toEqual(model(parsed))
+  })
+
+  it('keeps the preferred flag of an email and a phone', () => {
+    // PREF is a hint and not a type, so the parser is right to keep it out of
+    // `type`. Writing nothing back made the preferred entry stop being
+    // preferred, which reorders every client that sorts by it.
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Pref Person',
+      'EMAIL;TYPE=INTERNET,PREF:first@example.com',
+      'EMAIL;TYPE=INTERNET:second@example.com',
+      'TEL;TYPE=CELL;TYPE=PREF:+34600000000',
+      'UID:pref-001',
+      'END:VCARD'
+    )
+    const parsed = parseVCard(raw, 'fallback')
+    expect(parsed.emails[0]).toMatchObject({ value: 'first@example.com', pref: true })
+    expect(parsed.emails[1].pref).toBeUndefined()
+    expect(parsed.phones[0]).toMatchObject({ type: 'CELL', pref: true })
+
+    const written = contactToVCard(parsed)
+    expect(written).toContain('EMAIL;TYPE=INTERNET,PREF:first@example.com')
+    expect(written).toContain('EMAIL;TYPE=INTERNET:second@example.com')
+    expect(written).toContain('TEL;TYPE=CELL,PREF:+34600000000')
+    expect(model(roundTrip(raw))).toEqual(model(parsed))
+  })
+
+  it('writes PREF on its own when the entry has no type', () => {
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Pref Person',
+      'EMAIL;PREF=1:only@example.com',
+      'UID:pref-002',
+      'END:VCARD'
+    )
+    const parsed = parseVCard(raw, 'fallback')
+    expect(parsed.emails[0]).toMatchObject({ value: 'only@example.com', pref: true })
+    expect(parsed.emails[0].type).toBeUndefined()
+    expect(contactToVCard(parsed)).toContain('EMAIL;TYPE=PREF:only@example.com')
+  })
+
+  it('keeps the preferred flag of an address', () => {
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Pref Person',
+      'ADR;TYPE=HOME,PREF:;;Main Street 1;Town;;00000;Spain',
+      'UID:pref-003',
+      'END:VCARD'
+    )
+    const parsed = parseVCard(raw, 'fallback')
+    expect(parsed.addresses[0]).toMatchObject({ type: 'HOME', pref: true })
+    expect(contactToVCard(parsed)).toContain('ADR;TYPE=HOME,PREF:')
+    expect(model(roundTrip(raw))).toEqual(model(parsed))
+  })
+
+  it('keeps a photo held as a URL instead of deleting it from the server', () => {
+    // The URL is deliberately not fetched, to keep a third party from being
+    // told when the card is read. Not fetching it is the right call; deleting
+    // it from somebody's address book because of it is not.
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Photo Person',
+      'PHOTO;VALUE=URI:https://example.com/face.jpg',
+      'UID:photo-001',
+      'END:VCARD'
+    )
+    const parsed = parseVCard(raw, 'fallback')
+    expect(parsed.photoUrl).toBeUndefined()
+    expect(contactToVCard(parsed)).toContain('PHOTO;VALUE=URI:https://example.com/face.jpg')
+    expect(model(roundTrip(raw))).toEqual(model(parsed))
+  })
+
+  it('keeps the second photo of a card that carries two', () => {
+    const inline = 'a'.repeat(80)
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Photo Person',
+      `PHOTO;ENCODING=b;TYPE=JPEG:${inline}`,
+      'PHOTO;VALUE=URI:https://example.com/second.jpg',
+      'UID:photo-002',
+      'END:VCARD'
+    )
+    const parsed = parseVCard(raw, 'fallback')
+    expect(parsed.photoUrl).toContain('data:image/jpeg;base64,')
+    // Skipping it so a stale second line cannot overwrite the good one is
+    // right; dropping it is what the save then did.
+    expect(contactToVCard(parsed)).toContain('PHOTO;VALUE=URI:https://example.com/second.jpg')
+  })
+
+  it('keeps a photo whose inline payload the parser could not make sense of', () => {
+    // No ENCODING, and short enough to fail the base64 heuristic. The app
+    // cannot show it, which is not a reason to erase it.
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Photo Person',
+      'PHOTO;TYPE=JPEG:c2hvcnQ=',
+      'UID:photo-003',
+      'END:VCARD'
+    )
+    const parsed = parseVCard(raw, 'fallback')
+    expect(parsed.photoUrl).toBeUndefined()
+    expect(contactToVCard(parsed)).toContain('PHOTO;TYPE=JPEG:c2hvcnQ=')
+    expect(model(roundTrip(raw))).toEqual(model(parsed))
+  })
+
+  it('keeps showing the same photo when a card carries two of them', () => {
+    const first = `${'a'.repeat(79)}=`
+    const second = `${'b'.repeat(79)}=`
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Photo Person',
+      `PHOTO;ENCODING=b;TYPE=JPEG:${first}`,
+      `PHOTO;ENCODING=b;TYPE=JPEG:${second}`,
+      'UID:photo-005',
+      'END:VCARD'
+    )
+    const once = parseVCard(raw, 'fallback')
+    const twice = roundTrip(raw)
+
+    // Preserving the second one must not promote it: writing it above the
+    // first would swap which photo the app shows on every single save.
+    expect(once.photoUrl).toContain(first)
+    expect(twice.photoUrl).toBe(once.photoUrl)
+    expect(twice.unrecognized).toEqual(once.unrecognized)
+  })
+
+  it('takes the preserved photos away when the picture is removed', () => {
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Photo Person',
+      `PHOTO;ENCODING=b;TYPE=JPEG:${'a'.repeat(80)}`,
+      'PHOTO;VALUE=URI:https://example.com/second.jpg',
+      'item1.X-ABLABEL:Work direct',
+      'UID:photo-006',
+      'END:VCARD'
+    )
+    const bare = withoutPhotos(parseVCard(raw, 'fallback'))
+    const written = contactToVCard(bare)
+
+    // Deleting the picture has to delete all of them: the preserved one would
+    // otherwise be the one shown next, and there is no screen to remove it.
+    expect(written).not.toContain('PHOTO')
+    // Everything else it was keeping stays kept.
+    expect(written).toContain('item1.X-ABLABEL:Work direct')
+    expect(parseVCard(written, 'fallback').photoUrl).toBeUndefined()
+  })
+
+  it('writes a 4.0 card back as the 3.0 it actually is', () => {
+    // The output is vCard 3.0 syntax throughout: ENCODING=b for the photo,
+    // TYPE=PREF for the preferred flag, TEL as a plain number. Declaring 4.0
+    // over that would be a lie in the header that every reader then acts on,
+    // which is worse than the downgrade. Pinned so an attempt to "fix" the
+    // version without converting the body fails here.
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:4.0',
+      'FN:Four Person',
+      'EMAIL;PREF=1:four@example.com',
+      'UID:four-001',
+      'END:VCARD'
+    )
+    const written = contactToVCard(parseVCard(raw, 'fallback'))
+
+    expect(written).toContain('VERSION:3.0')
+    expect(written).not.toContain('VERSION:4.0')
+    expect(written).toContain('EMAIL;TYPE=PREF:four@example.com')
+  })
+
+  it('does not write a photo twice when it could read it', () => {
+    const inline = 'a'.repeat(80)
+    const raw = card(
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:Photo Person',
+      `PHOTO;ENCODING=b;TYPE=JPEG:${inline}`,
+      'UID:photo-004',
+      'END:VCARD'
+    )
+    const written = contactToVCard(parseVCard(raw, 'fallback'))
+
+    // Preserving the lines it cannot model must not mean keeping a copy of
+    // the one it can: that would grow the card on every save.
+    expect(written.match(/^PHOTO/gm) ?? []).toHaveLength(1)
   })
 })
