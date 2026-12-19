@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.14.0] - 2026-12-20
+
+### Fixed
+- A deploy no longer breaks a tab that was already open. Every chunk is renamed
+  on a build, so a tab held the old entrypoint and asked for a file that was no
+  longer there the moment the user navigated: `ContactsView-BiwV7XIj.mjs`
+  answered 200 under 0.12.0 and 404 once 0.13.0 was in place. Nothing caught
+  the failed import, so the view simply did not mount and the click looked
+  ignored. A failed view now reloads the page once, which fetches the current
+  entrypoint, and says so with a button if it still cannot load afterwards.
+
+### Added
+- A banner when a new version has been deployed, offering to reload. It is
+  noticed before anything breaks, by asking the server what it is serving every
+  ten minutes and whenever the tab comes back to the front. It never reloads on
+  its own: reloading this app reloads the whole of OpenCloud, and a contact
+  form that was half filled in would go with it.
+
 ## [0.13.0] - 2026-12-19
 
 ### Fixed
