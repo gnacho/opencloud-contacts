@@ -55,6 +55,11 @@ All notable changes to this project will be documented in this file.
 - Three dialog props that do not exist in design system v8 and silently did
   nothing: the cancel label, the dialog size, and the textual cancel button
   that never appeared because it has to be asked for
+- A new contact is filed under no group, and the bulk group input starts
+  empty. The default used to be a hardcoded `Alle`, then a translated `All`,
+  which is worse: `CATEGORIES` is vCard data, so the group a contact landed in
+  depended on the interface language, and switching language started a second
+  group alongside the first instead of renaming it
 
 ### Changed
 - Dependencies updated, and the translation parity check now scans the call
