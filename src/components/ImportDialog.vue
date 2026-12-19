@@ -25,6 +25,16 @@
         />
       </div>
 
+      <!-- Errors. Outside the preview on purpose: a file that could not be
+           read or parsed leaves nothing to preview, and an error rendered
+           only next to a preview is an error the user never sees. -->
+      <div v-if="errors.length" class="import-errors">
+        <p class="import-errors-title">{{ $gettext('Errors:') }}</p>
+        <ul>
+          <li v-for="(e, i) in errors" :key="i">{{ e }}</li>
+        </ul>
+      </div>
+
       <!-- File picker -->
       <div
         v-if="!parsedContacts.length"
@@ -56,14 +66,6 @@
             <div class="progress-fill" :style="{ width: progressPercent + '%' }" />
           </div>
           <p class="progress-label">{{ doneCount }} / {{ parsedContacts.length }}</p>
-        </div>
-
-        <!-- Errors -->
-        <div v-if="errors.length" class="import-errors">
-          <p class="import-errors-title">{{ $gettext('Errors:') }}</p>
-          <ul>
-            <li v-for="(e, i) in errors" :key="i">{{ e }}</li>
-          </ul>
         </div>
 
         <!-- Preview table -->
@@ -158,7 +160,16 @@ function loadFile(file: File) {
       parsedContacts.value = []
       return
     }
-    errors.value = []
+    // A file the parser understood but found nobody in is not success: it is
+    // usually the wrong file or an export without its header row, and saying
+    // nothing leaves the dialog looking as if the click did not register.
+    errors.value = parsedContacts.value.length
+      ? []
+      : [
+          $gettext(
+            'No contacts found in that file. A Thunderbird CSV export starts with a row naming its columns.'
+          )
+        ]
     done.value = false
     doneCount.value = 0
   }
