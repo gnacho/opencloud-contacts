@@ -111,6 +111,8 @@ export interface ContactSummary {
   open_tasks: number
   notes: number
   activities: number
+  /** Counted at both ends, so it is the number of rows that name this contact. */
+  relationships?: number
 }
 
 export interface BookSummary {
@@ -168,4 +170,76 @@ export interface TaskInput {
   description?: string
   due_at?: number | null
   completed_at?: number | null
+}
+
+/**
+ * A relationship between the contact being viewed and somebody else.
+ *
+ * The backend stores one row and returns it from whichever end asked: when the
+ * row was recorded the other way round, `type` already comes inverted and
+ * `reverse` is true. The client never inverts anything itself, which is the
+ * whole point of fetching the catalogue instead of carrying a copy of it.
+ *
+ * `other` is a vCard UID; `other_name` is free text for the relative who is not
+ * in the address book. Exactly one of the two is set.
+ */
+export interface PRMRelationship {
+  id: number
+  book: string
+  contact: string
+  other?: string
+  other_name?: string
+  type: string
+  group: string
+  note?: string
+  reverse: boolean
+  created_at: number
+  updated_at: number
+}
+
+export interface RelationshipInput {
+  other?: string
+  other_name?: string
+  type: string
+  note?: string
+  /**
+   * UID the client is displaying the row from. The backend uses it to work out
+   * the stored direction, so an edit made from the inverted side does not flip
+   * the relationship.
+   */
+  perspective?: string
+}
+
+/**
+ * An entry of the relationship catalogue. A type whose `inverse` is its own
+ * `slug` is symmetric ("sibling" reads the same from both ends); there is no
+ * flag for it so that the rule lives in one place.
+ */
+export interface RelationshipType {
+  slug: string
+  inverse: string
+  group: string
+}
+
+export interface GraphNode {
+  /** vCard UID, or a synthetic `rel:<id>` for an end with no vCard. */
+  contact: string
+  name?: string
+  depth: number
+}
+
+export interface GraphEdge {
+  from: string
+  to: string
+  type: string
+  id: number
+}
+
+export interface RelationshipGraph {
+  root: string
+  depth: number
+  nodes: GraphNode[]
+  edges: GraphEdge[]
+  /** The walk hit the node cap: the family shown is partial. */
+  truncated: boolean
 }

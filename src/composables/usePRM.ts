@@ -15,7 +15,11 @@ import type {
   PRMDate,
   PRMNote,
   PRMReminder,
+  PRMRelationship,
   PRMTask,
+  RelationshipGraph,
+  RelationshipInput,
+  RelationshipType,
   ReminderInput,
   TaskInput,
   TimelineCursor,
@@ -62,7 +66,16 @@ export function usePRM() {
   const reminders = ref<PRMReminder[]>([])
   const activities = ref<PRMActivity[]>([])
   const tasks = ref<PRMTask[]>([])
+  const relationships = ref<PRMRelationship[]>([])
   const summary = ref<ContactSummary | null>(null)
+
+  // The catalogue depends on the backend build, not on the contact, so it is
+  // fetched once and kept. It is only needed to build the picker, so asking
+  // for it on every contact load would be a request per contact for a dialog
+  // most visits never open.
+  const relationshipTypes = ref<RelationshipType[]>([])
+  const graph = ref<RelationshipGraph | null>(null)
+  const graphLoading = ref(false)
 
   const timeline = ref<TimelineEntry[]>([])
   const timelineCursor = ref<TimelineCursor | null>(null)
@@ -78,9 +91,13 @@ export function usePRM() {
     reminders.value = []
     activities.value = []
     tasks.value = []
+    relationships.value = []
     summary.value = null
     timeline.value = []
     timelineCursor.value = null
+    // The graph belongs to a contact; the type catalogue does not, so it
+    // survives a reset.
+    graph.value = null
   }
 
   /**
@@ -119,18 +136,25 @@ export function usePRM() {
       return
     }
 
+    // A tree belongs to the contact it was centred on, so moving to another
+    // contact drops it. Reloading the same contact keeps it: the retry button
+    // would otherwise blank a tree the user is looking at, and nothing would
+    // fetch it again until the tab is reopened.
+    if (derived !== book || uid !== contact) graph.value = null
+
     book = derived
     contact = uid
     loading.value = true
     error.value = null
     try {
       await guard(async () => {
-        const [n, d, r, a, t, page, s] = await Promise.all([
+        const [n, d, r, a, t, rel, page, s] = await Promise.all([
           api().listNotes(book, contact),
           api().listDates(book, contact),
           api().listReminders(book, contact),
           api().listActivities(book, contact),
           api().listTasks(book, contact),
+          api().listRelationships(book, contact),
           api().timeline(book, contact, null, TIMELINE_PAGE),
           api().contactSummary(book, contact)
         ])
@@ -139,6 +163,7 @@ export function usePRM() {
         reminders.value = r
         activities.value = a
         tasks.value = t
+        relationships.value = rel
         timeline.value = page.entries
         timelineCursor.value = page.next
         summary.value = s
@@ -215,6 +240,38 @@ export function usePRM() {
     if (out) tasks.value = out
   }
 
+  async function reloadRelationships(): Promise<void> {
+    const out = await guard(() => api().listRelationships(book, contact))
+    if (out) relationships.value = out
+    // A relationship the user just added or removed changes the tree, so a
+    // tree already on screen is refreshed rather than left contradicting the
+    // list right above it.
+    if (graph.value) await loadGraph(graph.value.depth)
+  }
+
+  /**
+   * Fetch the relationship catalogue once. The picker cannot be built without
+   * it, and building a local copy of what a type inverts to is how a contact
+   * ends up shown as its own grandparent.
+   */
+  async function ensureRelationshipTypes(): Promise<void> {
+    if (relationshipTypes.value.length > 0) return
+    const out = await guard(() => api().relationshipTypes())
+    if (out) relationshipTypes.value = out
+  }
+
+  /** Load the family graph around the current contact. */
+  async function loadGraph(depth?: number): Promise<void> {
+    if (!book || !contact) return
+    graphLoading.value = true
+    try {
+      const out = await guard(() => api().relationshipGraph(book, contact, depth))
+      if (out) graph.value = out
+    } finally {
+      graphLoading.value = false
+    }
+  }
+
   return {
     available: readonly(available),
     loading: readonly(loading),
@@ -227,6 +284,10 @@ export function usePRM() {
     reminders,
     activities,
     tasks,
+    relationships,
+    relationshipTypes,
+    graph,
+    graphLoading: readonly(graphLoading),
     summary,
     timeline,
     timelineLoading: readonly(timelineLoading),
@@ -234,6 +295,8 @@ export function usePRM() {
 
     load,
     loadMoreTimeline,
+    ensureRelationshipTypes,
+    loadGraph,
 
     addNote: (input: NoteInput) =>
       mutate(() => api().createNote(book, contact, input), reloadNotes),
@@ -265,6 +328,21 @@ export function usePRM() {
     editTask: (id: number, input: TaskInput) =>
       mutate(() => api().updateTask(id, input), reloadTasks),
     removeTask: (id: number) => mutate(() => api().deleteTask(id), reloadTasks),
+
+    addRelationship: (input: RelationshipInput) =>
+      mutate(() => api().createRelationship(book, contact, input), reloadRelationships),
+    /**
+     * Edit a relationship as it is being displayed. The perspective is the
+     * contact this panel belongs to, so a row shown inverted is corrected in
+     * the terms the user is reading, not in the terms it happens to be stored.
+     */
+    editRelationship: (id: number, input: RelationshipInput) =>
+      mutate(
+        () => api().updateRelationship(id, { ...input, perspective: contact }),
+        reloadRelationships
+      ),
+    removeRelationship: (id: number) =>
+      mutate(() => api().deleteRelationship(id), reloadRelationships),
     /** Mark a task done or open again; the module stores it as a timestamp. */
     toggleTask: (task: PRMTask) =>
       mutate(
