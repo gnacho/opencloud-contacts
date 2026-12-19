@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.6.0] - 2026-12-19
 
 ### Fixed
 - The README no longer claims app tokens are cached in `localStorage`. They are
@@ -48,6 +48,40 @@ All notable changes to this project will be documented in this file.
   Birthdays already on a card are offered as a date to track instead of being
   retyped. Spanish translations included
 
+## [0.5.1] - 2026-12-06
+
+### Fixed
+- Creating a contact over plain http, conditional deletes, and CardDAV URL
+  safety: a server-supplied href is now resolved and checked to be same-origin
+  and under `/carddav/` before an `Authorization` header follows it, and
+  deletes send `If-Match` so a concurrent edit is detected instead of silently
+  overwritten
+
+### Documentation
+- How to install and update the app with `ocapps-ext`
+
+## [0.5.0] - 2026-11-08
+
+### Added
+- Card layout for the contact list, with the choice between list and cards
+  persisted
+- Spanish translations
+- The vCard round-trip is pinned by tests over a real-world corpus, and
+  properties the parser does not recognise are preserved rather than dropped
+
+### Fixed
+- Grouped vCard properties are read instead of being discarded, repeated
+  parameters accumulate, `PREF` is treated as a preference, the `tel:` scheme
+  is stripped from phone URIs, and PO box and unit survive in `ADR`
+- Contacts are deduplicated by href, UIDs are http-safe, and extension columns
+  are handled; CSV sanitising is symmetric, and formula triggers after `;` are
+  neutralised for semicolon-delimited spreadsheets
+- A merge no longer loses notes, and every field is shown before it
+- Updates send `If-Match`, so concurrent edits are detected
+- The edit dialog closes when the route switches to another contact, and the
+  detail view loads the contacts when the store is empty
+- Uniform row heights and spacing for dynamic field rows
+
 ### Security
 - Deploys no longer log in as root. The dev-deploy workflow and `deploy.sh`
   now use a `deploy-contacts` user whose keys are bound to a forced command
@@ -58,7 +92,10 @@ All notable changes to this project will be documented in this file.
 - All workflows remove the Forgejo token from `.git/config` right after
   cloning, so dependency code running during install and build cannot read it
 
-## [0.4.4] – 2026-10-03
+### Changed
+- The extension zip is published as a release asset
+
+## [0.4.4] - 2026-10-03
 
 ### Fixed
 - Sidebar navigation no longer logs an `Error` to the console on every route
@@ -71,7 +108,7 @@ All notable changes to this project will be documented in this file.
   vitest 5, TypeScript 6, vue-tsc 3, vue3-gettext 4.0.1
 - `pnpm audit` is clean (all previous findings were build/test-time only)
 
-## [0.4.3] – 2026-10-03
+## [0.4.3] - 2026-10-03
 
 ### Security
 - CSV export: values starting with `=`, `+`, `-`, `@`, tab or CR are prefixed
@@ -94,7 +131,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 - CI runs on Node 24 with pnpm pinned to 10.28.1
 
-## [0.4.2] – 2026-10-03
+## [0.4.2] - 2026-10-03
 
 ### Security
 - CardDAV app token is no longer persisted in `localStorage`; it is kept in
@@ -109,7 +146,7 @@ All notable changes to this project will be documented in this file.
 - Updated OpenCloud SDK packages to v8.0.0
 - Business card appearance improved in dark mode
 
-## [0.4.1] – 2026-04-29
+## [0.4.1] - 2026-04-29
 
 ### Added
 - Duplicate detection: find contacts with identical names and review them grouped
@@ -122,14 +159,14 @@ All notable changes to this project will be documented in this file.
   dialog before executing
 - Hover tooltips on icon-only toolbar buttons (duplicates, delete all, reload)
 
-## [0.4.0] – 2026-04-18
+## [0.4.0] - 2026-04-18
 
 ### Changed
 - **Breaking:** App-ID renamed from `contacts-test` to `opencloud-contacts`.
   Existing installations must rename their apps directory:
   `config/opencloud/apps/contacts-test/` → `config/opencloud/apps/opencloud-contacts/`
 
-## [0.3.2] – 2026-04-17
+## [0.3.2] - 2026-04-17
 
 ### Fixed
 - PHOTO parsing: `unfold()` no longer strips base64 padding `=` at line-end as
@@ -141,13 +178,13 @@ All notable changes to this project will be documented in this file.
   base64) instead of a vCard 4.0 data URI — Radicale/vobject was splitting on
   the comma in `data:image/jpeg;base64,…` and dropping the payload
 
-## [0.3.1] – 2026-04-14
+## [0.3.1] - 2026-04-14
 
 ### Added
 - Forgejo CI workflow (build + test on every push/PR)
 - Forgejo Release workflow (build, zip, publish on tag)
 
-## [0.3.0] – 2026-04-13
+## [0.3.0] - 2026-04-13
 
 ### Added
 - Business card detail view: colored header with avatar, name, title and organization
@@ -162,7 +199,7 @@ All notable changes to this project will be documented in this file.
 - `deploy.sh`: use `docker compose restart` instead of `up -d` so OpenCloud always re-reads manifest
 - `deploy.sh`: restart Traefik after OpenCloud to prevent routing outages
 
-## [0.2.0] – 2026-04-05
+## [0.2.0] - 2026-04-05
 
 ### Added
 - Version footer in ContactsView and ContactDetailView
@@ -187,14 +224,14 @@ All notable changes to this project will be documented in this file.
 - CardDAV import performance: sliding window concurrency, sequential writes
 - Security hardening: CardDAV URL validation, photo URL handling, credential leak fixes
 
-## [0.1.1] – 2026-04-04
+## [0.1.1] - 2026-04-04
 
 ### Fixed
 - Various stability and routing fixes
 - Named route navigation, keyboard handler and GIF support in AvatarUpload
 - Contact detail: email/call link styling aligned with oc-button
 
-## [0.1.0] – 2026-04-04
+## [0.1.0] - 2026-04-04
 
 ### Added
 - Initial release: OpenCloud Contacts web extension
