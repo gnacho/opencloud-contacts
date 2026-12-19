@@ -508,3 +508,75 @@ describe('PRMPanel', () => {
     expect(tabs()[0].attributes('aria-selected')).toBe('true')
   })
 })
+
+// ---------------------------------------------------------------------------
+// Issue #93: a life event can be shared, so deleting it from here removes it
+// from the other participants too, and the panel says how many. That sentence
+// was a single `$gettext` with the count written into it, which made "removed
+// from 1 other contacts as well" the message for the commonest case of all: an
+// event shared with one person.
+// ---------------------------------------------------------------------------
+
+describe('PRMPanel - the notice after deleting a shared life event', () => {
+  async function removeSharedWith(people: number, language: 'en' | 'es' = 'en') {
+    const prm = fakePRM({
+      lifeEventsLoaded: ref(true),
+      lifeEvents: ref([
+        {
+          id: 3,
+          book: 'personal',
+          type: 'moved',
+          title: 'The wedding',
+          description: '',
+          place: '',
+          date: { year: 2020, month: null, day: null },
+          participants: [{ contact: 'uid-me' }],
+          created_at: 1,
+          updated_at: 1
+        } as PRMLifeEvent
+      ])
+    })
+    // What the composable answers with: everyone the event was on, the contact
+    // being looked at included, which the panel filters out of the count.
+    prm.removeLifeEvent = vi
+      .fn()
+      .mockResolvedValue([
+        { contact: 'uid-me' },
+        ...Array.from({ length: people }, (_, i) => ({ contact: `uid-${i}` }))
+      ])
+    state.prm = prm
+
+    const wrapper = mountWithGettext(
+      PRMPanel,
+      { uid: 'uid-me', href: '/books/personal/me.vcf' },
+      { language }
+    )
+    await wrapper.findAll('.prm-tab')[7].trigger('click')
+    // By its icon rather than its `aria-label`: the label is translated, so
+    // `[aria-label="Delete"]` finds nothing once the panel is in Spanish, which
+    // is half of what these tests are for.
+    const deleteButton = wrapper
+      .findAll('.prm-event button')
+      .find((b) => b.html().includes('delete-bin'))!
+    await deleteButton.trigger('click')
+    await wrapper.find('.confirm-dialog .oc-modal-body-actions-confirm').trigger('click')
+    await Promise.resolve()
+    await wrapper.vm.$nextTick()
+
+    return wrapper.find('.prm-event-notice').text().replace(/\s+/g, ' ')
+  }
+
+  it('says one other contact, not "1 other contacts"', async () => {
+    expect(await removeSharedWith(1)).toBe('The event was removed from 1 other contact as well.')
+    expect(await removeSharedWith(1, 'es')).toBe('El evento se quitó también de 1 contacto más.')
+  })
+
+  it('still says contacts for more than one', async () => {
+    expect(await removeSharedWith(3)).toBe('The event was removed from 3 other contacts as well.')
+    expect(await removeSharedWith(3, 'es')).toBe('El evento se quitó también de 3 contactos más.')
+  })
+
+  it('says nothing about others when nobody else was on it', async () => {
+    expect(await removeSharedWith(0)).toBe('The event was removed.')
+  })
+})

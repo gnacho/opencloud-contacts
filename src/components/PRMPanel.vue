@@ -223,7 +223,7 @@ const emit = defineEmits<{
 
 const contacts = computed(() => props.contacts)
 
-const { $gettext, current: locale } = useGettext()
+const { $gettext, $ngettext, current: locale } = useGettext()
 const prm = usePRM()
 
 type TabId =
@@ -255,9 +255,12 @@ async function removeLifeEvent(id: number): Promise<void> {
   if (!people) return
   const others = people.filter((p) => p.contact !== props.uid)
   removalNotice.value = others.length
-    ? $gettext('The event was removed from %{n} other contacts as well.', {
-        n: String(others.length)
-      })
+    ? $ngettext(
+        'The event was removed from 1 other contact as well.',
+        'The event was removed from %{n} other contacts as well.',
+        others.length,
+        { n: others.length }
+      )
     : $gettext('The event was removed.')
 }
 

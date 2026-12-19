@@ -99,7 +99,7 @@ const emit = defineEmits<{
   toggle: [task: PRMTask]
 }>()
 
-const { $gettext, current: locale } = useGettext()
+const { $gettext, $ngettext, current: locale } = useGettext()
 const {
   pending: confirmation,
   ask: askConfirm,
@@ -134,7 +134,7 @@ function dueLabel(task: PRMTask): string {
   const days = daysUntil(task.due_at, Math.floor(Date.now() / 1000))
   if (days === 0) return $gettext('today')
   if (days === 1) return $gettext('tomorrow')
-  if (days < 0) return $gettext('%{n} days overdue', { n: String(-days) })
+  if (days < 0) return $ngettext('1 day overdue', '%{n} days overdue', -days, { n: -days })
   return formatInstant(task.due_at, locale)
 }
 
