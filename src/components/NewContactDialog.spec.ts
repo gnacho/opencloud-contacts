@@ -35,6 +35,13 @@ async function fill(w: ReturnType<typeof mountWithGettext>, label: string, value
   await w.find(`#${CSS.escape(id)}`).setValue(value)
 }
 
+/** Press the button whose label reads exactly this. */
+const press = async (w: ReturnType<typeof mountWithGettext>, label: string) => {
+  const button = w.findAll('button').find((b) => b.text().trim() === label)
+  if (!button) throw new Error(`no button reading ${label}`)
+  await button.trigger('click')
+}
+
 beforeEach(() => {
   putContact.mockClear()
   putContact.mockResolvedValue('https://cloud.example.com/carddav/u-1/book/x.vcf')
@@ -136,5 +143,115 @@ describe('NewContactDialog', () => {
       expect(id, `unassociated label: ${label.text()}`).toBeTruthy()
       expect(wrapper.find(`#${CSS.escape(id as string)}`).exists()).toBe(true)
     }
+  })
+
+  it('files the card under the same uid the card declares', async () => {
+    const wrapper = mountWithGettext(NewContactDialog)
+    await fill(wrapper, 'First name', 'Ana')
+
+    await confirm(wrapper).trigger('click')
+    await vi.waitUntil(() => putContact.mock.calls.length > 0, { timeout: 2000 })
+
+    const [uid, vcard] = putContact.mock.calls[0] as unknown as [string, string]
+    // The file name and the UID inside are two separate arguments here, and
+    // the rest of the app keys contacts off the UID while CardDAV keys them
+    // off the path. A card filed under a different uid than it declares is
+    // findable by neither.
+    expect(uid).toBeTruthy()
+    expect(vcard).toContain(`UID:${uid}`)
+  })
+
+  it('names a contact that was given nothing but a company', async () => {
+    const wrapper = mountWithGettext(NewContactDialog)
+    await fill(wrapper, 'Organisation', 'Domatix')
+
+    await confirm(wrapper).trigger('click')
+    await vi.waitUntil(() => putContact.mock.calls.length > 0, { timeout: 2000 })
+
+    const [, vcard] = putContact.mock.calls[0] as unknown as [string, string]
+    // A supplier with no contact person is an ordinary entry in an address
+    // book, and FN is mandatory, so the company name has to fill it rather
+    // than the card going out as "Unknown".
+    expect(vcard).toContain('FN:Domatix')
+  })
+
+  it('stops filling the display name once it has been written by hand', async () => {
+    const wrapper = mountWithGettext(NewContactDialog)
+    await fill(wrapper, 'Display name', 'Dr. Ana Pérez')
+    await fill(wrapper, 'First name', 'Ana')
+    await fill(wrapper, 'Last name', 'Pérez')
+
+    await confirm(wrapper).trigger('click')
+    await vi.waitUntil(() => putContact.mock.calls.length > 0, { timeout: 2000 })
+
+    const [, vcard] = putContact.mock.calls[0] as unknown as [string, string]
+    // The derived name is a convenience, not a correction. Overwriting what
+    // the user typed is how a title or a middle name silently disappears.
+    expect(vcard).toContain('FN:Dr. Ana Pérez')
+  })
+
+  it('drops the empty rows the form leaves behind', async () => {
+    const wrapper = mountWithGettext(NewContactDialog)
+    await fill(wrapper, 'First name', 'Ana')
+    await press(wrapper, 'Add email')
+    await press(wrapper, 'Add phone')
+
+    await confirm(wrapper).trigger('click')
+    await vi.waitUntil(() => putContact.mock.calls.length > 0, { timeout: 2000 })
+
+    const [, vcard] = putContact.mock.calls[0] as unknown as [string, string]
+    // Pressing Add and then changing your mind is normal. An empty EMAIL or
+    // TEL line is a property with no value, which other clients show as a
+    // blank row the user cannot delete from here.
+    expect(vcard).not.toContain('EMAIL')
+    expect(vcard).not.toContain('TEL')
+  })
+
+  it('cannot be saved twice by pressing the button again', async () => {
+    let release: () => void = () => {}
+    putContact.mockImplementationOnce(
+      () => new Promise<string>((resolve) => (release = () => resolve('/carddav/x.vcf')))
+    )
+    const wrapper = mountWithGettext(NewContactDialog)
+    await fill(wrapper, 'First name', 'Ana')
+
+    await confirm(wrapper).trigger('click')
+    await vi.waitUntil(() => confirm(wrapper).attributes('disabled') !== undefined, {
+      timeout: 2000
+    })
+    await confirm(wrapper).trigger('click')
+
+    // Two PUTs with two different uids leave the contact in the book twice,
+    // and the duplicate has to be found and merged by hand afterwards.
+    expect(putContact).toHaveBeenCalledTimes(1)
+    release()
+  })
+
+  it('stays open after a failure so the typing is not lost', async () => {
+    putContact.mockRejectedValueOnce(new Error('507 Insufficient Storage'))
+    const wrapper = mountWithGettext(NewContactDialog)
+    await fill(wrapper, 'First name', 'Ana')
+
+    await confirm(wrapper).trigger('click')
+    await vi.waitUntil(() => wrapper.text().includes('507'), { timeout: 2000 })
+
+    // Closing on failure throws away everything that was typed, and the error
+    // would be reported over a screen the user can no longer act on.
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(confirm(wrapper).attributes('disabled')).toBeUndefined()
+  })
+
+  it('announces the contact it stored, not a copy without the href', async () => {
+    const wrapper = mountWithGettext(NewContactDialog)
+    await fill(wrapper, 'First name', 'Ana')
+
+    await confirm(wrapper).trigger('click')
+    await vi.waitUntil(() => (wrapper.emitted('created') ?? []).length > 0, { timeout: 2000 })
+
+    const [created] = wrapper.emitted('created')![0] as [{ href?: string; raw?: string }]
+    // The parent navigates to what it is handed. Without the href and the raw
+    // card it navigates to a contact that cannot be edited until a reload.
+    expect(created.href).toBe('https://cloud.example.com/carddav/u-1/book/x.vcf')
+    expect(created.raw).toContain('BEGIN:VCARD')
   })
 })

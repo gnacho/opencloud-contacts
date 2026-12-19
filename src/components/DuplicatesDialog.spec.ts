@@ -39,6 +39,19 @@ const groups = (): DuplicateGroup[] => [
 /** The footer confirm button, which is "Merge all" while the list is shown. */
 const confirm = (w: ReturnType<typeof mountWithGettext>) => w.find('.oc-modal-body-actions-confirm')
 
+/** The per-group Merge button, one for each group in the list. */
+const groupMerge = (w: ReturnType<typeof mountWithGettext>, i: number) =>
+  w.findAll('.duplicate-group .group-actions button')[i]
+
+/** Untick a row. Every box starts ticked, so a test that wants a partial
+ *  selection takes boxes away rather than adding them.
+ *
+ *  Only `change` is fired, not `setValue`: the component keeps the selection
+ *  itself and binds `:checked` one way, so it toggles on the event. Setting
+ *  the value fires `change` too, and the box would come back ticked. */
+const untick = async (w: ReturnType<typeof mountWithGettext>, i: number) =>
+  await w.findAll('.dup-table input[type="checkbox"]')[i].trigger('change')
+
 const settle = async (w: ReturnType<typeof mountWithGettext>) => {
   await new Promise((resolve) => setTimeout(resolve, 0))
   await w.vm.$nextTick()
@@ -155,5 +168,98 @@ describe('DuplicatesDialog', () => {
 
     expect(wrapper.emitted('close')).toBeUndefined()
     expect(wrapper.find('.oc-modal-title-text').text()).toBe('Duplicate contacts')
+  })
+
+  it('says so and offers nothing to merge when there are no duplicates', () => {
+    const wrapper = mountWithGettext(DuplicatesDialog, { groups: [] })
+
+    // Reached by searching a book that has no duplicates in it. An empty list
+    // with a live "Merge all" underneath reads as a dialog that failed to load.
+    expect(wrapper.find('.no-duplicates').text()).toBe('No duplicate contacts found.')
+    expect(confirm(wrapper).attributes('disabled')).toBeDefined()
+  })
+
+  it('needs two contacts ticked before a group can be merged', async () => {
+    const wrapper = mountWithGettext(DuplicatesDialog, { groups: groups() })
+    await wrapper.vm.$nextTick()
+
+    expect(groupMerge(wrapper, 0).attributes('disabled')).toBeUndefined()
+    await untick(wrapper, 0)
+
+    // One contact is not a duplicate of anything. Merging it would rewrite a
+    // card nobody asked to change, against an etag that may already be stale.
+    expect(groupMerge(wrapper, 0).attributes('disabled')).toBeDefined()
+  })
+
+  it('previews one group before writing anything', async () => {
+    const wrapper = mountWithGettext(DuplicatesDialog, { groups: groups() })
+    await wrapper.vm.$nextTick()
+
+    await groupMerge(wrapper, 0).trigger('click')
+    await settle(wrapper)
+
+    // The preview is the only place the user sees what the merge decided to
+    // keep, and it has to come before the write, not after it.
+    expect(wrapper.text()).toContain('Ana Pérez')
+    expect(updateContact).not.toHaveBeenCalled()
+    expect(deleteContactEntry).not.toHaveBeenCalled()
+  })
+
+  it('leaves a group with a single contact ticked out of Merge all', async () => {
+    const wrapper = mountWithGettext(DuplicatesDialog, { groups: groups() })
+    await wrapper.vm.$nextTick()
+
+    // Second group reduced to one ticked contact: the user ruled the other out.
+    await untick(wrapper, 2)
+
+    await confirm(wrapper).trigger('click')
+    await settle(wrapper)
+
+    // The count in the confirmation is the last thing the user reads before
+    // contacts are deleted, so it has to be the number of groups that will
+    // actually be merged, not the number on screen.
+    expect(wrapper.text()).toContain('This will merge 1 group(s)')
+
+    await confirm(wrapper).trigger('click')
+    await settle(wrapper)
+
+    // One write, for the group that still has a merge in it. Writing the lone
+    // card of the second group would be a save nobody asked for.
+    expect(updateContact).toHaveBeenCalledTimes(1)
+    const [href] = updateContact.mock.calls[0] as unknown as [string, string, string]
+    expect(href).toContain('a1')
+  })
+
+  it('cannot be merged twice by pressing the button again', async () => {
+    let release: () => void = () => {}
+    updateContact.mockImplementationOnce(
+      () => new Promise<string>((resolve) => (release = () => resolve('"new-etag"')))
+    )
+    const wrapper = mountWithGettext(DuplicatesDialog, { groups: groups() })
+    await wrapper.vm.$nextTick()
+
+    await confirm(wrapper).trigger('click')
+    await settle(wrapper)
+    await confirm(wrapper).trigger('click')
+    await vi.waitUntil(() => confirm(wrapper).attributes('disabled') !== undefined, {
+      timeout: 2000
+    })
+    await confirm(wrapper).trigger('click')
+
+    // The second run would delete against etags the first has already replaced,
+    // and this dialog deletes.
+    expect(updateContact).toHaveBeenCalledTimes(1)
+    release()
+  })
+
+  it('closes from the list, where cancelling is not backing out of a merge', async () => {
+    const wrapper = mountWithGettext(DuplicatesDialog, { groups: groups() })
+
+    await wrapper.find('.oc-modal-title-actions-cancel').trigger('click')
+
+    // Cancelling while confirming goes back a step, which is covered above.
+    // From the list there is no step to go back to, so it has to close, or the
+    // dialog cannot be dismissed at all.
+    expect(wrapper.emitted('close')).toHaveLength(1)
   })
 })
