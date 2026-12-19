@@ -37,8 +37,7 @@ const groups = (): DuplicateGroup[] => [
 ]
 
 /** The footer confirm button, which is "Merge all" while the list is shown. */
-const confirm = (w: ReturnType<typeof mountWithGettext>) =>
-  w.find('.oc-modal-body-actions-confirm')
+const confirm = (w: ReturnType<typeof mountWithGettext>) => w.find('.oc-modal-body-actions-confirm')
 
 const settle = async (w: ReturnType<typeof mountWithGettext>) => {
   await new Promise((resolve) => setTimeout(resolve, 0))
@@ -133,9 +132,7 @@ describe('DuplicatesDialog', () => {
     // First group merges, second one fails. Two contacts are already gone from
     // the server at that point, so a parent that does not reload goes on
     // showing them and the next action on one of them 404s.
-    updateContact
-      .mockResolvedValueOnce('"new-etag"')
-      .mockRejectedValueOnce(new Error('boom'))
+    updateContact.mockResolvedValueOnce('"new-etag"').mockRejectedValueOnce(new Error('boom'))
     const wrapper = mountWithGettext(DuplicatesDialog, { groups: groups() })
 
     await confirm(wrapper).trigger('click')

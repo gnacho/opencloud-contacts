@@ -19,8 +19,7 @@ vi.mock('../composables/useContactStore', () => ({
 
 const { default: NewContactDialog } = await import('./NewContactDialog.vue')
 
-const confirm = (w: ReturnType<typeof mountWithGettext>) =>
-  w.find('.oc-modal-body-actions-confirm')
+const confirm = (w: ReturnType<typeof mountWithGettext>) => w.find('.oc-modal-body-actions-confirm')
 
 /**
  * Types into the field the given label names, the way a user does: find the
