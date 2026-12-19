@@ -2,6 +2,36 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.15.0] - 2026-12-20
+
+### Added
+- Settings hands the phone app ([ocrm-mobile](https://github.com/gnacho/ocrm-mobile))
+  a connection, as a QR to scan or as text to paste. That client needs a server,
+  a login, a credential and the address books to read, and typing four values
+  into a phone by hand is how one of them ends up wrong and the failure looks
+  like a wrong password
+- The phone gets a token of its own: its own label and a one year expiry, not
+  the hourly ones this app mints for CardDAV and revokes when the tab closes.
+  A background sync that dies at the hour is an app that silently does nothing,
+  and revoking a phone must not log this app out
+- Connected phones are listed and can be cut off from the same screen that
+  handed them out, including the one whose code is still on screen. The
+  creation endpoint answers with the token and not with its id, so without
+  matching it back the one credential its owner can see would be the only one
+  they could not revoke
+
+### Security
+- The code is an account-wide app password, and the screen says so before
+  offering to create one. It is never persisted: it lives in memory for as long
+  as the screen is open, and leaving the page forgets it while the token stays
+  valid and stays listed
+- Over plain `http://` no code is produced at all. The phone refuses such a
+  code unless it is a debug build, so the only thing a silent one would achieve
+  is sending the password in clear text first
+- The pairing list is filtered by the phone's label. `GET /auth-app/tokens`
+  returns every app token of the account, and offering to revoke the rest would
+  be offering to break credentials this screen knows nothing about
+
 ## [0.14.0] - 2026-12-20
 
 ### Fixed
