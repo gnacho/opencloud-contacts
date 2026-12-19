@@ -153,10 +153,6 @@ describe('contactsToVCardFile', () => {
     const file = contactsToVCardFile(imported)
     const reimported = parseVCardFile(file)
     expect(reimported.skipped).toEqual([])
-    expect(reimported.imported.map((c) => c.uid)).toEqual([
-      'jane-001',
-      'anna-001',
-      'marco-001'
-    ])
+    expect(reimported.imported.map((c) => c.uid)).toEqual(['jane-001', 'anna-001', 'marco-001'])
   })
 })

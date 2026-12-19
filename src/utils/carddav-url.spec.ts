@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { contactHref, isSafeCardDAVPath, collectionHrefOf, isChildCollectionPath } from './carddav-url'
+import {
+  contactHref,
+  isSafeCardDAVPath,
+  collectionHrefOf,
+  isChildCollectionPath
+} from './carddav-url'
 
 describe('contactHref', () => {
   const book = 'https://cloud.example/carddav/u1/def-addressbook/'
@@ -43,7 +48,8 @@ describe('isChildCollectionPath', () => {
   const home = '/carddav/u1/'
   it('accepts a book under the home', () =>
     expect(isChildCollectionPath('/carddav/u1/work/', home)).toBe(true))
-  it('rejects the home itself', () => expect(isChildCollectionPath('/carddav/u1/', home)).toBe(false))
+  it('rejects the home itself', () =>
+    expect(isChildCollectionPath('/carddav/u1/', home)).toBe(false))
   it('rejects a collection outside the home', () =>
     expect(isChildCollectionPath('/carddav/u2/work/', home)).toBe(false))
   it('rejects a sibling prefix that only starts with the home text', () =>

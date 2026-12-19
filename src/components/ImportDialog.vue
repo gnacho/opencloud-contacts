@@ -165,9 +165,7 @@ watch(
 )
 
 const total = computed(() => (parsed.value ? parsed.value.contacts.length : 0))
-const skipped = computed(() =>
-  parsed.value?.kind === 'vcard' ? parsed.value.skipped : []
-)
+const skipped = computed(() => (parsed.value?.kind === 'vcard' ? parsed.value.skipped : []))
 const skippedCount = computed(() => skipped.value.length)
 
 const progressPercent = computed(() =>

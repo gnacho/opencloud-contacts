@@ -502,7 +502,9 @@ export function useCardDAV() {
       })
       if (!response.ok) {
         evictTokenOnAuthFailure(response.status)
-        throw new Error(`PROPFIND failed for ${book.href}: ${response.status} ${response.statusText}`)
+        throw new Error(
+          `PROPFIND failed for ${book.href}: ${response.status} ${response.statusText}`
+        )
       }
       const xml = await response.text()
       // Extract every href that is a resource (not a collection).

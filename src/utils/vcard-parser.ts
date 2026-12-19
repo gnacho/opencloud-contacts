@@ -1,9 +1,4 @@
-import type {
-  Contact,
-  ContactEmail,
-  ContactPhone,
-  ContactAddress
-} from '../types/contact'
+import type { Contact, ContactEmail, ContactPhone, ContactAddress } from '../types/contact'
 
 /**
  * Unfolds vCard lines: continuation lines start with a space or tab.
@@ -478,20 +473,22 @@ export function parseVCard(raw: string, uid: string): Contact {
  * and binary fields like PHOTO get &#13; injected into their base64 data.
  */
 function decodeXmlEntities(text: string): string {
-  return text
-    .replace(/&#13;/g, '\r')
-    .replace(/&#10;/g, '\n')
-    .replace(/&#xD;/gi, '\r')
-    .replace(/&#xA;/gi, '\n')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    // &amp; goes last, not first. Decoding it first turns the escaped text
-    // "&amp;lt;" into "&lt;" and then into "<", so a note whose literal
-    // content is "&lt;b&gt;" came back as "<b>". Unescaping runs from the
-    // most specific entity down to the ampersand itself.
-    .replace(/&amp;/g, '&')
+  return (
+    text
+      .replace(/&#13;/g, '\r')
+      .replace(/&#10;/g, '\n')
+      .replace(/&#xD;/gi, '\r')
+      .replace(/&#xA;/gi, '\n')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      // &amp; goes last, not first. Decoding it first turns the escaped text
+      // "&amp;lt;" into "&lt;" and then into "<", so a note whose literal
+      // content is "&lt;b&gt;" came back as "<b>". Unescaping runs from the
+      // most specific entity down to the ampersand itself.
+      .replace(/&amp;/g, '&')
+  )
 }
 
 /**
@@ -578,4 +575,3 @@ export function parseAddressBookPropfind(xmlText: string): AddressBookEntry[] {
 
   return books
 }
-

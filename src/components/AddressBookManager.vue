@@ -157,10 +157,13 @@ async function remove(book: AddressBook) {
   // confirmation here is about the data loss, not the scope.
   const message =
     n > 0
-      ? $gettext('Delete the address book "%{name}" and its %{n} contacts? This cannot be undone.', {
-          name: book.displayName,
-          n
-        })
+      ? $gettext(
+          'Delete the address book "%{name}" and its %{n} contacts? This cannot be undone.',
+          {
+            name: book.displayName,
+            n
+          }
+        )
       : $gettext('Delete the address book "%{name}"?', { name: book.displayName })
   if (!window.confirm(message)) return
 
@@ -181,9 +184,7 @@ function setDefault(book: AddressBook) {
 }
 
 function exportBook(book: AddressBook) {
-  const inBook = contacts.value.filter(
-    (c) => c.href && collectionHrefOf(c.href) === book.href
-  )
+  const inBook = contacts.value.filter((c) => c.href && collectionHrefOf(c.href) === book.href)
   const vcf = contactsToVCardFile(inBook)
   const blob = new Blob([vcf], { type: 'text/vcard;charset=utf-8' })
   const url = URL.createObjectURL(blob)

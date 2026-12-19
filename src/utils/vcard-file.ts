@@ -29,7 +29,10 @@ export interface VCardFileImportResult {
  * block here; parseVCardFile counts and reports it.
  */
 export function splitVCardBlocks(raw: string): string[] {
-  const text = raw.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+  const text = raw
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
   const blocks: string[] = []
   const endRe = /END:VCARD/gi
   let searchFrom = 0
@@ -55,7 +58,9 @@ function hasContent(block: string): boolean {
     const colon = line.indexOf(':')
     if (colon === -1) return false
     const raw = line.slice(0, colon)
-    const name = (raw.lastIndexOf('.') === -1 ? raw : raw.slice(raw.lastIndexOf('.') + 1)).toUpperCase()
+    const name = (
+      raw.lastIndexOf('.') === -1 ? raw : raw.slice(raw.lastIndexOf('.') + 1)
+    ).toUpperCase()
     return !envelope.has(name)
   })
 }
