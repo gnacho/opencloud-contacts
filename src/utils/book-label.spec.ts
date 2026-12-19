@@ -27,9 +27,7 @@ describe('bookLabel', () => {
   })
 
   it('does not take the name of a different book', () => {
-    expect(
-      bookLabel('/carddav/u-1/work/', { '/carddav/u-1/private/': 'Private' })
-    ).toBe('work')
+    expect(bookLabel('/carddav/u-1/work/', { '/carddav/u-1/private/': 'Private' })).toBe('work')
   })
 
   it('ignores an empty display name', () => {

@@ -314,7 +314,7 @@ export function useCardDAV() {
 
     return books.map((book) => ({
       url: resolveCardDAVUrl(book.href),
-      displayName: book.displayName,
+      displayName: book.displayName
     }))
   }
 
