@@ -16,7 +16,7 @@ A CardDAV contacts web application for [OpenCloud](https://opencloud.eu) 8.x, bu
 - Find and merge duplicate contacts (single group or all at once)
 - Import contacts from Thunderbird CSV export
 - Fully integrated into the OpenCloud UI (left sidebar, app menu)
-- Optional relationship features: notes, important dates, reminders, logged interactions, tasks and a per-contact timeline (see below)
+- Optional relationship features: notes, important dates, reminders, logged interactions, tasks, relationships with a family tree, gifts, debts, pets and a per-contact timeline (see below)
 
 ## Tech Stack
 
@@ -115,6 +115,26 @@ The panel covers:
 | Interactions | Calls, meetings, messages, emails and letters, with a date |
 | Dates | Birthdays and anniversaries, with the year optional, plus their reminders |
 | Tasks | Things to do for this person, with a due date |
+| Relationships | Family, partner, friends and colleagues, plus a family tree drawn from them |
+| Belongings | Gifts and ideas, debts in either direction, and pets |
+
+Three things in that last tab are worth knowing before you rely on them:
+
+- **Money is never mixed between currencies.** Amounts are held as whole units
+  of the currency's smallest denomination, with the currency beside them, and
+  there are no exchange rates anywhere in the app. A contact who owes you in
+  euros and whom you owe in pounds gets two balances, not one total that would
+  look authoritative and be wrong.
+- **A gift's direction is its status.** An idea and a present given are the same
+  row at different stages; something you received from them is the third state.
+  A debt is the other way round: who owes whom is a field of its own, because it
+  does not change when the debt is settled.
+- **A pet's dates have no timezone and an optional year.** An adopted animal
+  often has no known birth year, and a birthday pushed through a timezone is how
+  it ends up a day early.
+
+Addresses are deliberately not in that tab: an address belongs to the vCard, where
+every other CardDAV client can already read it.
 
 ### Enabling it
 
@@ -164,7 +184,13 @@ src/
 │   ├── PRMDates.vue            # Important dates
 │   ├── PRMReminders.vue        # Reminders of those dates
 │   ├── PRMTasks.vue            # Tasks tab
-│   └── PRMTimeline.vue         # Merged timeline
+│   ├── PRMTimeline.vue         # Merged timeline
+│   ├── PRMRelationships.vue    # Relationships tab
+│   ├── PRMFamilyTree.vue       # Family tree, laid out by distance
+│   ├── PRMBelongings.vue       # Belongings tab (three sections)
+│   ├── PRMGifts.vue            # Gifts and ideas
+│   ├── PRMDebts.vue            # Debts, with a balance per currency
+│   └── PRMPets.vue             # Pets
 ├── composables/
 │   ├── useCardDAV.ts           # CardDAV communication
 │   ├── useContactStore.ts      # Shared reactive state
@@ -174,7 +200,11 @@ src/
     ├── vcard-builder.ts        # Contact → vCard 3.0
     ├── csv-importer.ts         # Thunderbird CSV → vCard
     ├── prm-client.ts           # prm API client (degrades when absent)
-    └── prm-format.ts           # Civil dates vs instants, countdowns
+    ├── prm-format.ts           # Civil dates vs instants, countdowns
+    ├── money.ts                # Minor units in, locale text out, no floats
+    ├── relationship-labels.ts  # Wording for the relationship catalogue
+    ├── relationship-tree.ts    # Deterministic layout of the family tree
+    └── species-labels.ts       # Wording for the pet species catalogue
 ```
 
 ## Documentation

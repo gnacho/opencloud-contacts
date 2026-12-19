@@ -113,6 +113,11 @@ export interface ContactSummary {
   activities: number
   /** Counted at both ends, so it is the number of rows that name this contact. */
   relationships?: number
+  /** Pending ideas only, not every gift ever given. */
+  gift_ideas?: number
+  /** Outstanding debts counted, never totalled: no number can total two currencies. */
+  open_debts?: number
+  pets?: number
 }
 
 export interface BookSummary {
@@ -242,4 +247,122 @@ export interface RelationshipGraph {
   edges: GraphEdge[]
   /** The walk hit the node cap: the family shown is partial. */
   truncated: boolean
+}
+
+/**
+ * A gift's direction lives in its status, not in a field of its own: there is
+ * no idea for a gift somebody else will give you, so a separate direction
+ * would have a combination that cannot exist. `idea` and `given` are for the
+ * contact, `received` came from them.
+ */
+export type GiftStatus = 'idea' | 'given' | 'received'
+
+export interface PRMGift {
+  id: number
+  book: string
+  contact: string
+  name: string
+  occasion?: string
+  status: GiftStatus
+  /**
+   * Integer minor units (cents), or null when the price is unknown, which is
+   * the normal case for a gift received. Never a float: money in a float is
+   * how a total of 15.00 renders as 14.999999999999998.
+   */
+  amount: number | null
+  /** ISO 4217 code, empty exactly when amount is null. */
+  currency?: string
+  note?: string
+  created_at: number
+  updated_at: number
+}
+
+export interface GiftInput {
+  name: string
+  occasion?: string
+  status?: GiftStatus
+  amount?: number | null
+  currency?: string
+  note?: string
+}
+
+/** Who owes whom. Unlike a gift's, this does not change when it is settled. */
+export type DebtDirection = 'they_owe' | 'i_owe'
+
+export type DebtStatus = 'outstanding' | 'settled'
+
+export interface PRMDebt {
+  id: number
+  book: string
+  contact: string
+  direction: DebtDirection
+  /** Integer minor units, always present and positive. */
+  amount: number
+  currency: string
+  reason?: string
+  status: DebtStatus
+  settled_at: number | null
+  created_at: number
+  updated_at: number
+}
+
+export interface DebtInput {
+  direction: DebtDirection
+  amount: number
+  currency: string
+  reason?: string
+  status?: DebtStatus
+}
+
+/**
+ * Outstanding total of one currency. The two directions are kept apart as well
+ * as their difference, because a net of zero means either a settled account or
+ * two open debts that cancel out, and those are not the same thing.
+ */
+export interface DebtBalance {
+  currency: string
+  they_owe: number
+  i_owe: number
+  net: number
+}
+
+/**
+ * A calendar date with an optional year, which is what a birthday is: parts,
+ * not an instant. Rendering it through `new Date()` on a composed string is
+ * how a birthday ends up a day early west of UTC.
+ */
+export interface CivilDate {
+  year: number | null
+  month: number
+  day: number
+}
+
+export interface PRMPet {
+  id: number
+  book: string
+  contact: string
+  name: string
+  /** Slug from the served catalogue; an unknown one is shown as itself. */
+  species: string
+  /** Free text, which is what keeps the catalogue short. */
+  breed?: string
+  born: CivilDate | null
+  died: CivilDate | null
+  note?: string
+  created_at: number
+  updated_at: number
+}
+
+export interface PetInput {
+  name: string
+  species: string
+  breed?: string
+  born?: CivilDate | null
+  died?: CivilDate | null
+  note?: string
+}
+
+/** One entry of the pet species catalogue, served so there is only one copy. */
+export interface PetSpecies {
+  slug: string
 }

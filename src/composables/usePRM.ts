@@ -8,6 +8,14 @@ import {
 } from '../utils/prm-client'
 import type {
   ActivityInput,
+  DebtBalance,
+  DebtInput,
+  GiftInput,
+  PetInput,
+  PetSpecies,
+  PRMDebt,
+  PRMGift,
+  PRMPet,
   ContactSummary,
   DateInput,
   NoteInput,
@@ -77,6 +85,24 @@ export function usePRM() {
   const graph = ref<RelationshipGraph | null>(null)
   const graphLoading = ref(false)
 
+  // Belongings are fetched when their tab is first opened, not with the
+  // contact. Adding them to the parallel load would make eleven requests per
+  // contact for a tab most visits never reach; the tab's own counts come from
+  // the summary, which is requested anyway.
+  const gifts = ref<PRMGift[]>([])
+  const debts = ref<PRMDebt[]>([])
+  const debtBalances = ref<DebtBalance[]>([])
+  const pets = ref<PRMPet[]>([])
+  const belongingsLoading = ref(false)
+  // Whether the three lists on hand belong to the contact in view. A plain
+  // "are they empty" check cannot tell "not fetched yet" from "fetched, and
+  // there are none", and the difference is an empty state versus a spinner.
+  const belongingsLoaded = ref(false)
+
+  // Depends on the backend build rather than on the contact, like the
+  // relationship catalogue, so it is fetched once and survives a reset.
+  const petSpecies = ref<PetSpecies[]>([])
+
   const timeline = ref<TimelineEntry[]>([])
   const timelineCursor = ref<TimelineCursor | null>(null)
   const timelineLoading = ref(false)
@@ -98,6 +124,11 @@ export function usePRM() {
     // The graph belongs to a contact; the type catalogue does not, so it
     // survives a reset.
     graph.value = null
+    gifts.value = []
+    debts.value = []
+    debtBalances.value = []
+    pets.value = []
+    belongingsLoaded.value = false
   }
 
   /**
@@ -140,7 +171,14 @@ export function usePRM() {
     // contact drops it. Reloading the same contact keeps it: the retry button
     // would otherwise blank a tree the user is looking at, and nothing would
     // fetch it again until the tab is reopened.
-    if (derived !== book || uid !== contact) graph.value = null
+    if (derived !== book || uid !== contact) {
+      graph.value = null
+      gifts.value = []
+      debts.value = []
+      debtBalances.value = []
+      pets.value = []
+      belongingsLoaded.value = false
+    }
 
     book = derived
     contact = uid
@@ -260,6 +298,73 @@ export function usePRM() {
     if (out) relationshipTypes.value = out
   }
 
+  /**
+   * Fetch the pet species catalogue once, for the same reason as the
+   * relationship types: a second copy of a vocabulary served by the backend is
+   * a copy that can disagree with it.
+   */
+  async function ensurePetSpecies(): Promise<void> {
+    if (petSpecies.value.length > 0) return
+    const out = await guard(() => api().petSpecies())
+    if (out) petSpecies.value = out
+  }
+
+  /**
+   * Load the three belonging collections and the balances of the contact in
+   * view. Called when the tab is first opened and after a mutation, so the
+   * balances can never disagree with the list of debts above them.
+   */
+  async function loadBelongings(): Promise<void> {
+    if (!book || !contact) return
+    belongingsLoading.value = true
+    try {
+      await guard(async () => {
+        const [g, d, b, p] = await Promise.all([
+          api().listGifts(book, contact),
+          api().listDebts(book, contact),
+          api().debtBalances(book, contact),
+          api().listPets(book, contact)
+        ])
+        gifts.value = g
+        debts.value = d
+        debtBalances.value = b
+        pets.value = p
+        belongingsLoaded.value = true
+      })
+    } finally {
+      belongingsLoading.value = false
+    }
+  }
+
+  async function reloadGifts(): Promise<void> {
+    const out = await guard(() => api().listGifts(book, contact))
+    if (out) gifts.value = out
+  }
+
+  /**
+   * Reload the debts and their balances together. Refreshing one without the
+   * other is how a settled debt ends up still counted in the total printed
+   * directly above it.
+   */
+  async function reloadDebts(): Promise<void> {
+    const out = await guard(async () => {
+      const [list, balances] = await Promise.all([
+        api().listDebts(book, contact),
+        api().debtBalances(book, contact)
+      ])
+      return { list, balances }
+    })
+    if (out) {
+      debts.value = out.list
+      debtBalances.value = out.balances
+    }
+  }
+
+  async function reloadPets(): Promise<void> {
+    const out = await guard(() => api().listPets(book, contact))
+    if (out) pets.value = out
+  }
+
   /** Load the family graph around the current contact. */
   async function loadGraph(depth?: number): Promise<void> {
     if (!book || !contact) return
@@ -288,6 +393,13 @@ export function usePRM() {
     relationshipTypes,
     graph,
     graphLoading: readonly(graphLoading),
+    gifts,
+    debts,
+    debtBalances,
+    pets,
+    petSpecies,
+    belongingsLoading: readonly(belongingsLoading),
+    belongingsLoaded: readonly(belongingsLoaded),
     summary,
     timeline,
     timelineLoading: readonly(timelineLoading),
@@ -297,6 +409,8 @@ export function usePRM() {
     loadMoreTimeline,
     ensureRelationshipTypes,
     loadGraph,
+    ensurePetSpecies,
+    loadBelongings,
 
     addNote: (input: NoteInput) =>
       mutate(() => api().createNote(book, contact, input), reloadNotes),
@@ -343,6 +457,39 @@ export function usePRM() {
       ),
     removeRelationship: (id: number) =>
       mutate(() => api().deleteRelationship(id), reloadRelationships),
+
+    addGift: (input: GiftInput) =>
+      mutate(() => api().createGift(book, contact, input), reloadGifts),
+    editGift: (id: number, input: GiftInput) =>
+      mutate(() => api().updateGift(id, input), reloadGifts),
+    removeGift: (id: number) => mutate(() => api().deleteGift(id), reloadGifts),
+
+    addDebt: (input: DebtInput) =>
+      mutate(() => api().createDebt(book, contact, input), reloadDebts),
+    editDebt: (id: number, input: DebtInput) =>
+      mutate(() => api().updateDebt(id, input), reloadDebts),
+    removeDebt: (id: number) => mutate(() => api().deleteDebt(id), reloadDebts),
+    /**
+     * Settle a debt or reopen it. The backend fills the settlement date, and
+     * keeps the original one when a settled debt is saved again, so the day it
+     * was paid does not move on an unrelated edit.
+     */
+    toggleDebt: (debt: PRMDebt) =>
+      mutate(
+        () =>
+          api().updateDebt(debt.id, {
+            direction: debt.direction,
+            amount: debt.amount,
+            currency: debt.currency,
+            reason: debt.reason,
+            status: debt.status === 'settled' ? 'outstanding' : 'settled'
+          }),
+        reloadDebts
+      ),
+
+    addPet: (input: PetInput) => mutate(() => api().createPet(book, contact, input), reloadPets),
+    editPet: (id: number, input: PetInput) => mutate(() => api().updatePet(id, input), reloadPets),
+    removePet: (id: number) => mutate(() => api().deletePet(id), reloadPets),
     /** Mark a task done or open again; the module stores it as a timestamp. */
     toggleTask: (task: PRMTask) =>
       mutate(

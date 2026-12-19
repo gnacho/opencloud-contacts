@@ -129,6 +129,28 @@
         @remove="prm.removeTask"
         @toggle="prm.toggleTask"
       />
+
+      <PRMBelongings
+        v-else-if="active === 'belongings'"
+        :gifts="prm.gifts.value"
+        :debts="prm.debts.value"
+        :balances="prm.debtBalances.value"
+        :pets="prm.pets.value"
+        :species="prm.petSpecies.value"
+        :loading="prm.belongingsLoading.value"
+        :loaded="prm.belongingsLoaded.value"
+        :busy="prm.loading.value"
+        @add-gift="prm.addGift"
+        @edit-gift="prm.editGift"
+        @remove-gift="prm.removeGift"
+        @add-debt="prm.addDebt"
+        @edit-debt="prm.editDebt"
+        @remove-debt="prm.removeDebt"
+        @toggle-debt="prm.toggleDebt"
+        @add-pet="prm.addPet"
+        @edit-pet="prm.editPet"
+        @remove-pet="prm.removePet"
+      />
     </div>
   </section>
 </template>
@@ -139,6 +161,7 @@ import { useGettext } from 'vue3-gettext'
 import { usePRM } from '../composables/usePRM'
 import { formatInstant } from '../utils/prm-format'
 import PRMActivities from './PRMActivities.vue'
+import PRMBelongings from './PRMBelongings.vue'
 import PRMDates from './PRMDates.vue'
 import PRMNotes from './PRMNotes.vue'
 import PRMFamilyTree from './PRMFamilyTree.vue'
@@ -178,7 +201,15 @@ const contacts = computed(() => props.contacts)
 const { $gettext, current: locale } = useGettext()
 const prm = usePRM()
 
-type TabId = 'overview' | 'timeline' | 'notes' | 'activities' | 'dates' | 'tasks' | 'relationships'
+type TabId =
+  | 'overview'
+  | 'timeline'
+  | 'notes'
+  | 'activities'
+  | 'dates'
+  | 'tasks'
+  | 'relationships'
+  | 'belongings'
 const active = ref<TabId>('overview')
 const prefill = ref<ReminderPrefill | null>(null)
 
@@ -195,8 +226,37 @@ const tabs = computed<Array<{ id: TabId; label: string; count: number }>>(() => 
     id: 'relationships',
     label: $gettext('Relationships'),
     count: prm.relationships.value.length
+  },
+  {
+    // Gifts, debts and pets share one tab: ten tabs wrap onto three rows in a
+    // side panel, and these three are read together anyway. The badge counts
+    // what is pending, open ideas and open debts, rather than every row: a
+    // gift already given is history and does not need chasing.
+    id: 'belongings',
+    label: $gettext('Belongings'),
+    count: belongingsCount.value
   }
 ])
+
+/**
+ * What is pending across the three belonging collections: read from the
+ * summary while the tab has never been opened, and from the loaded lists once
+ * it has. The summary arrives with the contact anyway, so the badge costs
+ * nothing before the first visit, and switching source keeps it honest after a
+ * gift is added without having to reload the summary.
+ */
+const belongingsCount = computed(() => {
+  if (prm.belongingsLoaded.value) {
+    return (
+      prm.gifts.value.filter((g) => g.status === 'idea').length +
+      prm.debts.value.filter((d) => d.status !== 'settled').length +
+      prm.pets.value.length
+    )
+  }
+  const s = prm.summary.value
+  if (!s) return 0
+  return (s.gift_ideas ?? 0) + (s.open_debts ?? 0) + (s.pets ?? 0)
+})
 
 /**
  * The catalogue and the graph are only fetched when the tab is first opened.
@@ -204,6 +264,14 @@ const tabs = computed<Array<{ id: TabId; label: string; count: number }>>(() => 
  * most visits never reach.
  */
 watch(active, (tab) => {
+  if (tab === 'belongings') {
+    void prm.ensurePetSpecies()
+    // Only on the first visit for this contact: every mutation reloads the
+    // lists already, so refetching on each tab switch would be four requests
+    // for data that is on screen.
+    if (!prm.belongingsLoaded.value) void prm.loadBelongings()
+    return
+  }
   if (tab !== 'relationships') return
   void prm.ensureRelationshipTypes()
   if (!prm.graph.value) void prm.loadGraph()

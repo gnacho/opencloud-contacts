@@ -409,3 +409,169 @@ describe('usePRM relationships', () => {
     expect(prm.graph.value?.root).toBe('uid-1')
   })
 })
+
+describe('usePRM belongings', () => {
+  const withBelongings: Record<string, Reply> = {
+    ...loaded,
+    gifts: { status: 200, body: [{ id: 11, contact: 'uid-1', name: 'A kite', status: 'idea' }] },
+    debts: {
+      status: 200,
+      body: [
+        {
+          id: 12,
+          contact: 'uid-1',
+          direction: 'they_owe',
+          amount: 5000,
+          currency: 'EUR',
+          status: 'outstanding',
+          settled_at: null
+        }
+      ]
+    },
+    'debts/balances': {
+      status: 200,
+      body: [{ currency: 'EUR', they_owe: 5000, i_owe: 0, net: 5000 }]
+    },
+    pets: { status: 200, body: [{ id: 13, contact: 'uid-1', name: 'Lola', species: 'cat' }] },
+    'pet-species': { status: 200, body: [{ slug: 'cat' }, { slug: 'dog' }] }
+  }
+
+  it('is not part of a contact load', async () => {
+    const { impl, calls } = route(withBelongings)
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+
+    // Four more requests per contact for a tab most visits never open. The
+    // badge comes from the summary, which is requested anyway.
+    expect(calls).not.toContain('GET gifts')
+    expect(calls).not.toContain('GET debts')
+    expect(calls).not.toContain('GET debts/balances')
+    expect(calls).not.toContain('GET pets')
+    expect(prm.belongingsLoaded.value).toBe(false)
+  })
+
+  it('loads the three collections and the balances together on demand', async () => {
+    const { impl, calls } = route(withBelongings)
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+    await prm.loadBelongings()
+
+    expect(prm.gifts.value).toHaveLength(1)
+    expect(prm.debts.value).toHaveLength(1)
+    expect(prm.pets.value).toHaveLength(1)
+    expect(prm.debtBalances.value).toHaveLength(1)
+    expect(calls).toContain('GET debts/balances')
+    expect(prm.belongingsLoaded.value).toBe(true)
+  })
+
+  it('reports loaded even when the contact has nothing, which is not the same as unvisited', async () => {
+    // An "are the lists empty" check cannot tell "never fetched" from
+    // "fetched, and there is nothing", and that difference is a spinner
+    // forever versus an empty state.
+    const { impl } = route({ ...loaded, 'debts/balances': { status: 200, body: [] } })
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+    await prm.loadBelongings()
+
+    expect(prm.gifts.value).toHaveLength(0)
+    expect(prm.belongingsLoaded.value).toBe(true)
+  })
+
+  it('forgets the belongings of the previous contact but keeps the species catalogue', async () => {
+    const { impl } = route(withBelongings)
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+    await prm.ensurePetSpecies()
+    await prm.loadBelongings()
+    expect(prm.pets.value).toHaveLength(1)
+
+    await prm.load(HREF.replace('abc.vcf', 'def.vcf'), 'uid-2')
+
+    // This is the phase 2 bug with three more lists to leak: showing another
+    // person's debts under a contact's name is worse than showing nothing.
+    expect(prm.gifts.value).toHaveLength(0)
+    expect(prm.debts.value).toHaveLength(0)
+    expect(prm.debtBalances.value).toHaveLength(0)
+    expect(prm.pets.value).toHaveLength(0)
+    expect(prm.belongingsLoaded.value).toBe(false)
+    // The catalogue belongs to the build, not to the contact.
+    expect(prm.petSpecies.value).toHaveLength(2)
+  })
+
+  it('fetches the species catalogue once', async () => {
+    const { impl, calls } = route(withBelongings)
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+    await prm.ensurePetSpecies()
+    await prm.ensurePetSpecies()
+
+    expect(calls.filter((c) => c === 'GET pet-species')).toHaveLength(1)
+  })
+
+  it('reloads the balances with the debts, so the total cannot contradict the list', async () => {
+    const { impl, calls } = route(withBelongings)
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+    await prm.loadBelongings()
+
+    const before = calls.filter((c) => c === 'GET debts/balances').length
+    await prm.toggleDebt({
+      id: 12,
+      book: BOOK,
+      contact: 'uid-1',
+      direction: 'they_owe',
+      amount: 5000,
+      currency: 'EUR',
+      status: 'outstanding',
+      settled_at: null,
+      created_at: 1,
+      updated_at: 1
+    })
+
+    // Settling a debt changes the balance printed right above the list.
+    expect(calls.filter((c) => c === 'GET debts/balances').length).toBeGreaterThan(before)
+    expect(calls).toContain('PUT debts/12')
+  })
+
+  it('sends the opposite status when a debt is toggled, keeping the direction', async () => {
+    const bodies: string[] = []
+    const impl = ((url: string, init: RequestInit = {}) => {
+      if (init.body) bodies.push(init.body as string)
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve([]),
+        text: () => Promise.resolve('[]')
+      } as Response)
+    }) as unknown as typeof fetch
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+
+    const settled = {
+      id: 12,
+      book: BOOK,
+      contact: 'uid-1',
+      direction: 'i_owe' as const,
+      amount: 5000,
+      currency: 'EUR',
+      status: 'settled' as const,
+      settled_at: 99,
+      created_at: 1,
+      updated_at: 1
+    }
+    await prm.toggleDebt(settled)
+
+    const sent = JSON.parse(bodies[bodies.length - 1])
+    expect(sent.status).toBe('outstanding')
+    // Who owes whom does not change when a debt is reopened.
+    expect(sent.direction).toBe('i_owe')
+    expect(sent.amount).toBe(5000)
+  })
+})
