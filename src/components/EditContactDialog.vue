@@ -1,10 +1,9 @@
 <template>
   <oc-modal
     :title="$gettext('Edit contact')"
-    :button-cancel-text="$gettext('Cancel')"
     :button-confirm-text="saving ? $gettext('Saving…') : $gettext('Save')"
     :button-confirm-disabled="saving"
-    size="medium"
+    show-cancel-action
     @cancel="$emit('close')"
     @confirm="save"
   >
@@ -20,22 +19,26 @@
           <legend class="edit-section-title">{{ $gettext('Name') }}</legend>
           <div class="edit-row edit-row-2">
             <div class="edit-field">
-              <label>{{ $gettext('First name') }}</label>
-              <input v-model="form.firstName" type="text" class="oc-text-input" />
+              <label :for="`${fieldId}-firstName`">{{ $gettext('First name') }}</label>
+              <input
+                :id="`${fieldId}-firstName`" v-model="form.firstName" type="text" class="oc-text-input" />
             </div>
             <div class="edit-field">
-              <label>{{ $gettext('Last name') }}</label>
-              <input v-model="form.lastName" type="text" class="oc-text-input" />
+              <label :for="`${fieldId}-lastName`">{{ $gettext('Last name') }}</label>
+              <input
+                :id="`${fieldId}-lastName`" v-model="form.lastName" type="text" class="oc-text-input" />
             </div>
           </div>
           <div class="edit-row edit-row-2">
             <div class="edit-field">
-              <label>{{ $gettext('Display name') }}</label>
-              <input v-model="form.displayName" type="text" class="oc-text-input" />
+              <label :for="`${fieldId}-displayName`">{{ $gettext('Display name') }}</label>
+              <input
+                :id="`${fieldId}-displayName`" v-model="form.displayName" type="text" class="oc-text-input" />
             </div>
             <div class="edit-field">
-              <label>{{ $gettext('Nickname') }}</label>
-              <input v-model="form.nickname" type="text" class="oc-text-input" />
+              <label :for="`${fieldId}-nickname`">{{ $gettext('Nickname') }}</label>
+              <input
+                :id="`${fieldId}-nickname`" v-model="form.nickname" type="text" class="oc-text-input" />
             </div>
           </div>
         </fieldset>
@@ -45,12 +48,14 @@
           <legend class="edit-section-title">{{ $gettext('Organisation') }}</legend>
           <div class="edit-row edit-row-2">
             <div class="edit-field">
-              <label>{{ $gettext('Organisation') }}</label>
-              <input v-model="form.organization" type="text" class="oc-text-input" />
+              <label :for="`${fieldId}-organization`">{{ $gettext('Organisation') }}</label>
+              <input
+                :id="`${fieldId}-organization`" v-model="form.organization" type="text" class="oc-text-input" />
             </div>
             <div class="edit-field">
-              <label>{{ $gettext('Title') }}</label>
-              <input v-model="form.title" type="text" class="oc-text-input" />
+              <label :for="`${fieldId}-title`">{{ $gettext('Title') }}</label>
+              <input
+                :id="`${fieldId}-title`" v-model="form.title" type="text" class="oc-text-input" />
             </div>
           </div>
         </fieldset>
@@ -218,8 +223,9 @@
         <fieldset class="edit-section">
           <legend class="edit-section-title">{{ $gettext('More') }}</legend>
           <div class="edit-field" style="margin-top: 0.5rem">
-            <label>{{ $gettext('Birthday') }}</label>
+            <label :for="`${fieldId}-birthday`">{{ $gettext('Birthday') }}</label>
             <input
+              :id="`${fieldId}-birthday`"
               v-model="form.birthday"
               type="date"
               class="oc-text-input"
@@ -252,8 +258,9 @@
             {{ $gettext('Add website') }}
           </oc-button>
           <div class="edit-field" style="margin-top: 0.5rem">
-            <label>{{ $gettext('Notes') }}</label>
-            <textarea v-model="form.note" class="oc-textarea" rows="3" />
+            <label :for="`${fieldId}-note`">{{ $gettext('Notes') }}</label>
+            <textarea
+              :id="`${fieldId}-note`" v-model="form.note" class="oc-textarea" rows="3" />
           </div>
         </fieldset>
 
@@ -267,7 +274,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch } from 'vue'
+import { ref, reactive, watch, useId } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { useCardDAV } from '../composables/useCardDAV'
 import { useContactStore } from '../composables/useContactStore'
@@ -279,6 +286,11 @@ const props = defineProps<{ contact: Contact }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'saved', contact: Contact): void }>()
 
 const { $gettext } = useGettext()
+
+// Every field needs an id its label can point at. Derived per instance rather
+// than hardcoded, because two dialogs can be mounted at once and a duplicate id
+// makes the second label point at the first dialog's input.
+const fieldId = useId()
 const { updateContact, loadContacts, ContactConflictError } = useCardDAV()
 const { contacts, knownGroups, setContacts } = useContactStore()
 
