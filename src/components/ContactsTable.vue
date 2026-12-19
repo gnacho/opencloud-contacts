@@ -1,13 +1,17 @@
 <template>
-  <div class="contacts-table-wrapper">
-    <table class="contacts-table">
+  <div ref="viewport" class="contacts-table-wrapper">
+    <table
+      class="contacts-table"
+      :class="{ 'rows-fixed': virtualised }"
+      :aria-rowcount="virtualised ? contacts.length + 1 : undefined"
+    >
       <caption class="sr-only">
         {{
           $gettext('Contacts')
         }}
       </caption>
       <thead>
-        <tr>
+        <tr :aria-rowindex="virtualised ? 1 : undefined">
           <th class="col-select">
             <input
               type="checkbox"
@@ -39,10 +43,15 @@
         </tr>
       </thead>
       <tbody>
+        <tr v-if="padTop > 0" class="row-spacer" aria-hidden="true">
+          <td :colspan="columnCount" :style="{ height: `${padTop}px` }"></td>
+        </tr>
+
         <tr
-          v-for="contact in contacts"
+          v-for="(contact, i) in rows"
           :key="contact.uid"
           class="contact-row"
+          :aria-rowindex="virtualised ? start + i + 2 : undefined"
           @click="emit('open', contact)"
         >
           <td class="col-select">
@@ -93,6 +102,10 @@
             <span v-else class="text-muted">–</span>
           </td>
         </tr>
+
+        <tr v-if="padBottom > 0" class="row-spacer" aria-hidden="true">
+          <td :colspan="columnCount" :style="{ height: `${padBottom}px` }"></td>
+        </tr>
       </tbody>
     </table>
   </div>
@@ -110,17 +123,41 @@
  *
  * Selection is a `Set`, not an array: an array meant an `includes` per row per
  * render, which is the list length squared.
+ *
+ * A long book renders a window of rows rather than all of them; see
+ * `VIRTUALISE_ABOVE` for where that starts and why.
  */
-import { computed } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import type { Contact } from '../types/contact'
 import type { SortKey } from '../utils/contact-list'
+import { useVirtualRows } from '../composables/useVirtualRows'
 import ContactAvatar from './ContactAvatar.vue'
 import ContactCategoryChips from './ContactCategoryChips.vue'
 import ContactChannelLink from './ContactChannelLink.vue'
 
 /** A header, which is a sort key except for the one column that is a list. */
 type Column = { key: SortKey | 'groups'; label: string; sortable?: false }
+
+/**
+ * How many rows it takes before the window is worth its complexity.
+ *
+ * Measured in Chrome with this table's own markup: 500 rows cost 52 ms of
+ * layout and scroll at 15 ms a frame, 2000 cost 215 ms and 19 ms a frame, and
+ * both are fine. 5000 cost 454 ms and 39 ms a frame, which is visible jank, and
+ * 10000 cost 802 ms and 73 ms. So the threshold sits between the two, low
+ * enough that nobody meets the jank and high enough that an ordinary book is
+ * still a plain table with rows of whatever height their contents need.
+ */
+const VIRTUALISE_ABOVE = 1000
+
+/**
+ * The row height assumed before the real one can be read off the DOM.
+ *
+ * Only ever used for the first frame, and in any environment that does not lay
+ * out, where every height is zero and this is as good an answer as any.
+ */
+const ASSUMED_ROW_HEIGHT = 64
 
 const { $gettext } = useGettext()
 
@@ -153,6 +190,51 @@ const allSelected = computed(
   () => props.contacts.length > 0 && props.contacts.every((c) => props.selected.has(c.uid))
 )
 const someSelected = computed(() => props.selected.size > 0 && !allSelected.value)
+
+const columnCount = computed(() => columns.value.length + 2)
+
+// The wrapper is the scrolling element already, so the window is measured
+// against the same box the user scrolls.
+const viewport = ref<HTMLElement | null>(null)
+const total = computed(() => props.contacts.length)
+const virtualised = computed(() => total.value > VIRTUALISE_ABOVE)
+
+/**
+ * The height of a row, read from a rendered one.
+ *
+ * Hard-coding it would break the moment someone sets a larger font size, and
+ * the spacers would then stand in for rows of the wrong height and the list
+ * would drift as it scrolled. In virtualised mode the CSS makes every row the
+ * same height, so measuring one answers for all of them.
+ */
+const rowHeight = ref(ASSUMED_ROW_HEIGHT)
+
+function measureRow(): void {
+  const row = viewport.value?.querySelector<HTMLElement>('.contact-row')
+  if (row && row.offsetHeight > 0) rowHeight.value = row.offsetHeight
+}
+
+async function measureAfterRender(): Promise<void> {
+  await nextTick()
+  measureRow()
+}
+
+onMounted(measureAfterRender)
+// Crossing the threshold changes the row height, because that is when the rows
+// are clamped to one line.
+watch(virtualised, measureAfterRender)
+
+const { start, end, padTop, padBottom } = useVirtualRows({
+  total,
+  rowHeight,
+  viewport,
+  enabled: virtualised
+})
+
+// Unconditionally a slice: when the window is off it is the whole list, which
+// the composable reports as `0` to `length` rather than making every caller ask
+// whether it is on.
+const rows = computed(() => props.contacts.slice(start.value, end.value))
 
 function ariaSort(col: Column): 'ascending' | 'descending' | 'none' {
   if (col.sortable === false || props.sortKey !== col.key) return 'none'
@@ -257,6 +339,41 @@ function ariaSort(col: Column): 'ascending' | 'descending' | 'none' {
 .contact-row td {
   padding: 0.65rem 1rem;
   vertical-align: middle;
+}
+
+/* Virtualised mode only. The rows that are not rendered are stood in for by two
+   spacers of `missing rows x row height`, which is only true if every row is
+   the same height - so above the threshold a row is one line of each field,
+   plus the title under the name, and anything longer is clipped rather than
+   wrapped. Below the threshold none of this applies and a row is as tall as it
+   needs to be. */
+.rows-fixed .contact-row,
+.rows-fixed .contact-row td {
+  height: 4rem;
+}
+
+.rows-fixed .contact-name,
+.rows-fixed .contact-title,
+.rows-fixed .col-org,
+.rows-fixed .col-email,
+.rows-fixed .col-phone {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The chips are a wrapping flex row, which is the one thing in here that can
+   make a row arbitrarily tall. */
+.rows-fixed .col-groups :deep(.contact-categories) {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+/* The spacers are layout, not content: no padding, no border, and hidden from
+   the accessibility tree, which is told the real row count on the table. */
+.row-spacer td {
+  padding: 0;
+  border: 0;
 }
 
 /* The name is a real button, so the keyboard and the screen reader get one

@@ -234,3 +234,120 @@ describe('ContactsTable - selection', () => {
     expect(wrapper.emitted('toggle-select-all')).toHaveLength(1)
   })
 })
+
+describe('ContactsTable - a book too long to render', () => {
+  /**
+   * jsdom never lays anything out, so a row is 0px tall and the component falls
+   * back to its assumed height. That makes the window deterministic, which is
+   * the only reason these numbers can be written down: a 0px viewport means one
+   * assumed screenful of 20 rows, plus 8 rows of overscan on each side.
+   */
+  const ROW = 64
+  const WINDOW = 20 + 8 * 2
+
+  const book = (n: number): Contact[] =>
+    Array.from({ length: n }, (_, i) =>
+      contact({ uid: `card-${i}`, displayName: `Contact ${String(i).padStart(5, '0')}` })
+    )
+
+  const rowNames = (w: VueWrapper) =>
+    w.findAll('tr.contact-row td.col-name .contact-name').map((b) => b.text())
+
+  /** jsdom fires no scroll of its own and reports no scroll position. */
+  async function scrollTo(w: VueWrapper, top: number) {
+    Object.defineProperty(w.element, 'scrollTop', { value: top, configurable: true })
+    w.element.dispatchEvent(new Event('scroll'))
+    await w.vm.$nextTick()
+  }
+
+  it('renders every row of an ordinary book', () => {
+    // 1000 rows cost about 100 ms of layout in Chrome, which nobody notices,
+    // and a plain table lets a row be as tall as its contents need.
+    const wrapper = mountTable({ contacts: book(1000) })
+
+    expect(wrapper.findAll('tr.contact-row')).toHaveLength(1000)
+    expect(wrapper.findAll('.row-spacer')).toHaveLength(0)
+    expect(wrapper.find('table').attributes('aria-rowcount')).toBeUndefined()
+  })
+
+  it('renders a window of a long one', () => {
+    const wrapper = mountTable({ contacts: book(5000) })
+
+    expect(wrapper.findAll('tr.contact-row')).toHaveLength(WINDOW)
+    expect(rowNames(wrapper)[0]).toBe('Contact 00000')
+  })
+
+  it('stands in for the rows it leaves out, so the scrollbar does not lie', () => {
+    const wrapper = mountTable({ contacts: book(5000) })
+    const spacers = wrapper.findAll('.row-spacer td')
+
+    // Only the bottom one at the top of the list: there is nothing above.
+    expect(spacers).toHaveLength(1)
+    expect(spacers[0].attributes('style')).toContain(`${(5000 - WINDOW) * ROW}px`)
+  })
+
+  it('moves the window with the scroll', async () => {
+    const wrapper = mountTable({ contacts: book(5000) })
+
+    await scrollTo(wrapper, 100 * ROW)
+
+    // Eight rows of overscan above the first visible one.
+    expect(rowNames(wrapper)[0]).toBe('Contact 00092')
+    const spacers = wrapper.findAll('.row-spacer td')
+    expect(spacers).toHaveLength(2)
+    expect(spacers[0].attributes('style')).toContain(`${92 * ROW}px`)
+  })
+
+  it('tells a screen reader how many rows there really are', () => {
+    const wrapper = mountTable({ contacts: book(5000) })
+
+    // The count includes the header row, which is row 1 and is why the first
+    // contact is row 2.
+    expect(wrapper.find('table').attributes('aria-rowcount')).toBe('5001')
+    expect(wrapper.find('thead tr').attributes('aria-rowindex')).toBe('1')
+    expect(wrapper.findAll('tr.contact-row')[0].attributes('aria-rowindex')).toBe('2')
+  })
+
+  it('keeps the row numbers honest after a scroll', async () => {
+    const wrapper = mountTable({ contacts: book(5000) })
+
+    await scrollTo(wrapper, 100 * ROW)
+
+    expect(wrapper.findAll('tr.contact-row')[0].attributes('aria-rowindex')).toBe('94')
+  })
+
+  it('hides the spacers from the accessibility tree', async () => {
+    // Scrolled, so that both of them exist: a spacer announced as a row would
+    // put two empty rows into a list that already declares its real length.
+    const wrapper = mountTable({ contacts: book(5000) })
+    await scrollTo(wrapper, 100 * ROW)
+
+    const spacers = wrapper.findAll('.row-spacer')
+    expect(spacers).toHaveLength(2)
+    for (const spacer of spacers) expect(spacer.attributes('aria-hidden')).toBe('true')
+  })
+
+  it('still answers for the whole book when every row is selected', () => {
+    // The header checkbox and the range of a shift-click are about the list,
+    // not about the rows that happen to be mounted.
+    const all = book(5000)
+    const wrapper = mountTable({ contacts: all, selected: new Set(all.map((c) => c.uid)) })
+    const box = wrapper.find('.select-all-checkbox').element as HTMLInputElement
+
+    expect(box.checked).toBe(true)
+    expect(wrapper.findAll('tr.contact-row')).toHaveLength(WINDOW)
+  })
+
+  it('clamps the rows to one height while the window is on', () => {
+    // The spacers are `missing rows x row height`, which is only true if the
+    // rows are all the same height, so above the threshold they are clamped.
+    const wrapper = mountTable({ contacts: book(5000) })
+
+    expect(wrapper.find('table').classes()).toContain('rows-fixed')
+    expect(
+      mountTable({ contacts: book(10) })
+        .find('table')
+        .classes()
+    ).not.toContain('rows-fixed')
+  })
+})
