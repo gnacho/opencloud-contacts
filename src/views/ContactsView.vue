@@ -186,6 +186,7 @@
       v-if="showDeleteAll"
       :title="$gettext('Delete all contacts')"
       :button-cancel-text="$gettext('Cancel')"
+      show-cancel-action
       :button-confirm-text="deleting ? $gettext('Deleting…') : $gettext('Delete all')"
       :button-confirm-disabled="deleting"
       element-class="modal-destructive"

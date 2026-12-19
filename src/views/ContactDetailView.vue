@@ -81,13 +81,10 @@
             $gettext('Editing groups is not supported yet.')
           }}</span>
           <div class="bcard-toolbar-spacer" />
-          <oc-button appearance="outline" class="btn-destructive" @click="confirmDelete">
+          <oc-button appearance="outline" class="btn-destructive" @click="showDeleteConfirm = true">
             <oc-icon name="delete-bin" size="small" />{{ $gettext('Delete') }}
           </oc-button>
         </div>
-        <p class="group-delete-note">
-          {{ $gettext('Deleting this group does not delete its members.') }}
-        </p>
       </div>
 
       <!-- Business card -->
@@ -212,16 +209,23 @@
       <!-- Delete confirmation -->
       <oc-modal
         v-if="showDeleteConfirm"
-        :title="$gettext('Delete contact')"
+        :title="isGroup ? $gettext('Delete group') : $gettext('Delete contact')"
         :button-cancel-text="$gettext('Cancel')"
+        show-cancel-action
         :button-confirm-text="deleting ? $gettext('Deleting…') : $gettext('Delete')"
         :button-confirm-disabled="deleting"
         element-class="modal-destructive"
         @cancel="showDeleteConfirm = false"
-        @confirm="confirmDelete"
+        @confirm="performDelete"
       >
         <template #content>
-          <p>{{ $gettext('Delete "%{name}"?', { name: contact.displayName }) }}</p>
+          <p v-if="isGroup">
+            {{ $gettext('Delete the group "%{name}"?', { name: contact.displayName }) }}
+          </p>
+          <p v-else>{{ $gettext('Delete "%{name}"?', { name: contact.displayName }) }}</p>
+          <p v-if="isGroup" class="group-delete-note">
+            {{ $gettext('Deleting this group does not delete its members.') }}
+          </p>
           <p v-if="deleteError" class="delete-error">{{ deleteError }}</p>
         </template>
       </oc-modal>
@@ -366,7 +370,7 @@ function downloadVCard() {
   URL.revokeObjectURL(url)
 }
 
-async function confirmDelete() {
+async function performDelete() {
   const c = contact.value
   if (!c) return
 
@@ -659,9 +663,10 @@ function avatarStyle(c: Contact): Record<string, string> {
   color: var(--oc-color-text-muted);
 }
 
+/* Inside the delete dialog now, under the question, so the padding that put
+   it below the card is gone. */
 .group-delete-note {
-  margin: 0;
-  padding: 0.5rem 2rem 0.75rem;
+  margin: 0.5rem 0 0;
   font-size: 0.8rem;
   color: var(--oc-color-text-muted);
 }
