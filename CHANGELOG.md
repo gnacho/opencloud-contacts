@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.15.1] - 2026-12-20
+
+### Fixed
+- The banner that offers a reload after a deploy, added in 0.14.0, could never
+  appear. `new URL('../manifest.json', import.meta.url)` is resolved by Vite at
+  build time as an asset import, so the shipped bundle carried a frozen copy of
+  `src/manifest.json` as a `data:` URI instead of asking the server. That file
+  holds only the app id, so every check compared `undefined|undefined` against
+  itself and always agreed. The reload-on-failure and the fallback view were
+  never affected
+- CI never built this app on a pull request - the only build ran on a tag, as
+  part of publishing - so anything that only breaks under the bundler reached a
+  release with nothing having looked at it. Every run now builds and checks the
+  output, including for an inlined manifest, and the release job checks the
+  build it is about to publish
+
 ## [0.15.0] - 2026-12-20
 
 ### Added
