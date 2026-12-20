@@ -1,21 +1,38 @@
 <template>
-  <!-- Absent backend: the module ships disabled, so rendering nothing at all
-       leaves the app a plain address book instead of showing a broken box. -->
-  <section v-if="prm.available.value !== false" class="prm-panel">
-    <header class="prm-panel-head">
-      <h2 class="prm-panel-title">
-        <oc-icon name="heart-pulse" size="small" />
-        {{ $gettext('Relationship') }}
-      </h2>
-      <oc-spinner v-if="prm.loading.value" size="small" />
-    </header>
-
+  <!-- Absent backend, or switched off by the user: the module ships disabled,
+       so rendering nothing at all leaves the app a plain address book instead
+       of showing a broken box. -->
+  <section v-if="visible" class="prm-panel">
     <p v-if="prm.error.value" class="prm-panel-error" role="alert">
       {{ errorMessage }}
       <oc-button appearance="raw" @click="reload">{{ $gettext('Retry') }}</oc-button>
     </p>
 
-    <nav class="prm-tabs" role="tablist" @keydown="onTabKeydown">
+    <!-- The three facts that used to be an "Overview" tab. They are what a
+         glance at a contact is for, so they sit above every tab instead of
+         being one of them. -->
+    <dl class="prm-facts">
+      <div class="prm-fact">
+        <dt>{{ $gettext('Last interaction') }}</dt>
+        <dd>{{ lastInteraction }}</dd>
+      </div>
+      <div class="prm-fact" :class="{ 'prm-fact--soon': nextIsSoon }">
+        <dt>{{ $gettext('Next reminder') }}</dt>
+        <dd>{{ nextReminder }}</dd>
+      </div>
+      <div class="prm-fact">
+        <dt>{{ $gettext('Open tasks') }}</dt>
+        <dd>{{ openTaskCount }}</dd>
+      </div>
+      <oc-spinner v-if="prm.loading.value" size="small" class="prm-panel-spinner" />
+    </dl>
+
+    <nav
+      class="prm-tabs"
+      role="tablist"
+      :aria-label="$gettext('Relationship')"
+      @keydown="onTabKeydown"
+    >
       <button
         v-for="tab in tabs"
         :id="`prm-tab-${tab.id}`"
@@ -41,49 +58,61 @@
       :aria-labelledby="`prm-tab-${active}`"
       tabindex="0"
     >
-      <template v-if="active === 'overview'">
-        <dl class="prm-facts">
-          <div class="prm-fact">
-            <dt>{{ $gettext('Last interaction') }}</dt>
-            <dd>{{ lastInteraction }}</dd>
-          </div>
-          <div class="prm-fact">
-            <dt>{{ $gettext('Next reminder') }}</dt>
-            <dd>{{ nextReminder }}</dd>
-          </div>
-          <div class="prm-fact">
-            <dt>{{ $gettext('Open tasks') }}</dt>
-            <dd>{{ openTaskCount }}</dd>
-          </div>
-        </dl>
-        <PRMTimeline :entries="recent" :has-more="false" @more="prm.loadMoreTimeline()" />
+      <template v-if="active === 'activity'">
+        <PRMComposer
+          :busy="prm.loading.value"
+          @add-activity="prm.addActivity"
+          @add-note="prm.addNote"
+          @add-task="prm.addTask"
+          @add-reminder="prm.addReminder"
+        />
+        <div class="prm-filters" role="group" :aria-label="$gettext('Show')">
+          <button
+            v-for="f in filters"
+            :key="f.id"
+            type="button"
+            class="prm-filter"
+            :class="{ 'prm-filter--active': filter === f.id }"
+            :aria-pressed="filter === f.id"
+            @click="filter = f.id"
+          >
+            {{ f.label }}
+            <span v-if="f.count" class="prm-filter-count">{{ f.count }}</span>
+          </button>
+        </div>
+        <PRMTimeline
+          v-if="filter === 'all'"
+          :entries="prm.timeline.value"
+          :has-more="prm.hasMoreTimeline()"
+          :loading="prm.timelineLoading.value"
+          @more="prm.loadMoreTimeline()"
+        />
+        <PRMNotes
+          v-else-if="filter === 'notes'"
+          :notes="prm.notes.value"
+          :busy="prm.loading.value"
+          @add="prm.addNote"
+          @edit="prm.editNote"
+          @remove="prm.removeNote"
+        />
+        <PRMActivities
+          v-else-if="filter === 'activities'"
+          :activities="prm.activities.value"
+          :busy="prm.loading.value"
+          @add="prm.addActivity"
+          @edit="prm.editActivity"
+          @remove="prm.removeActivity"
+        />
+        <PRMTasks
+          v-else
+          :tasks="prm.tasks.value"
+          :busy="prm.loading.value"
+          @add="prm.addTask"
+          @edit="prm.editTask"
+          @remove="prm.removeTask"
+          @toggle="prm.toggleTask"
+        />
       </template>
-
-      <PRMTimeline
-        v-else-if="active === 'timeline'"
-        :entries="prm.timeline.value"
-        :has-more="prm.hasMoreTimeline()"
-        :loading="prm.timelineLoading.value"
-        @more="prm.loadMoreTimeline()"
-      />
-
-      <PRMNotes
-        v-else-if="active === 'notes'"
-        :notes="prm.notes.value"
-        :busy="prm.loading.value"
-        @add="prm.addNote"
-        @edit="prm.editNote"
-        @remove="prm.removeNote"
-      />
-
-      <PRMActivities
-        v-else-if="active === 'activities'"
-        :activities="prm.activities.value"
-        :busy="prm.loading.value"
-        @add="prm.addActivity"
-        @edit="prm.editActivity"
-        @remove="prm.removeActivity"
-      />
 
       <template v-else-if="active === 'dates'">
         <PRMDates
@@ -129,16 +158,6 @@
         />
       </template>
 
-      <PRMTasks
-        v-else-if="active === 'tasks'"
-        :tasks="prm.tasks.value"
-        :busy="prm.loading.value"
-        @add="prm.addTask"
-        @edit="prm.editTask"
-        @remove="prm.removeTask"
-        @toggle="prm.toggleTask"
-      />
-
       <PRMLifeEvents
         v-else-if="active === 'events'"
         :events="prm.lifeEvents.value"
@@ -154,27 +173,46 @@
         @remove="removeLifeEvent"
       />
 
-      <PRMBelongings
-        v-else-if="active === 'belongings'"
-        :gifts="prm.gifts.value"
-        :debts="prm.debts.value"
-        :balances="prm.debtBalances.value"
-        :pets="prm.pets.value"
-        :species="prm.petSpecies.value"
-        :loading="prm.belongingsLoading.value"
-        :loaded="prm.belongingsLoaded.value"
-        :busy="prm.loading.value"
-        @add-gift="prm.addGift"
-        @edit-gift="prm.editGift"
-        @remove-gift="prm.removeGift"
-        @add-debt="prm.addDebt"
-        @edit-debt="prm.editDebt"
-        @remove-debt="prm.removeDebt"
-        @toggle-debt="prm.toggleDebt"
-        @add-pet="prm.addPet"
-        @edit-pet="prm.editPet"
-        @remove-pet="prm.removePet"
-      />
+      <template v-else-if="active === 'pets'">
+        <p v-if="prm.belongingsLoading.value && !prm.belongingsLoaded.value" class="prm-loading">
+          {{ $gettext('Loading…') }}
+        </p>
+        <PRMPets
+          v-else
+          :pets="prm.pets.value"
+          :species="prm.petSpecies.value"
+          :busy="prm.loading.value"
+          @add="prm.addPet"
+          @edit="prm.editPet"
+          @remove="prm.removePet"
+        />
+      </template>
+
+      <template v-else-if="active === 'belongings'">
+        <p v-if="prm.belongingsLoading.value && !prm.belongingsLoaded.value" class="prm-loading">
+          {{ $gettext('Loading…') }}
+        </p>
+        <template v-else>
+          <h3 class="prm-subhead prm-subhead--first">{{ $gettext('Gifts') }}</h3>
+          <PRMGifts
+            :gifts="prm.gifts.value"
+            :busy="prm.loading.value"
+            @add="prm.addGift"
+            @edit="prm.editGift"
+            @remove="prm.removeGift"
+          />
+          <h3 class="prm-subhead">{{ $gettext('Debts') }}</h3>
+          <PRMDebts
+            :debts="prm.debts.value"
+            :balances="prm.debtBalances.value"
+            :busy="prm.loading.value"
+            @add="prm.addDebt"
+            @edit="prm.editDebt"
+            @remove="prm.removeDebt"
+            @toggle="prm.toggleDebt"
+          />
+        </template>
+      </template>
     </div>
   </section>
 </template>
@@ -184,9 +222,13 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { prmMessage } from '../utils/prm-error'
 import { usePRM } from '../composables/usePRM'
-import { formatInstant } from '../utils/prm-format'
+import { useCRM, type CRMModule } from '../composables/useCRM'
+import { daysUntil, formatInstant } from '../utils/prm-format'
 import PRMActivities from './PRMActivities.vue'
-import PRMBelongings from './PRMBelongings.vue'
+import PRMComposer from './PRMComposer.vue'
+import PRMDebts from './PRMDebts.vue'
+import PRMGifts from './PRMGifts.vue'
+import PRMPets from './PRMPets.vue'
 import PRMDates from './PRMDates.vue'
 import PRMNotes from './PRMNotes.vue'
 import PRMFamilyTree from './PRMFamilyTree.vue'
@@ -225,23 +267,28 @@ const emit = defineEmits<{
 const contacts = computed(() => props.contacts)
 
 const { $gettext, $ngettext, current: locale } = useGettext()
+const prm = usePRM()
 
 // Computed, not stored: switching language has to change the sentence, which
 // it cannot do if the composable wrote one when the request failed.
 const errorMessage = computed(() => prmMessage(prm.error.value, $gettext))
-const prm = usePRM()
 
-type TabId =
-  | 'overview'
-  | 'timeline'
-  | 'notes'
-  | 'activities'
-  | 'dates'
-  | 'tasks'
-  | 'relationships'
-  | 'events'
-  | 'belongings'
-const active = ref<TabId>('overview')
+const crm = useCRM()
+
+/** Not known to be absent, and not switched off by the user. */
+const visible = computed(() => prm.available.value !== false && crm.userEnabled.value)
+
+/**
+ * Six tabs instead of nine. Overview, timeline, notes, interactions and tasks
+ * were five views of one stream: they are now one tab with a single composer
+ * on top and a filter underneath, and the overview's facts sit above the tabs.
+ * Pets left the belongings tab because people look for them by name, not as
+ * possessions; gifts and debts stay together because they are read together.
+ */
+type TabId = 'activity' | 'dates' | 'relationships' | 'events' | 'pets' | 'belongings'
+type FilterId = 'all' | 'notes' | 'activities' | 'tasks'
+const active = ref<TabId>('activity')
+const filter = ref<FilterId>('all')
 const prefill = ref<ReminderPrefill | null>(null)
 
 /**
@@ -271,32 +318,43 @@ async function removeLifeEvent(id: number): Promise<void> {
 
 const openTaskCount = computed(() => prm.tasks.value.filter((t) => !t.completed_at).length)
 
-const tabs = computed<Array<{ id: TabId; label: string; count: number }>>(() => [
-  { id: 'overview', label: $gettext('Overview'), count: 0 },
-  { id: 'timeline', label: $gettext('Timeline'), count: 0 },
-  { id: 'notes', label: $gettext('Notes'), count: prm.notes.value.length },
+/** The tabs a user switched off in the settings, by the module they show. */
+const TAB_MODULE: Partial<Record<TabId, CRMModule>> = {
+  relationships: 'relationships',
+  events: 'events',
+  pets: 'pets',
+  belongings: 'belongings'
+}
+
+const tabs = computed<Array<{ id: TabId; label: string; count: number }>>(() =>
+  [
+    { id: 'activity' as TabId, label: $gettext('Activity'), count: 0 },
+    { id: 'dates' as TabId, label: $gettext('Dates and reminders'), count: prm.dates.value.length },
+    {
+      id: 'relationships' as TabId,
+      label: $gettext('Relationships'),
+      count: prm.relationships.value.length
+    },
+    { id: 'events' as TabId, label: $gettext('Life events'), count: lifeEventCount.value },
+    { id: 'pets' as TabId, label: $gettext('Pets'), count: petCount.value },
+    {
+      // The badge counts what is pending, open ideas and open debts, rather
+      // than every row: a gift already given is history and needs no chasing.
+      id: 'belongings' as TabId,
+      label: $gettext('Gifts and debts'),
+      count: belongingsCount.value
+    }
+  ].filter((t) => {
+    const module = TAB_MODULE[t.id]
+    return !module || crm.modules.value[module]
+  })
+)
+
+const filters = computed<Array<{ id: FilterId; label: string; count: number }>>(() => [
+  { id: 'all', label: $gettext('Everything'), count: 0 },
   { id: 'activities', label: $gettext('Interactions'), count: prm.activities.value.length },
-  { id: 'dates', label: $gettext('Dates'), count: prm.dates.value.length },
-  { id: 'tasks', label: $gettext('Tasks'), count: openTaskCount.value },
-  {
-    id: 'relationships',
-    label: $gettext('Relationships'),
-    count: prm.relationships.value.length
-  },
-  {
-    id: 'events',
-    label: $gettext('Life events'),
-    count: lifeEventCount.value
-  },
-  {
-    // Gifts, debts and pets share one tab: ten tabs wrap onto three rows in a
-    // side panel, and these three are read together anyway. The badge counts
-    // what is pending, open ideas and open debts, rather than every row: a
-    // gift already given is history and does not need chasing.
-    id: 'belongings',
-    label: $gettext('Belongings'),
-    count: belongingsCount.value
-  }
+  { id: 'notes', label: $gettext('Notes'), count: prm.notes.value.length },
+  { id: 'tasks', label: $gettext('Tasks'), count: openTaskCount.value }
 ])
 
 /**
@@ -339,23 +397,31 @@ function onTabKeydown(event: KeyboardEvent) {
 }
 
 /**
- * What is pending across the three belonging collections: read from the
- * summary while the tab has never been opened, and from the loaded lists once
- * it has. The summary arrives with the contact anyway, so the badge costs
- * nothing before the first visit, and switching source keeps it honest after a
- * gift is added without having to reload the summary.
+ * What is pending in gifts and debts: read from the summary while the lists
+ * have never been loaded, and from the lists once they have. The summary
+ * arrives with the contact anyway, so the badge costs nothing before the first
+ * visit, and switching source keeps it honest after a gift is added.
  */
 const belongingsCount = computed(() => {
   if (prm.belongingsLoaded.value) {
     return (
       prm.gifts.value.filter((g) => g.status === 'idea').length +
-      prm.debts.value.filter((d) => d.status !== 'settled').length +
-      prm.pets.value.length
+      prm.debts.value.filter((d) => d.status !== 'settled').length
     )
   }
   const s = prm.summary.value
   if (!s) return 0
-  return (s.gift_ideas ?? 0) + (s.open_debts ?? 0) + (s.pets ?? 0)
+  return (s.gift_ideas ?? 0) + (s.open_debts ?? 0)
+})
+
+/** Pets, from the same two sources. */
+const petCount = computed(() =>
+  prm.belongingsLoaded.value ? prm.pets.value.length : (prm.summary.value?.pets ?? 0)
+)
+
+// A tab switched off while open falls back to the activity.
+watch(tabs, (list) => {
+  if (!list.some((t) => t.id === active.value)) active.value = 'activity'
 })
 
 /**
@@ -364,8 +430,8 @@ const belongingsCount = computed(() => {
  * most visits never reach.
  */
 watch(active, (tab) => {
-  if (tab === 'belongings') {
-    void prm.ensurePetSpecies()
+  if (tab === 'belongings' || tab === 'pets') {
+    if (tab === 'pets') void prm.ensurePetSpecies()
     // Only on the first visit for this contact: every mutation reloads the
     // lists already, so refetching on each tab switch would be four requests
     // for data that is on screen.
@@ -382,12 +448,15 @@ watch(active, (tab) => {
   if (!prm.graph.value) void prm.loadGraph()
 })
 
-/** The first few timeline rows, as the overview is a glance, not a log. */
-const recent = computed(() => prm.timeline.value.slice(0, 5))
-
 const lastInteraction = computed(() => {
   const at = prm.summary.value?.last_activity_at
   return at ? formatInstant(at, locale) : $gettext('never')
+})
+
+/** The next reminder is within a week: worth a second look. */
+const nextIsSoon = computed(() => {
+  const at = prm.summary.value?.next_reminder_at
+  return !!at && daysUntil(at, Math.floor(Date.now() / 1000)) <= 7
 })
 
 const nextReminder = computed(() => {
@@ -419,27 +488,7 @@ watch(() => [props.uid, props.href], reload)
 
 <style scoped>
 .prm-panel {
-  margin-top: 1.5rem;
-  border: 1px solid var(--oc-color-border);
-  border-radius: 0.5rem;
-  padding: 1rem 1.25rem 1.25rem;
-  background: var(--oc-color-background-default);
-}
-
-.prm-panel-head {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
-}
-
-.prm-panel-title {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0;
-  font-size: 0.95rem;
-  font-weight: 600;
+  min-width: 0;
 }
 
 .prm-panel-error {
@@ -452,10 +501,48 @@ watch(() => [props.uid, props.href], reload)
   color: var(--oc-color-swatch-danger-default);
 }
 
-.prm-tabs {
+/* Three tiles in a row, wrapping on a narrow screen. */
+.prm-facts {
   display: flex;
   flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.6rem;
+  margin: 0 0 1rem;
+}
+
+.prm-fact {
+  flex: 1 1 10rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 0.6rem;
+  background: var(--oc-color-background-highlight);
+}
+
+.prm-fact--soon {
+  box-shadow: inset 0 0 0 1px var(--oc-color-swatch-warning-default, #f9dbaf);
+}
+
+.prm-fact dt {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--oc-color-text-muted);
+}
+
+.prm-fact dd {
+  margin: 0.2rem 0 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.prm-panel-spinner {
+  align-self: center;
+}
+
+.prm-tabs {
+  display: flex;
   gap: 0.25rem;
+  overflow-x: auto;
   border-bottom: 1px solid var(--oc-color-border);
   margin-bottom: 1rem;
 }
@@ -464,45 +551,65 @@ watch(() => [props.uid, props.href], reload)
   display: flex;
   align-items: center;
   gap: 0.35rem;
+  white-space: nowrap;
   background: none;
   border: none;
-  border-bottom: 2px solid transparent;
-  padding: 0.5rem 0.75rem;
+  border-bottom: 3px solid transparent;
+  padding: 0.6rem 0.8rem;
   cursor: pointer;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   color: var(--oc-color-text-muted);
 }
 
 .prm-tab--active {
   color: var(--oc-color-text-default);
   border-bottom-color: var(--oc-color-swatch-brand-default);
-  font-weight: 600;
+  font-weight: 700;
 }
 
-.prm-tab-count {
+.prm-tab-count,
+.prm-filter-count {
   font-size: 0.7rem;
-  padding: 0.05rem 0.35rem;
+  font-weight: 700;
+  padding: 0.05rem 0.4rem;
   border-radius: 999px;
   background: var(--oc-color-background-highlight);
 }
 
-.prm-facts {
+.prm-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 1.5rem;
-  margin: 0 0 1.25rem;
+  gap: 0.35rem;
+  margin-bottom: 0.9rem;
 }
 
-.prm-fact dt {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+.prm-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--oc-color-border);
+  background: var(--oc-color-background-default);
+  color: var(--oc-color-text-default);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.prm-filter--active {
+  background: var(--oc-color-text-default);
+  border-color: var(--oc-color-text-default);
+  color: var(--oc-color-background-default);
+}
+
+.prm-filter--active .prm-filter-count {
+  background: transparent;
+}
+
+.prm-loading {
+  font-size: 0.85rem;
   color: var(--oc-color-text-muted);
-}
-
-.prm-fact dd {
-  margin: 0.15rem 0 0;
-  font-size: 0.9rem;
 }
 
 .prm-subhead {
@@ -512,5 +619,9 @@ watch(() => [props.uid, props.href], reload)
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--oc-color-text-muted);
+}
+
+.prm-subhead--first {
+  margin-top: 0;
 }
 </style>

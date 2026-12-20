@@ -42,6 +42,14 @@ export function stringToColor(str: string): string {
 }
 
 /**
+ * The colour a name gets, by its own name rather than by a parsed contact.
+ * The CRM pages draw avatars for people they only know as a display name.
+ */
+export function avatarColor(name: string): string {
+  return stringToColor(name)
+}
+
+/**
  * Up to two letters for the circle.
  *
  * The structured name wins when there is one, because `N` says which half is
@@ -70,6 +78,18 @@ export function initialsOf(displayName: string, firstName?: string, lastName?: s
 /** The initials of a parsed contact. */
 export function contactInitials(contact: Contact): string {
   return initialsOf(contact.displayName, contact.firstName, contact.lastName)
+}
+
+/**
+ * Initials for a bare display name, as the CRM pages only have one. Reads the
+ * first and second word rather than the first and last, following Monica, and
+ * answers '?' for an empty name so a nameless chip still gets a colour.
+ */
+export function nameInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return '?'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return (parts[0][0] + parts[1][0]).toUpperCase()
 }
 
 /**

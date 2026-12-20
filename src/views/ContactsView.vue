@@ -57,27 +57,6 @@
           {{ $gettext('New contact') }}
         </oc-button>
 
-        <!-- Export -->
-        <oc-button
-          :aria-label="$gettext('Export contacts')"
-          appearance="outline"
-          :disabled="!people.length"
-          @click="exportContacts"
-        >
-          <oc-icon name="download" size="small" />
-          {{ $gettext('Export') }}
-        </oc-button>
-
-        <!-- Import -->
-        <oc-button
-          :aria-label="$gettext('Import contacts')"
-          appearance="outline"
-          @click="showImport = true"
-        >
-          <oc-icon name="upload" size="small" />
-          {{ $gettext('Import') }}
-        </oc-button>
-
         <!-- Address book picker: new contacts and imports land in the default book -->
         <select
           v-if="addressBooks.length > 1"
@@ -90,78 +69,113 @@
           </option>
         </select>
 
-        <!-- Manage address books -->
-        <oc-button
-          :aria-label="$gettext('Manage address books')"
-          :title="$gettext('Manage address books')"
-          appearance="raw"
-          @click="showManager = true"
-        >
-          <oc-icon name="folder" />
-        </oc-button>
+        <!-- Everything that is not daily use lives behind one button, so the
+             toolbar is search, layout and "new" instead of twelve controls. -->
+        <details class="toolbar-more">
+          <summary class="toolbar-more-button" :aria-label="$gettext('More actions')">
+            <oc-icon name="more-2" />
+            <span class="toolbar-more-label">{{ $gettext('More') }}</span>
+          </summary>
+          <div class="toolbar-more-menu">
+            <!-- Export -->
+            <oc-button
+              :aria-label="$gettext('Export contacts')"
+              appearance="outline"
+              :disabled="!people.length"
+              @click="exportContacts"
+            >
+              <oc-icon name="download" size="small" />
+              {{ $gettext('Export') }}
+            </oc-button>
 
-        <!-- Set default group -->
-        <template v-if="contactsWithoutGroup.length && !settingGroup">
-          <datalist id="known-groups-bulk">
-            <option v-for="g in knownGroups" :key="g" :value="g" />
-          </datalist>
-          <input
-            v-model="bulkGroup"
-            type="text"
-            list="known-groups-bulk"
-            class="oc-text-input bulk-group-input"
-            :placeholder="$gettext('Group name')"
-          />
-          <oc-button
-            :aria-label="$gettext('Set group for contacts without group')"
-            appearance="outline"
-            :disabled="!bulkGroup.trim()"
-            @click="setDefaultGroup"
-          >
-            <oc-icon name="group" size="small" />
-            {{ $gettext('Set group (%{n})', { n: contactsWithoutGroup.length }) }}
-          </oc-button>
-        </template>
-        <span v-if="settingGroup" class="group-progress">
-          {{ $gettext('Updating…') }} {{ groupDone }} / {{ groupTotal }}
-        </span>
-        <span v-if="groupError" class="group-error">
-          {{ groupError }}
-        </span>
+            <!-- Import -->
+            <oc-button
+              :aria-label="$gettext('Import contacts')"
+              appearance="outline"
+              @click="showImport = true"
+            >
+              <oc-icon name="upload" size="small" />
+              {{ $gettext('Import') }}
+            </oc-button>
 
-        <!-- Find duplicates -->
-        <oc-button
-          v-if="people.length"
-          :aria-label="$gettext('Find duplicate contacts')"
-          :title="$gettext('Find duplicate contacts')"
-          appearance="raw"
-          @click="openDuplicates"
-        >
-          <oc-icon name="git-merge" />
-        </oc-button>
+            <!-- Manage address books -->
+            <oc-button
+              :aria-label="$gettext('Manage address books')"
+              :title="$gettext('Manage address books')"
+              appearance="raw"
+              @click="showManager = true"
+            >
+              <oc-icon name="folder" />
+              {{ $gettext('Manage address books') }}
+            </oc-button>
 
-        <!-- Delete all -->
-        <oc-button
-          v-if="contacts.length"
-          :aria-label="$gettext('Delete all contacts')"
-          :title="$gettext('Delete all contacts')"
-          appearance="raw"
-          class="contacts-delete-all btn-destructive"
-          @click="showDeleteAll = true"
-        >
-          <oc-icon name="delete-bin" />
-        </oc-button>
+            <!-- Set default group -->
+            <template v-if="contactsWithoutGroup.length && !settingGroup">
+              <datalist id="known-groups-bulk">
+                <option v-for="g in knownGroups" :key="g" :value="g" />
+              </datalist>
+              <input
+                v-model="bulkGroup"
+                type="text"
+                list="known-groups-bulk"
+                class="oc-text-input bulk-group-input"
+                :placeholder="$gettext('Group name')"
+              />
+              <oc-button
+                :aria-label="$gettext('Set group for contacts without group')"
+                appearance="outline"
+                :disabled="!bulkGroup.trim()"
+                @click="setDefaultGroup"
+              >
+                <oc-icon name="group" size="small" />
+                {{ $gettext('Set group (%{n})', { n: contactsWithoutGroup.length }) }}
+              </oc-button>
+            </template>
+            <span v-if="settingGroup" class="group-progress">
+              {{ $gettext('Updating…') }} {{ groupDone }} / {{ groupTotal }}
+            </span>
+            <span v-if="groupError" class="group-error">
+              {{ groupError }}
+            </span>
 
-        <!-- Reload -->
-        <oc-button
-          :aria-label="$gettext('Reload contacts')"
-          :title="$gettext('Reload contacts')"
-          appearance="raw"
-          class="contacts-reload"
-          @click="reloadContacts"
-        >
-          <oc-icon name="restart" />
-        </oc-button>
+            <!-- Find duplicates -->
+            <oc-button
+              v-if="people.length"
+              :aria-label="$gettext('Find duplicate contacts')"
+              :title="$gettext('Find duplicate contacts')"
+              appearance="raw"
+              @click="openDuplicates"
+            >
+              <oc-icon name="git-merge" />
+              {{ $gettext('Find duplicate contacts') }}
+            </oc-button>
+
+            <!-- Delete all -->
+            <oc-button
+              v-if="contacts.length"
+              :aria-label="$gettext('Delete all contacts')"
+              :title="$gettext('Delete all contacts')"
+              appearance="raw"
+              class="contacts-delete-all btn-destructive"
+              @click="showDeleteAll = true"
+            >
+              <oc-icon name="delete-bin" />
+              {{ $gettext('Delete all contacts') }}
+            </oc-button>
+
+            <!-- Reload -->
+            <oc-button
+              :aria-label="$gettext('Reload contacts')"
+              :title="$gettext('Reload contacts')"
+              appearance="raw"
+              class="contacts-reload"
+              @click="reloadContacts"
+            >
+              <oc-icon name="restart" />
+              {{ $gettext('Reload contacts') }}
+            </oc-button>
+          </div>
+        </details>
       </div>
     </div>
 
@@ -403,6 +417,7 @@ import { cardDAVMessage } from '../utils/carddav-error'
 import { contactsInBook, visibleContacts, visibleGroups, type SortKey } from '../utils/contact-list'
 import { bookFromHref, collectionPathOf } from '../utils/prm-client'
 import { usePRMMove } from '../composables/usePRM'
+import { useCRM } from '../composables/useCRM'
 import { bookLabel } from '../utils/book-label'
 import { downloadText, todayStamp } from '../utils/download'
 import UpdateBanner from '../components/UpdateBanner.vue'
@@ -580,7 +595,7 @@ const bookTabs = computed(() => {
   })
 })
 
-const searchQuery = ref('')
+const searchQuery = ref(typeof route.value.query.q === 'string' ? route.value.query.q : '')
 const sortKey = ref<SortKey>('displayName')
 const sortAsc = ref(true)
 
@@ -981,6 +996,18 @@ const filteredGroups = computed(() =>
 const userStore = useUserStore()
 const authStore = useAuthStore()
 
+// Ask the relationship module once whether it is there, as soon as there is a
+// book to ask about, so the navigation can show or hide its pages.
+const crm = useCRM()
+watch(
+  () => contacts.value.find((c) => c.href)?.href,
+  (href) => {
+    const book = bookFromHref(href)
+    if (book) void crm.probe(book, () => authStore.accessToken)
+  },
+  { immediate: true }
+)
+
 // Track which user's contacts are currently loaded so we can detect switches
 // reliably regardless of whether userId or accessToken changes first.
 const lastLoadedUserId = ref<string | null>(null)
@@ -1228,5 +1255,52 @@ watch(
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--oc-color-text-default);
+}
+
+.toolbar-more {
+  position: relative;
+}
+
+.toolbar-more-button {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--oc-color-border);
+  border-radius: 0.4rem;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.875rem;
+  user-select: none;
+}
+
+.toolbar-more-button::-webkit-details-marker {
+  display: none;
+}
+
+.toolbar-more[open] .toolbar-more-button {
+  background: var(--oc-color-background-highlight);
+}
+
+.toolbar-more-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.35rem);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+  min-width: 16rem;
+  padding: 0.6rem;
+  border: 1px solid var(--oc-color-border);
+  border-radius: 0.6rem;
+  background: var(--oc-color-background-default);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.toolbar-more-menu > * {
+  justify-content: flex-start;
 }
 </style>

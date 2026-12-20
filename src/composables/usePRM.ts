@@ -1,4 +1,5 @@
 import { ref, readonly } from 'vue'
+import { reportCRMAvailability } from './useCRM'
 import { useAuthStore } from '@opencloud-eu/web-pkg'
 import {
   createPRMClient,
@@ -212,10 +213,12 @@ export function usePRM() {
     try {
       const out = await op()
       available.value = true
+      reportCRMAvailability(true)
       return out
     } catch (err) {
       if (err instanceof PRMUnavailableError) {
         available.value = false
+        reportCRMAvailability(false)
         error.value = null
         reset()
         return undefined

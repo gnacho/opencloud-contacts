@@ -163,8 +163,10 @@ describe('the routes actually use it', () => {
     expect(bare).toHaveLength(0)
   })
 
-  it('wraps all four of them', () => {
+  it('wraps every route of the app', () => {
     const wrapped = [...source.matchAll(/component:\s*lazyView\(/g)]
-    expect(wrapped).toHaveLength(4)
+    // The address book's own pages plus the relationship pages the CRM adds:
+    // list, home, reminders, pets, groups, settings, journal and contact.
+    expect(wrapped).toHaveLength(8)
   })
 })

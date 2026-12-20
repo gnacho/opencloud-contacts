@@ -106,19 +106,23 @@ by the address book and the vCard UID the contact already has. CardDAV stays the
 only owner of the contact's identity: nothing here rewrites a vCard, and the
 contacts keep syncing with every other client untouched.
 
-The panel covers:
+The panel shows three facts at the top (last interaction, next reminder, open
+tasks) and six tabs:
 
 | Tab | What it holds |
 | --- | --- |
-| Overview | Last interaction, next reminder, open tasks and the latest events |
-| Timeline | Every note, interaction, date and task merged in one thread |
-| Notes | Free text, with an optional mood tag and pinning |
-| Interactions | Calls, meetings, messages, emails and letters, with a date |
-| Dates | Birthdays and anniversaries, with the year optional, plus their reminders |
-| Tasks | Things to do for this person, with a due date |
+| Activity | One composer for an interaction, a note, a task or a reminder, and the merged timeline, filterable to notes, interactions or tasks |
+| Dates and reminders | Birthdays and anniversaries, with the year optional, plus their reminders |
 | Relationships | Family, partner, friends and colleagues, plus a family tree drawn from them |
 | Life events | What happened to them and who else was there |
-| Belongings | Gifts and ideas, debts in either direction, and pets |
+| Pets | Their animals, with species, breed and dates |
+| Gifts and debts | Gifts and ideas, and debts in either direction |
+
+Address-book-wide pages sit in the app's navigation next to the list:
+**Dashboard** (history by year, what needs attention, what is coming up),
+**Reminders**, **Pets**, **Groups** and **Settings**, where each user can
+switch the relationship features off for themselves and hide sections of the
+contact page.
 
 Beside the panel there is a **Journal** in the app's navigation, because an
 entry is about a day rather than about a person: most of them mention nobody,
@@ -136,7 +140,7 @@ Two things about life events and the journal are worth knowing first:
   about an unknown day is not an entry about a day. A journal entry can also
   carry one of five moods, or none, and none is not "ok".
 
-Three things in the belongings tab are worth knowing before you rely on them:
+Three things about gifts, debts and pets are worth knowing before you rely on them:
 
 - **Money is never mixed between currencies.** Amounts are held as whole units
   of the currency's smallest denomination, with the currency beside them, and
@@ -230,7 +234,12 @@ src/
 ├── views/
 │   ├── ContactsView.vue        # List view
 │   ├── ContactDetailView.vue   # Detail view
-│   └── JournalView.vue         # Journal of the address book
+│   ├── JournalView.vue         # Journal of the address book
+│   ├── HomeView.vue            # Dashboard of the address book
+│   ├── RemindersView.vue       # Every pending reminder
+│   ├── PetsView.vue            # Every pet
+│   ├── GroupsView.vue          # Groups from the vCard
+│   └── SettingsView.vue        # Per-user switches
 ├── components/
 │   ├── ImportDialog.vue        # CSV import dialog
 │   ├── NewContactDialog.vue    # Create contact dialog
@@ -246,7 +255,9 @@ src/
 │   ├── PRMFamilyTree.vue       # Family tree, laid out by distance
 │   ├── PRMLifeEvents.vue       # Life events tab, with shared participants
 │   ├── JournalEntries.vue      # Journal entries, editor and list
-│   ├── PRMBelongings.vue       # Belongings tab (three sections)
+│   ├── PRMComposer.vue         # One line to add an interaction, note, task or reminder
+│   ├── ContactListPane.vue     # The address book beside a contact page
+│   ├── CRMPage.vue             # Frame of the address-book-wide pages
 │   ├── PRMGifts.vue            # Gifts and ideas
 │   ├── PRMDebts.vue            # Debts, with a balance per currency
 │   ├── PRMPets.vue             # Pets
@@ -257,6 +268,8 @@ src/
 │   ├── useCardDAV.ts           # CardDAV communication
 │   ├── useContactStore.ts      # Shared reactive state
 │   ├── usePRM.ts               # Relationship state of one contact
+│   ├── useCRM.ts               # Whether the CRM is on: server answer + user switch
+│   ├── useCRMBook.ts           # Book in view and client for the book-wide pages
 │   ├── useJournal.ts           # Journal of an address book
 │   └── useMobileLink.ts        # App tokens handed to the phone app
 └── utils/

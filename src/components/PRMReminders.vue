@@ -86,6 +86,7 @@ import { useGettext } from 'vue3-gettext'
 import { useConfirm } from '../composables/useConfirm'
 import ConfirmDialog from './ConfirmDialog.vue'
 import { daysUntil, formatCivilDate, parseCivilInput } from '../utils/prm-format'
+import { frequencyLabel as repeatLabel } from '../utils/crm-feed'
 import type { Frequency, PRMReminder, ReminderInput, ReminderPrefill } from '../types/prm'
 
 const props = defineProps<{
@@ -154,23 +155,7 @@ function isDue(reminder: PRMReminder): boolean {
 }
 
 function frequencyLabel(reminder: PRMReminder): string {
-  // These four read `recur_every === 1 ? 'every day' : 'every %{n} days'`, an
-  // explicit guard doing by hand what gettext does from the count. It worked,
-  // but the singular is only correct as long as a reader finds the guard, and
-  // nothing stops a fifth frequency being added without one.
-  const n = reminder.recur_every
-  switch (reminder.frequency) {
-    case 'daily':
-      return $ngettext('every day', 'every %{n} days', n, { n })
-    case 'weekly':
-      return $ngettext('every week', 'every %{n} weeks', n, { n })
-    case 'monthly':
-      return $ngettext('every month', 'every %{n} months', n, { n })
-    case 'yearly':
-      return $ngettext('every year', 'every %{n} years', n, { n })
-    default:
-      return $gettext('once')
-  }
+  return repeatLabel(reminder.frequency, reminder.recur_every, $gettext, $ngettext)
 }
 
 function scheduleLabel(reminder: PRMReminder): string {

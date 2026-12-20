@@ -11,6 +11,7 @@ import { RouteRecordRaw } from 'vue-router'
 import { computed } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { APP_ID } from './config'
+import { useCRM } from './composables/useCRM'
 import translations from '../l10n/translations.json'
 import { lazyView, clearReloadFlag } from './utils/lazy-view'
 import { startUpdateChecks } from './composables/useUpdateAvailable'
@@ -18,6 +19,7 @@ import { startUpdateChecks } from './composables/useUpdateAvailable'
 export default defineWebApplication({
   setup() {
     const { $gettext } = useGettext()
+    const crm = useCRM()
 
     // The app is running, so whatever went wrong before the last reload is
     // over: give the next deploy its own reload rather than leaving the flag
@@ -50,21 +52,42 @@ export default defineWebApplication({
         }
       },
       {
+        path: '/home',
+        name: 'contacts-home',
+        component: lazyView(() => import('./views/HomeView.vue')),
+        meta: { authContext: 'user', title: $gettext('Dashboard') }
+      },
+      {
+        path: '/reminders',
+        name: 'contacts-reminders',
+        component: lazyView(() => import('./views/RemindersView.vue')),
+        meta: { authContext: 'user', title: $gettext('Reminders') }
+      },
+      {
+        path: '/pets',
+        name: 'contacts-pets',
+        component: lazyView(() => import('./views/PetsView.vue')),
+        meta: { authContext: 'user', title: $gettext('Pets') }
+      },
+      {
+        path: '/groups',
+        name: 'contacts-groups',
+        component: lazyView(() => import('./views/GroupsView.vue')),
+        meta: { authContext: 'user', title: $gettext('Groups') }
+      },
+      {
+        path: '/settings',
+        name: 'contacts-settings',
+        component: lazyView(() => import('./views/SettingsView.vue')),
+        meta: { authContext: 'user', title: $gettext('Settings') }
+      },
+      {
         path: '/journal',
         name: 'contacts-journal',
         component: lazyView(() => import('./views/JournalView.vue')),
         meta: {
           authContext: 'user',
           title: $gettext('Journal')
-        }
-      },
-      {
-        path: '/settings',
-        name: 'contacts-settings',
-        component: lazyView(() => import('./views/SettingsView.vue')),
-        meta: {
-          authContext: 'user',
-          title: $gettext('Settings')
         }
       },
       {
@@ -94,7 +117,24 @@ export default defineWebApplication({
       })
     }
 
+    // The order follows Monica: the address book's own pages, then people,
+    // then settings. The relationship pages only show once the module has
+    // answered and the user has not switched it off, so a plain address book
+    // shows "All contacts", "Groups" and "Settings" and nothing else.
+    const crmOnly = () => crm.enabled.value
     const navItems: AppNavigationItem[] = [
+      {
+        name: () => $gettext('Dashboard'),
+        icon: 'dashboard-3',
+        route: { path: `/${appInfo.id}/home` },
+        isVisible: crmOnly
+      },
+      {
+        name: () => $gettext('Reminders'),
+        icon: 'notification-3',
+        route: { path: `/${appInfo.id}/reminders` },
+        isVisible: crmOnly
+      },
       {
         name: () => $gettext('All contacts'),
         icon: 'contacts-book',
@@ -104,17 +144,26 @@ export default defineWebApplication({
         activeFor: [{ path: `/${appInfo.id}/contact` }]
       },
       {
+        name: () => $gettext('Pets'),
+        icon: 'bear-smile',
+        route: { path: `/${appInfo.id}/pets` },
+        isVisible: () => crm.enabled.value && crm.modules.value.pets
+      },
+      {
+        name: () => $gettext('Groups'),
+        icon: 'group',
+        route: { path: `/${appInfo.id}/groups` }
+      },
+      {
         // The journal belongs to the address book and most of its entries
         // mention nobody, so it is a place of its own rather than a tab on
         // somebody's card.
         name: () => $gettext('Journal'),
         icon: 'book-2',
-        route: { path: `/${appInfo.id}/journal` }
+        route: { path: `/${appInfo.id}/journal` },
+        isVisible: crmOnly
       },
       {
-        // The one setting here decides whether the server delivers reminders at
-        // all, and it belongs to the person rather than to a book or a contact,
-        // so it has nowhere to live on a contact pane.
         name: () => $gettext('Settings'),
         icon: 'settings-3',
         route: { path: `/${appInfo.id}/settings` }

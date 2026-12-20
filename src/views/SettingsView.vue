@@ -9,6 +9,90 @@
       <oc-spinner v-if="settings.loading.value" size="small" />
     </header>
 
+    <!-- Whether this user wants the relationship features at all. The switch is
+         always shown: the answer it gives ("not on this server") is a setting
+         the person cannot change, and it is better shown than discovered. -->
+    <section class="settings-card">
+      <div class="settings-switch-row">
+        <div class="settings-switch-text">
+          <h2 class="settings-h2">{{ $gettext('Relationship management (CRM)') }}</h2>
+          <p class="settings-muted">
+            {{
+              $gettext(
+                'Adds the history of each contact: interactions, notes, dates and reminders, tasks, relationships, life events, pets, gifts and debts. Your vCards are not changed and keep syncing with every CardDAV client.'
+              )
+            }}
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          class="settings-switch"
+          :class="{ 'settings-switch--on': crm.enabled.value }"
+          :aria-checked="crm.enabled.value"
+          :aria-label="$gettext('Relationship management (CRM)')"
+          :disabled="crm.available.value !== true"
+          @click="crm.setUserEnabled(!crm.userEnabled.value)"
+        >
+          <span class="settings-knob" />
+        </button>
+      </div>
+      <p v-if="crm.available.value === false" class="settings-note">
+        <strong>{{ $gettext('Not available on this server.') }}</strong>
+        {{
+          $gettext(
+            'An administrator has to enable the prm module of ocapps. Until then, Contacts works as an address book.'
+          )
+        }}
+      </p>
+      <p v-else-if="crm.available.value === null" class="settings-note">
+        {{ $gettext('Checking whether the server offers it…') }}
+      </p>
+      <p v-else-if="!crm.userEnabled.value" class="settings-note">
+        {{
+          $gettext(
+            'Off for you only: nothing is deleted, and everything comes back when you switch it on again.'
+          )
+        }}
+      </p>
+    </section>
+
+    <template v-if="crm.enabled.value">
+      <section class="settings-card">
+        <h2 class="settings-h2">{{ $gettext('Sections of the contact page') }}</h2>
+        <p class="settings-muted">
+          {{ $gettext('Activity, dates and reminders are always there.') }}
+        </p>
+        <label v-for="m in moduleRows" :key="m.id" class="settings-check">
+          <input
+            type="checkbox"
+            :checked="crm.modules.value[m.id]"
+            @change="crm.setModule(m.id, ($event.target as HTMLInputElement).checked)"
+          />
+          <span>
+            <span class="settings-check-label">{{ m.label }}</span>
+            <span class="settings-muted settings-check-hint">{{ m.hint }}</span>
+          </span>
+        </label>
+      </section>
+
+      <section class="settings-card">
+        <h2 class="settings-h2">{{ $gettext('Dashboard') }}</h2>
+        <label class="settings-inline">
+          <span>{{ $gettext('Suggest getting in touch after') }}</span>
+          <select
+            class="oc-text-input settings-select"
+            :value="crm.staleDays.value"
+            @change="crm.setStaleDays(Number(($event.target as HTMLSelectElement).value))"
+          >
+            <option v-for="d in STALE_CHOICES" :key="d" :value="d">
+              {{ $gettext('%{n} days', { n: String(d) }) }}
+            </option>
+          </select>
+        </label>
+      </section>
+    </template>
+
     <!-- The module ships disabled, so "not installed" is a normal answer and
          not a failure. An empty form would invite the user to configure
          delivery that nothing is going to perform. -->
@@ -118,10 +202,37 @@ import { InvalidTopicError, prmMessage } from '../utils/prm-error'
 
 import { usePRMSettings, reminderLanguage } from '../composables/usePRMSettings'
 import { isValidNtfyTopic, suggestNtfyTopic } from '../utils/prm-client'
+import { STALE_CHOICES, useCRM, type CRMModule } from '../composables/useCRM'
+import { useCRMBook } from '../composables/useCRMBook'
 import MobileLink from '../components/MobileLink.vue'
 
 const { $gettext, interpolate, current } = useGettext()
 const settings = usePRMSettings()
+const crm = useCRM()
+const { ready } = useCRMBook()
+
+/**
+ * The sections of the contact page a user can hide, with a hint for each.
+ * Activity, dates and reminders are the CRM itself and cannot be hidden.
+ */
+const moduleRows = computed<Array<{ id: CRMModule; label: string; hint: string }>>(() => [
+  {
+    id: 'relationships',
+    label: $gettext('Relationships'),
+    hint: $gettext('Family, partner, friends and colleagues, with the family tree')
+  },
+  {
+    id: 'events',
+    label: $gettext('Life events'),
+    hint: $gettext('Moves, jobs, births… shared between the people who were there')
+  },
+  { id: 'pets', label: $gettext('Pets'), hint: $gettext('Species, breed, age and notes') },
+  {
+    id: 'belongings',
+    label: $gettext('Gifts and debts'),
+    hint: $gettext('Gift ideas and debts in either direction, per currency')
+  }
+])
 
 /**
  * The field is a draft rather than the stored value directly: typing must not
@@ -192,6 +303,9 @@ function suggest() {
 
 onMounted(() => {
   void settings.load()
+  // The CRM switch can only be offered once it is known whether the module
+  // exists, which is what the book-wide pages use `ready` for.
+  void ready()
 })
 
 defineExpose({ draft, dirty, isValidNtfyTopic })
@@ -273,5 +387,117 @@ defineExpose({ draft, dirty, isValidNtfyTopic })
 
 .st-ok {
   color: var(--oc-color-swatch-success-default);
+}
+
+.settings-card {
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--oc-color-border);
+  border-radius: 0.75rem;
+}
+
+.settings-h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.settings-muted {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--oc-color-text-muted);
+}
+
+.settings-switch-row {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.settings-switch-text {
+  flex: 1;
+}
+
+.settings-switch {
+  position: relative;
+  flex: none;
+  width: 3rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--oc-color-border);
+  cursor: pointer;
+}
+
+.settings-switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.settings-switch--on {
+  background: var(--oc-color-swatch-brand-default);
+}
+
+.settings-knob {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: left 0.15s ease;
+}
+
+.settings-switch--on .settings-knob {
+  left: 1.45rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-knob {
+    transition: none;
+  }
+}
+
+.settings-note {
+  margin: 0.75rem 0 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.5rem;
+  background: var(--oc-color-background-highlight);
+  font-size: 0.88rem;
+}
+
+.settings-check {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--oc-color-border);
+  cursor: pointer;
+}
+
+.settings-check:first-of-type {
+  margin-top: 0.5rem;
+}
+
+.settings-check-label {
+  display: block;
+  font-weight: 600;
+}
+
+.settings-check-hint {
+  display: block;
+}
+
+.settings-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.settings-select {
+  max-width: 10rem;
 }
 </style>

@@ -86,7 +86,9 @@ beforeEach(() => {
 })
 
 const deleteButton = (wrapper: ReturnType<typeof mountWithGettext>) =>
-  wrapper.findAll('.bcard-toolbar button').find((b) => b.text().includes('Delete'))!
+  wrapper
+    .findAll('.detail-actions button')
+    .find((b) => b.text().includes('Delete') || b.attributes('aria-label') === 'Delete')!
 
 describe('ContactDetailView - deleting a group', () => {
   it('asks before deleting, instead of deleting on the first click', async () => {
@@ -226,7 +228,7 @@ describe('ContactDetailView - calling a number', () => {
   }
 
   const callButton = (wrapper: ReturnType<typeof mountWithGettext>) =>
-    wrapper.findAll('.bcard-toolbar button').find((b) => b.text().includes('Call'))
+    wrapper.findAll('.detail-actions button').find((b) => b.text().includes('Call'))
 
   it('offers the Call button for a number that can be dialled', () => {
     expect(callButton(showPhones('+34 600 123 456'))).toBeDefined()
@@ -246,7 +248,7 @@ describe('ContactDetailView - calling a number', () => {
   })
 
   it('links the row of a number that can be dialled', () => {
-    const row = showPhones('+34 600 123 456').find('.bcard-row--link[href^="tel:"]')
+    const row = showPhones('+34 600 123 456').find('.detail-row--link[href^="tel:"]')
 
     expect(row.exists()).toBe(true)
     expect(row.attributes('href')).toBe('tel:+34600123456')
@@ -258,6 +260,6 @@ describe('ContactDetailView - calling a number', () => {
     const wrapper = showPhones('1-800-FLOWERS')
 
     expect(wrapper.text()).toContain('1-800-FLOWERS')
-    expect(wrapper.find('.bcard-row--link[href^="tel:"]').exists()).toBe(false)
+    expect(wrapper.find('.detail-row--link[href^="tel:"]').exists()).toBe(false)
   })
 })
