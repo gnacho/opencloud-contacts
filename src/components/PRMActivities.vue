@@ -2,7 +2,7 @@
   <div class="prm-activities">
     <form class="prm-activity-form" @submit.prevent="submit">
       <select v-model="form.kind" class="oc-text-input prm-kind" :aria-label="$gettext('Kind')">
-        <option value="call">{{ $gettext('Call') }}</option>
+        <option value="call">{{ $gettext('Phone call') }}</option>
         <option value="meeting">{{ $gettext('Met in person') }}</option>
         <option value="message">{{ $gettext('Message') }}</option>
         <option value="email">{{ $gettext('Email') }}</option>
@@ -126,7 +126,7 @@ function iconFor(kind: string): string {
 function kindLabel(kind: string): string {
   switch (kind) {
     case 'call':
-      return $gettext('Call')
+      return $gettext('Phone call')
     case 'meeting':
       return $gettext('Met in person')
     case 'message':
