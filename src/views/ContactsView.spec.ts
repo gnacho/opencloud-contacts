@@ -217,3 +217,23 @@ describe('ContactsView accessible names', () => {
     expect(caption.classes()).toContain('sr-only')
   })
 })
+
+describe('ContactsView from another page', () => {
+  it('starts filtered when it is opened with a search, as the groups page does', async () => {
+    route.value.query = { q: 'Familia' }
+    try {
+      const wrapper = await mountWithContacts('list')
+      expect((wrapper.find('.oc-search-bar').element as HTMLInputElement).value).toBe('Familia')
+    } finally {
+      route.value.query = {}
+    }
+  })
+
+  it('keeps the occasional actions in one menu instead of the toolbar', async () => {
+    const wrapper = await mountWithContacts('list')
+    const menu = wrapper.find('.toolbar-more-menu')
+    for (const label of ['Export contacts', 'Import contacts', 'Manage address books']) {
+      expect(menu.find(`[aria-label="${label}"]`).exists(), label).toBe(true)
+    }
+  })
+})

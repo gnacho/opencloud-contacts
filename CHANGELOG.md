@@ -2,6 +2,42 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- A dashboard for the address book, after Monica's: the book's history by year
+  (life events and journal entries), a "Needs your attention" list (reminders
+  due this week, tasks due within two days, people not heard from in a while)
+  and, on the side, what is coming up and who was opened last
+- A reminders page with every pending reminder of the book, grouped as
+  overdue, next 7 days, next 30 days and later, a form to create one for any
+  contact, and "done" that moves a repeating reminder to its next date
+- A pets page with every pet of the book, filters by species and in memoriam,
+  and a form to add one to any contact. The module lists pets per contact, so
+  the page reads them a few contacts at a time until a book-wide endpoint exists
+- A groups page built from the vCard (categories and group cards); it works
+  without the relationship module
+- A settings page: switch the relationship features off for yourself on a
+  server that has them, hide sections of the contact page, and choose after
+  how many days the dashboard suggests getting back in touch. All of it is a
+  preference of the browser; nothing on the server changes
+- The contact page shows the address book down the side, so the next contact
+  is one click away
+
+### Changed
+- The relationship panel has six tabs instead of nine. Overview, timeline,
+  notes, interactions and tasks are one "Activity" tab with a single composer
+  (interaction, note, task or reminder) and a filter; the overview's three
+  facts sit above every tab. Pets have their own tab; gifts and debts share one
+- The contact page uses the width: header across the top, the relationship in
+  the main column and the card's fields beside it, or the fields alone when
+  the relationship features are off
+- The list toolbar keeps search, layout and "New contact"; export, import,
+  address books, duplicates, bulk group and delete all moved to a "More" menu
+- The navigation follows Monica's order and only shows the dashboard,
+  reminders, pets and journal when the relationship module answers and the
+  user has not switched it off
+
 ## [0.15.1] - 2026-12-20
 
 ### Fixed

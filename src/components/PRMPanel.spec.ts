@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 
 import { mountWithGettext, textsOf } from '../test-utils/mount'
 import type {
@@ -31,6 +31,7 @@ const state = vi.hoisted(() => ({ prm: null as unknown as Record<string, unknown
 vi.mock('../composables/usePRM', () => ({ usePRM: () => state.prm }))
 
 const PRMPanel = (await import('./PRMPanel.vue')).default
+const { useCRM, resetCRMForTests } = await import('../composables/useCRM')
 const { PRMRequestError } = await import('../utils/prm-client')
 
 const gift = (over: Partial<PRMGift> = {}): PRMGift => ({
@@ -151,6 +152,8 @@ const mountPanel = (props: Record<string, unknown> = {}) =>
   mountWithGettext(PRMPanel, { uid: 'uid-me', href: '/books/personal/me.vcf', ...props })
 
 beforeEach(() => {
+  localStorage.clear()
+  resetCRMForTests()
   state.prm = fakePRM()
 })
 
@@ -185,18 +188,22 @@ describe('PRMPanel', () => {
     expect(prm.load).toHaveBeenLastCalledWith('/books/personal/other.vcf', 'uid-other')
   })
 
-  it('offers the nine tabs', () => {
+  it('offers the six tabs', () => {
     expect(textsOf(mountPanel(), '.prm-tab')).toEqual([
-      'Overview',
-      'Timeline',
-      'Notes',
-      'Interactions',
-      'Dates',
-      'Tasks',
+      'Activity',
+      'Dates and reminders',
       'Relationships',
       'Life events',
-      'Belongings'
+      'Pets',
+      'Gifts and debts'
     ])
+  })
+
+  it('keeps the three facts above the tabs, whichever tab is open', async () => {
+    const wrapper = mountPanel()
+    expect(wrapper.findAll('.prm-fact')).toHaveLength(3)
+    await wrapper.findAll('.prm-tab')[3].trigger('click')
+    expect(wrapper.findAll('.prm-fact')).toHaveLength(3)
   })
 
   it('renders a body for every tab', async () => {
@@ -205,15 +212,12 @@ describe('PRMPanel', () => {
     // This is the #34 class of bug: a tab that selects, highlights, and shows
     // an empty panel because its component never resolved.
     const expected: Array<[string, string]> = [
-      ['Overview', '.prm-facts'],
-      ['Timeline', '.prm-timeline'],
-      ['Notes', '.prm-notes'],
-      ['Interactions', '.prm-activities'],
-      ['Dates', '.prm-dates'],
-      ['Tasks', '.prm-tasks'],
+      ['Activity', '.prm-composer'],
+      ['Dates and reminders', '.prm-dates'],
       ['Relationships', '.prm-relationships'],
       ['Life events', '.prm-events'],
-      ['Belongings', '.prm-belongings']
+      ['Pets', '.prm-pets'],
+      ['Gifts and debts', '.prm-gifts']
     ]
 
     for (const [label, selector] of expected) {
@@ -223,10 +227,47 @@ describe('PRMPanel', () => {
       expect(wrapper.find('.prm-panel-body').text().length).toBeGreaterThan(0)
     }
 
-    // The two tabs that carry a second section render both.
-    expect(wrapper.find('.prm-reminders').exists()).toBe(false)
-    await wrapper.findAll('.prm-tab')[4].trigger('click')
+    // The tabs that carry a second section render both.
+    expect(wrapper.find('.prm-debts').exists()).toBe(true)
+    await wrapper.findAll('.prm-tab')[1].trigger('click')
     expect(wrapper.find('.prm-reminders').exists()).toBe(true)
+  })
+
+  it('shows the whole stream under the composer, and each list behind its filter', async () => {
+    const wrapper = mountPanel()
+
+    expect(wrapper.find('.prm-timeline').exists()).toBe(true)
+    const expected: Array<[string, string]> = [
+      ['Interactions', '.prm-activities'],
+      ['Notes', '.prm-notes'],
+      ['Tasks', '.prm-tasks'],
+      ['Everything', '.prm-timeline']
+    ]
+    for (const [label, selector] of expected) {
+      const button = wrapper.findAll('.prm-filter').find((b) => b.text().startsWith(label))
+      await button?.trigger('click')
+      expect(wrapper.find(selector).exists(), `${label} renders ${selector}`).toBe(true)
+      expect(button?.attributes('aria-pressed')).toBe('true')
+    }
+  })
+
+  it('hands what the composer writes to the matching mutator', async () => {
+    const prm = fakePRM()
+    state.prm = prm
+    const wrapper = mountPanel()
+
+    await wrapper.find('.prm-composer-text').setValue('Coffee in Malasaña')
+    await wrapper.find('form.prm-composer').trigger('submit')
+    expect(prm.addActivity).toHaveBeenCalledOnce()
+    expect((prm.addActivity as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatchObject({
+      summary: 'Coffee in Malasaña'
+    })
+
+    const note = wrapper.findAll('.prm-composer-kind').find((b) => b.text() === 'Note')
+    await note?.trigger('click')
+    await wrapper.find('.prm-composer-text').setValue('Allergic to nuts')
+    await wrapper.find('form.prm-composer').trigger('submit')
+    expect(prm.addNote).toHaveBeenCalledWith({ body: 'Allergic to nuts' })
   })
 
   it('marks the open tab for the reader and for a screen reader', async () => {
@@ -239,7 +280,7 @@ describe('PRMPanel', () => {
     expect(wrapper.findAll('.prm-tab')[0].attributes('aria-selected')).toBe('false')
   })
 
-  it('fetches the belongings when the tab is first opened, and not again', async () => {
+  it('fetches the belongings when the gifts tab is first opened, and not again', async () => {
     const prm = fakePRM()
     state.prm = prm
     const wrapper = mountPanel()
@@ -248,16 +289,18 @@ describe('PRMPanel', () => {
     // for a tab most visits never reach.
     expect(prm.loadBelongings).not.toHaveBeenCalled()
 
-    await wrapper.findAll('.prm-tab')[8].trigger('click')
+    await wrapper.findAll('.prm-tab')[5].trigger('click')
     expect(prm.loadBelongings).toHaveBeenCalledOnce()
-    expect(prm.ensurePetSpecies).toHaveBeenCalledOnce()
+    // The species catalogue is only for the pets form.
+    expect(prm.ensurePetSpecies).not.toHaveBeenCalled()
 
     // Every mutation reloads the lists already, so refetching on each switch
     // would be four requests for data that is on screen.
     ;(prm.belongingsLoaded as { value: boolean }).value = true
     await wrapper.findAll('.prm-tab')[0].trigger('click')
-    await wrapper.findAll('.prm-tab')[8].trigger('click')
+    await wrapper.findAll('.prm-tab')[4].trigger('click')
     expect(prm.loadBelongings).toHaveBeenCalledOnce()
+    expect(prm.ensurePetSpecies).toHaveBeenCalledOnce()
   })
 
   it('fetches the relationship catalogue and the graph the same way', async () => {
@@ -266,7 +309,7 @@ describe('PRMPanel', () => {
     const wrapper = mountPanel()
 
     expect(prm.loadGraph).not.toHaveBeenCalled()
-    await wrapper.findAll('.prm-tab')[6].trigger('click')
+    await wrapper.findAll('.prm-tab')[2].trigger('click')
     expect(prm.ensureRelationshipTypes).toHaveBeenCalledOnce()
     expect(prm.loadGraph).toHaveBeenCalledOnce()
   })
@@ -278,13 +321,13 @@ describe('PRMPanel', () => {
 
     expect(prm.loadLifeEvents).not.toHaveBeenCalled()
 
-    await wrapper.findAll('.prm-tab')[7].trigger('click')
+    await wrapper.findAll('.prm-tab')[3].trigger('click')
     expect(prm.loadLifeEvents).toHaveBeenCalledOnce()
     expect(prm.ensureLifeEventTypes).toHaveBeenCalledOnce()
 
     ;(prm.lifeEventsLoaded as { value: boolean }).value = true
     await wrapper.findAll('.prm-tab')[0].trigger('click')
-    await wrapper.findAll('.prm-tab')[7].trigger('click')
+    await wrapper.findAll('.prm-tab')[3].trigger('click')
     expect(prm.loadLifeEvents).toHaveBeenCalledOnce()
   })
 
@@ -296,7 +339,7 @@ describe('PRMPanel', () => {
       lifeEvents: ref([])
     })
 
-    expect(mountPanel().findAll('.prm-tab')[7].text()).toContain('4')
+    expect(mountPanel().findAll('.prm-tab')[3].text()).toContain('4')
   })
 
   it('counts them from the list once it is loaded', () => {
@@ -309,19 +352,21 @@ describe('PRMPanel', () => {
 
     // Recording an event has to move the badge without a second summary
     // request.
-    expect(wrapper.findAll('.prm-tab')[7].text()).toContain('2')
-    expect(wrapper.findAll('.prm-tab')[7].text()).not.toContain('9')
+    expect(wrapper.findAll('.prm-tab')[3].text()).toContain('2')
+    expect(wrapper.findAll('.prm-tab')[3].text()).not.toContain('9')
   })
 
-  it('counts the pending belongings from the summary before the lists are loaded', () => {
+  it('counts pending gifts and debts, and pets, from the summary before the lists are loaded', () => {
     state.prm = fakePRM({
       summary: ref({ gift_ideas: 2, open_debts: 1, pets: 1 } as ContactSummary),
       // Plenty of rows in the lists, which must be ignored while they belong
       // to nobody: the summary is what arrived with this contact.
       gifts: ref([gift(), gift({ id: 2 }), gift({ id: 3 })])
     })
+    const tabs = mountPanel().findAll('.prm-tab')
 
-    expect(mountPanel().findAll('.prm-tab')[8].text()).toContain('4')
+    expect(tabs[5].text()).toContain('3')
+    expect(tabs[4].text()).toContain('1')
   })
 
   it('counts them from the lists once they are loaded', () => {
@@ -330,15 +375,16 @@ describe('PRMPanel', () => {
       belongingsLoaded: ref(true),
       gifts: ref([gift(), gift({ id: 2, status: 'given' })]),
       debts: ref([debt(), debt({ id: 2, status: 'settled', settled_at: 2 })]),
-      pets: ref([pet()])
+      pets: ref([pet(), pet({ id: 2 })])
     })
     state.prm = prm
-    const wrapper = mountPanel()
+    const tabs = mountPanel().findAll('.prm-tab')
 
     // Adding a gift has to move the badge without a second summary request,
     // and a gift given or a debt settled is history, not a pending matter.
-    expect(wrapper.findAll('.prm-tab')[8].text()).toContain('3')
-    expect(wrapper.findAll('.prm-tab')[8].text()).not.toContain('9')
+    expect(tabs[5].text()).toContain('2')
+    expect(tabs[5].text()).not.toContain('9')
+    expect(tabs[4].text()).toContain('2')
   })
 
   it('shows no badge when there is nothing pending', () => {
@@ -346,7 +392,7 @@ describe('PRMPanel', () => {
       summary: ref({ gift_ideas: 0, open_debts: 0, pets: 0 } as ContactSummary)
     })
 
-    expect(mountPanel().findAll('.prm-tab')[8].find('.prm-tab-count').exists()).toBe(false)
+    expect(mountPanel().findAll('.prm-tab')[5].find('.prm-tab-count').exists()).toBe(false)
   })
 
   it('counts open tasks only', () => {
@@ -358,8 +404,32 @@ describe('PRMPanel', () => {
     })
 
     const wrapper = mountPanel()
-    expect(wrapper.findAll('.prm-tab')[5].find('.prm-tab-count').text()).toBe('1')
+    const tasks = wrapper.findAll('.prm-filter').find((b) => b.text().startsWith('Tasks'))
+    expect(tasks?.find('.prm-filter-count').text()).toBe('1')
     expect(textsOf(wrapper, '.prm-fact dd')).toContain('1')
+  })
+
+  it('hides the tabs the user switched off, and falls back when the open one goes', async () => {
+    const crm = useCRM()
+    const wrapper = mountPanel()
+    await wrapper.findAll('.prm-tab')[4].trigger('click')
+
+    crm.setModule('pets', false)
+    crm.setModule('belongings', false)
+    await nextTick()
+
+    expect(textsOf(wrapper, '.prm-tab')).toEqual([
+      'Activity',
+      'Dates and reminders',
+      'Relationships',
+      'Life events'
+    ])
+    expect(wrapper.find('.prm-composer').exists()).toBe(true)
+  })
+
+  it('renders nothing when the user switched the CRM off, whatever the server says', () => {
+    useCRM().setUserEnabled(false)
+    expect(mountPanel().find('.prm-panel').exists()).toBe(false)
   })
 
   it('says plainly when there is no interaction and no reminder', () => {
@@ -401,7 +471,7 @@ describe('PRMPanel', () => {
     })
     const wrapper = mountPanel({ contacts: [{ uid: 'uid-1', displayName: 'Ana' }] })
 
-    await wrapper.findAll('.prm-tab')[6].trigger('click')
+    await wrapper.findAll('.prm-tab')[2].trigger('click')
     await wrapper.find('button.prm-rel-name').trigger('click')
 
     expect(wrapper.emitted('navigate')?.[0]).toEqual(['uid-1'])
@@ -425,7 +495,7 @@ describe('PRMPanel', () => {
     })
     const wrapper = mountPanel({ contacts: [{ uid: 'uid-1', displayName: 'Ana' }] })
 
-    await wrapper.findAll('.prm-tab')[6].trigger('click')
+    await wrapper.findAll('.prm-tab')[2].trigger('click')
     // The module stores no names of its own: identity stays in CardDAV, so a
     // panel that was not given the book shows UIDs.
     expect(wrapper.find('.prm-rel-name').text()).toBe('Ana')
@@ -439,15 +509,12 @@ describe('PRMPanel', () => {
     )
 
     expect(textsOf(wrapper, '.prm-tab')).toEqual([
-      'Resumen',
-      'Cronología',
-      'Notas',
-      'Interacciones',
-      'Fechas',
-      'Tareas',
+      'Actividad',
+      'Fechas y recordatorios',
       'Relaciones',
       'Eventos vitales',
-      'Pertenencias'
+      'Mascotas',
+      'Regalos y deudas'
     ])
   })
 
@@ -463,7 +530,7 @@ describe('PRMPanel', () => {
     const panel = wrapper.find('.prm-panel-body')
     expect(panel.attributes('role')).toBe('tabpanel')
     expect(panel.attributes('id')).toBe('prm-panel')
-    expect(panel.attributes('aria-labelledby')).toBe('prm-tab-overview')
+    expect(panel.attributes('aria-labelledby')).toBe('prm-tab-activity')
   })
 
   it('keeps focus on the active tab only', async () => {
@@ -554,7 +621,7 @@ describe('PRMPanel - the notice after deleting a shared life event', () => {
       { uid: 'uid-me', href: '/books/personal/me.vcf' },
       { language }
     )
-    await wrapper.findAll('.prm-tab')[7].trigger('click')
+    await wrapper.findAll('.prm-tab')[3].trigger('click')
     // By its icon rather than its `aria-label`: the label is translated, so
     // `[aria-label="Delete"]` finds nothing once the panel is in Spanish, which
     // is half of what these tests are for.

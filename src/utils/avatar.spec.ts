@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import {
   AVATAR_PALETTE,
+  avatarColor,
   avatarStyle,
   contactAvatarStyle,
   contactInitials,
   initialsOf,
+  nameInitials,
   stringToColor
 } from './avatar'
 import { parseVCard } from './vcard-parser'
@@ -88,5 +90,21 @@ describe('the initials of an avatar', () => {
     expect(initialsOf('')).toBe('')
     expect(initialsOf('   ')).toBe('')
     expect(contactInitials(contact({ displayName: '' }))).toBe('')
+  })
+})
+
+describe('the CRM pages draw avatars from a bare name', () => {
+  it('gives the same name the same colour, as a hex colour', () => {
+    expect(avatarColor('Ana Ruiz')).toBe(avatarColor('Ana Ruiz'))
+    expect(avatarColor('Ana Ruiz')).toMatch(/^#[0-9A-F]{6}$/)
+  })
+
+  it('reads the first and second word of a bare name', () => {
+    expect(nameInitials('Ana Ruiz Peña')).toBe('AR')
+    expect(nameInitials('Miso')).toBe('MI')
+  })
+
+  it('answers a placeholder for an empty name, so the chip still gets a colour', () => {
+    expect(nameInitials('  ')).toBe('?')
   })
 })

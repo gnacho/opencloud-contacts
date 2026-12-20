@@ -1,233 +1,246 @@
 <template>
-  <div class="detail-page">
-    <UpdateBanner />
-    <!-- Loading: on a reload or a direct link the store starts empty -->
-    <div v-if="isLoadingContact" class="detail-loading">
-      <oc-spinner :aria-label="$gettext('Loading contacts…')" size="medium" />
-      <span>{{ $gettext('Loading contacts…') }}</span>
-    </div>
+  <div class="detail-layout">
+    <!-- The address book down the side, so the next contact is one click
+         away. Hidden on narrow screens, where the arrows and "back" remain. -->
+    <ContactListPane
+      v-if="navList.length"
+      class="detail-list"
+      :contacts="navList"
+      :active-uid="currentUid"
+      @open="goToContact"
+    />
 
-    <!-- Not found -->
-    <div v-else-if="!contact" class="detail-notfound">
-      <oc-icon name="contacts-book" size="xxlarge" color="var(--oc-color-text-muted)" />
-      <p>{{ $gettext('Contact not found.') }}</p>
-      <oc-button @click="goBack">{{ $gettext('Back to contacts') }}</oc-button>
-    </div>
-
-    <template v-else>
-      <!-- Topbar: back + prev/next -->
-      <div class="detail-topbar">
-        <oc-button appearance="raw" :aria-label="$gettext('Back')" @click="goBack">
-          <oc-icon name="arrow-left-s" />
-          {{ $gettext('Contacts') }}
-        </oc-button>
-        <div class="detail-nav">
-          <oc-button appearance="raw" :disabled="currentIndex <= 0" @click="goPrev">
-            <oc-icon name="arrow-up-s" />
-          </oc-button>
-          <span class="detail-nav-pos">{{ currentIndex + 1 }} / {{ navList.length }}</span>
-          <oc-button
-            appearance="raw"
-            :disabled="currentIndex >= navList.length - 1"
-            @click="goNext"
-          >
-            <oc-icon name="arrow-down-s" />
-          </oc-button>
-        </div>
+    <div class="detail-page">
+      <UpdateBanner />
+      <!-- Loading: on a reload or a direct link the store starts empty -->
+      <div v-if="isLoadingContact" class="detail-loading">
+        <oc-spinner :aria-label="$gettext('Loading contacts…')" size="medium" />
+        <span>{{ $gettext('Loading contacts…') }}</span>
       </div>
 
-      <!-- Group card: a container of members, not a person -->
-      <div v-if="isGroup" class="bcard" :style="{ '--bcard-accent': accentColor }">
-        <div class="bcard-header">
+      <!-- Not found -->
+      <div v-else-if="!contact" class="detail-notfound">
+        <oc-icon name="contacts-book" size="xxlarge" color="var(--oc-color-text-muted)" />
+        <p>{{ $gettext('Contact not found.') }}</p>
+        <oc-button @click="goBack">{{ $gettext('Back to contacts') }}</oc-button>
+      </div>
+
+      <template v-else>
+        <!-- Topbar: back + prev/next -->
+        <div class="detail-topbar">
+          <oc-button appearance="raw" :aria-label="$gettext('Back')" @click="goBack">
+            <oc-icon name="arrow-left-s" />
+            {{ $gettext('Contacts') }}
+          </oc-button>
+          <div class="detail-nav">
+            <oc-button appearance="raw" :disabled="currentIndex <= 0" @click="goPrev">
+              <oc-icon name="arrow-up-s" />
+            </oc-button>
+            <span class="detail-nav-pos">{{ currentIndex + 1 }} / {{ navList.length }}</span>
+            <oc-button
+              appearance="raw"
+              :disabled="currentIndex >= navList.length - 1"
+              @click="goNext"
+            >
+              <oc-icon name="arrow-down-s" />
+            </oc-button>
+          </div>
+        </div>
+
+        <!-- Group card: a container of members, not a person -->
+        <div v-if="isGroup" class="detail-header">
           <contact-avatar :contact="contact" size="xl" />
-          <div class="bcard-header-info">
-            <h1 class="bcard-name">{{ contact.displayName }}</h1>
-            <p class="bcard-title">
+          <div class="detail-header-info">
+            <h1 class="detail-name">{{ contact.displayName }}</h1>
+            <p class="detail-headline">
               <span class="contact-badge">{{ $gettext('Group') }}</span>
             </p>
           </div>
+          <div class="detail-actions">
+            <oc-button
+              appearance="outline"
+              class="btn-destructive"
+              @click="showDeleteConfirm = true"
+            >
+              <oc-icon name="delete-bin" size="small" />{{ $gettext('Delete') }}
+            </oc-button>
+          </div>
         </div>
-        <div class="bcard-body">
-          <div class="bcard-row">
-            <oc-icon name="group" size="small" class="bcard-row-icon" />
-            <span class="bcard-row-label">{{ $gettext('Members') }}</span>
-            <span class="bcard-row-value">
-              <template
-                v-for="({ member, contact: memberContact }, i) in groupMembers(contact)"
-                :key="member"
+        <section v-if="isGroup" class="detail-card detail-card--group">
+          <h2 class="detail-card-title">{{ $gettext('Members') }}</h2>
+          <p class="detail-members">
+            <template
+              v-for="({ member, contact: memberContact }, i) in groupMembers(contact)"
+              :key="member"
+            >
+              <button
+                v-if="memberContact"
+                type="button"
+                class="group-member-link"
+                @click="goToContact(memberContact.uid)"
               >
-                <button
-                  v-if="memberContact"
-                  type="button"
-                  class="group-member-link"
-                  @click="goToContact(memberContact.uid)"
-                >
-                  {{ memberContact.displayName }}
-                </button>
-                <span v-else class="group-member-unknown">{{ memberUid(member) }}</span>
-                <span v-if="i < (contact.members?.length ?? 0) - 1" class="group-member-sep"
-                  >,
-                </span>
-              </template>
-              <span v-if="!contact.members?.length" class="text-muted">{{
-                $gettext('No members.')
-              }}</span>
-            </span>
-          </div>
-        </div>
-        <div class="bcard-toolbar">
-          <span class="bcard-toolbar-note">{{
-            $gettext('Editing groups is not supported yet.')
-          }}</span>
-          <div class="bcard-toolbar-spacer" />
-          <oc-button appearance="outline" class="btn-destructive" @click="showDeleteConfirm = true">
-            <oc-icon name="delete-bin" size="small" />{{ $gettext('Delete') }}
-          </oc-button>
-        </div>
-      </div>
-
-      <!-- Business card -->
-      <div v-else class="bcard" :style="{ '--bcard-accent': accentColor }">
-        <!-- Header: avatar + name -->
-        <div class="bcard-header">
-          <contact-avatar :contact="contact" size="xl" />
-          <div class="bcard-header-info">
-            <h1 class="bcard-name">{{ contact.displayName }}</h1>
-            <p v-if="contact.title" class="bcard-title">{{ contact.title }}</p>
-            <p v-if="contact.organization" class="bcard-org">{{ contact.organization }}</p>
-          </div>
-        </div>
-
-        <!-- Contact rows -->
-        <div class="bcard-body">
-          <a
-            v-for="(email, i) in contact.emails"
-            :key="`e${i}`"
-            :href="mailtoHref(email.value)"
-            class="bcard-row bcard-row--link"
-          >
-            <oc-icon name="mail" size="small" class="bcard-row-icon" />
-            <span class="bcard-row-label">{{ emailLabel(email.type) }}</span>
-            <span class="bcard-row-value">{{ email.value }}</span>
-          </a>
-          <!-- A span when the number cannot be dialled, see #104: the row still
-               shows it, it just does not pretend to call it. -->
-          <component
-            :is="telHref(phone.value) ? 'a' : 'div'"
-            v-for="(phone, i) in contact.phones"
-            :key="`p${i}`"
-            :href="telHref(phone.value) ?? undefined"
-            class="bcard-row"
-            :class="{ 'bcard-row--link': telHref(phone.value) }"
-          >
-            <oc-icon name="phone" size="small" class="bcard-row-icon" />
-            <span class="bcard-row-label">{{ phoneLabel(phone.type) }}</span>
-            <span class="bcard-row-value">{{ phone.value }}</span>
-          </component>
-          <div v-for="(addr, i) in contact.addresses" :key="`a${i}`" class="bcard-row">
-            <oc-icon name="map-pin" size="small" class="bcard-row-icon" />
-            <span class="bcard-row-label">{{ addr.type || $gettext('Address') }}</span>
-            <span class="bcard-row-value">{{
-              [addr.street, [addr.postalCode, addr.city].filter(Boolean).join(' '), addr.country]
-                .filter(Boolean)
-                .join(', ')
+                {{ memberContact.displayName }}
+              </button>
+              <span v-else class="group-member-unknown">{{ memberUid(member) }}</span>
+              <span v-if="i < (contact.members?.length ?? 0) - 1" class="group-member-sep">, </span>
+            </template>
+            <span v-if="!contact.members?.length" class="text-muted">{{
+              $gettext('No members.')
             }}</span>
-          </div>
-          <div v-if="contact.note" class="bcard-row">
-            <oc-icon name="chat-1" size="small" class="bcard-row-icon" />
-            <span class="bcard-row-label">{{ $gettext('Note') }}</span>
-            <span class="bcard-row-value bcard-row-value--note">{{ contact.note }}</span>
-          </div>
-        </div>
-
-        <!-- Action toolbar -->
-        <div class="bcard-toolbar">
-          <oc-button
-            v-if="contact.emails.length"
-            appearance="outline"
-            @click="openHref(mailtoHref(contact.emails[0].value))"
-          >
-            <oc-icon name="mail" size="small" />{{ $gettext('Email') }}
-          </oc-button>
-          <oc-button v-if="callHref" appearance="outline" @click="openHref(callHref)">
-            <oc-icon name="phone" size="small" />{{ $gettext('Call') }}
-          </oc-button>
-          <oc-button appearance="outline" @click="downloadVCard">
-            <oc-icon name="download" size="small" />{{ $gettext('vCard') }}
-          </oc-button>
-          <div class="bcard-toolbar-spacer" />
-          <oc-button appearance="outline" @click="showEdit = true">
-            <oc-icon name="edit" size="small" />{{ $gettext('Edit') }}
-          </oc-button>
-          <oc-button appearance="outline" class="btn-destructive" @click="showDeleteConfirm = true">
-            <oc-icon name="delete-bin" size="small" />{{ $gettext('Delete') }}
-          </oc-button>
-        </div>
-      </div>
-
-      <!-- Detail cards -->
-      <div class="detail-cards">
-        <!-- Groups -->
-        <div v-if="contact.categories?.length" class="detail-card">
-          <h2 class="detail-card-title">{{ $gettext('Groups') }}</h2>
-          <div class="detail-categories">
-            <span v-for="cat in contact.categories" :key="cat" class="detail-category-chip">{{
-              cat
-            }}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Relationship state served by the optional ocapps prm module. It
-           renders nothing when the module is absent, so the view stays a
-           plain contact card on an instance without it. -->
-      <PRMPanel
-        :uid="contact.uid"
-        :href="contact.href"
-        :birthday="contact.birthday"
-        :contacts="relatableContacts"
-        @navigate="goToContact"
-      />
-
-      <!-- Edit dialog -->
-      <edit-contact-dialog
-        v-if="showEdit"
-        :contact="contact"
-        @close="showEdit = false"
-        @saved="onSaved"
-      />
-
-      <!-- Delete confirmation -->
-      <oc-modal
-        v-if="showDeleteConfirm"
-        :title="isGroup ? $gettext('Delete group') : $gettext('Delete contact')"
-        show-cancel-action
-        :button-confirm-text="deleting ? $gettext('Deleting…') : $gettext('Delete')"
-        :button-confirm-disabled="deleting"
-        element-class="modal-destructive"
-        @cancel="showDeleteConfirm = false"
-        @confirm="performDelete"
-      >
-        <template #content>
-          <p v-if="isGroup">
-            {{ $gettext('Delete the group "%{name}"?', { name: contact.displayName }) }}
           </p>
-          <p v-else>{{ $gettext('Delete "%{name}"?', { name: contact.displayName }) }}</p>
-          <p v-if="isGroup" class="group-delete-note">
-            {{ $gettext('Deleting this group does not delete its members.') }}
+          <p class="group-delete-note">
+            {{ $gettext('Editing groups is not supported yet.') }}
           </p>
-          <p v-if="deleteError" class="delete-error">{{ deleteError }}</p>
+        </section>
+
+        <template v-else>
+          <!-- Header: who, and the things you do with them -->
+          <div class="detail-header">
+            <contact-avatar :contact="contact" size="xl" />
+            <div class="detail-header-info">
+              <h1 class="detail-name">{{ contact.displayName }}</h1>
+              <p v-if="headline" class="detail-headline">{{ headline }}</p>
+            </div>
+            <div class="detail-actions">
+              <oc-button
+                v-if="contact.emails.length"
+                appearance="outline"
+                @click="openHref(mailtoHref(contact.emails[0].value))"
+              >
+                <oc-icon name="mail" size="small" />{{ $gettext('Email') }}
+              </oc-button>
+              <oc-button v-if="callHref" appearance="outline" @click="openHref(callHref)">
+                <oc-icon name="phone" size="small" />{{ $gettext('Call') }}
+              </oc-button>
+              <oc-button appearance="outline" @click="showEdit = true">
+                <oc-icon name="edit" size="small" />{{ $gettext('Edit') }}
+              </oc-button>
+              <oc-button
+                appearance="outline"
+                :aria-label="$gettext('Download vCard')"
+                :title="$gettext('Download vCard')"
+                @click="downloadVCard"
+              >
+                <oc-icon name="download" size="small" />
+              </oc-button>
+              <oc-button
+                appearance="outline"
+                class="btn-destructive"
+                :aria-label="$gettext('Delete')"
+                :title="$gettext('Delete')"
+                @click="showDeleteConfirm = true"
+              >
+                <oc-icon name="delete-bin" size="small" />
+              </oc-button>
+            </div>
+          </div>
+
+          <!-- Body: the relationship in the main column when the CRM is on,
+               the card's own fields beside it. Without the CRM the panel
+               renders nothing and the card takes the whole width. -->
+          <div class="detail-body" :class="{ 'detail-body--plain': !crm.maybeEnabled.value }">
+            <PRMPanel
+              v-if="crm.maybeEnabled.value"
+              class="detail-main"
+              :uid="contact.uid"
+              :href="contact.href"
+              :birthday="contact.birthday"
+              :contacts="relatableContacts"
+              @navigate="goToContact"
+            />
+
+            <aside class="detail-aside">
+              <section class="detail-card">
+                <h2 class="detail-card-title">{{ $gettext('Contact details') }}</h2>
+                <div class="detail-rows">
+                  <a
+                    v-for="(email, i) in contact.emails"
+                    :key="`e${i}`"
+                    :href="mailtoHref(email.value)"
+                    class="detail-row detail-row--link"
+                  >
+                    <span class="detail-row-label">{{ emailLabel(email.type) }}</span>
+                    <span class="detail-row-value">{{ email.value }}</span>
+                  </a>
+                  <!-- A div when the number cannot be dialled, see #104: the row
+                       still shows it, it just does not pretend to call it. -->
+                  <component
+                    :is="telHref(phone.value) ? 'a' : 'div'"
+                    v-for="(phone, i) in contact.phones"
+                    :key="`p${i}`"
+                    :href="telHref(phone.value) ?? undefined"
+                    class="detail-row"
+                    :class="{ 'detail-row--link': telHref(phone.value) }"
+                  >
+                    <span class="detail-row-label">{{ phoneLabel(phone.type) }}</span>
+                    <span class="detail-row-value">{{ phone.value }}</span>
+                  </component>
+                  <div v-for="(addr, i) in contact.addresses" :key="`a${i}`" class="detail-row">
+                    <span class="detail-row-label">{{ addr.type || $gettext('Address') }}</span>
+                    <span class="detail-row-value">{{ formatAddress(addr) }}</span>
+                  </div>
+                  <div v-if="contact.birthday" class="detail-row">
+                    <span class="detail-row-label">{{ $gettext('Birthday') }}</span>
+                    <span class="detail-row-value">{{ contact.birthday }}</span>
+                  </div>
+                  <div v-if="contact.note" class="detail-row">
+                    <span class="detail-row-label">{{ $gettext('Note') }}</span>
+                    <span class="detail-row-value detail-row-value--note">{{ contact.note }}</span>
+                  </div>
+                  <p v-if="!hasDetails" class="text-muted detail-empty">
+                    {{ $gettext('No contact details yet.') }}
+                  </p>
+                </div>
+                <div v-if="contact.categories?.length" class="detail-categories">
+                  <span v-for="cat in contact.categories" :key="cat" class="detail-category-chip">{{
+                    cat
+                  }}</span>
+                </div>
+              </section>
+            </aside>
+          </div>
         </template>
-      </oc-modal>
-    </template>
 
-    <footer class="contacts-footer">
-      © 2026
-      <a href="https://linux-nerds.org" target="_blank" rel="noopener noreferrer"
-        >linux-nerds.org</a
-      >
-      · {{ $gettext('Contacts') }} v{{ appVersion }}
-    </footer>
+        <!-- Edit dialog -->
+        <edit-contact-dialog
+          v-if="showEdit"
+          :contact="contact"
+          @close="showEdit = false"
+          @saved="onSaved"
+        />
+
+        <!-- Delete confirmation -->
+        <oc-modal
+          v-if="showDeleteConfirm"
+          :title="isGroup ? $gettext('Delete group') : $gettext('Delete contact')"
+          show-cancel-action
+          :button-confirm-text="deleting ? $gettext('Deleting…') : $gettext('Delete')"
+          :button-confirm-disabled="deleting"
+          element-class="modal-destructive"
+          @cancel="showDeleteConfirm = false"
+          @confirm="performDelete"
+        >
+          <template #content>
+            <p v-if="isGroup">
+              {{ $gettext('Delete the group "%{name}"?', { name: contact.displayName }) }}
+            </p>
+            <p v-else>{{ $gettext('Delete "%{name}"?', { name: contact.displayName }) }}</p>
+            <p v-if="isGroup" class="group-delete-note">
+              {{ $gettext('Deleting this group does not delete its members.') }}
+            </p>
+            <p v-if="deleteError" class="delete-error">{{ deleteError }}</p>
+          </template>
+        </oc-modal>
+      </template>
+
+      <footer class="contacts-footer">
+        © 2026
+        <a href="https://linux-nerds.org" target="_blank" rel="noopener noreferrer"
+          >linux-nerds.org</a
+        >
+        · {{ $gettext('Contacts') }} v{{ appVersion }}
+      </footer>
+    </div>
   </div>
 </template>
 
@@ -242,13 +255,15 @@ import { useCardDAV } from '../composables/useCardDAV'
 import { contactToVCard } from '../utils/vcard-builder'
 import { mailtoHref, telHref } from '../utils/links'
 import { cardDAVMessage } from '../utils/carddav-error'
-import { stringToColor } from '../utils/avatar'
 import { downloadText, safeFileName } from '../utils/download'
 import UpdateBanner from '../components/UpdateBanner.vue'
 import ContactAvatar from '../components/ContactAvatar.vue'
 import EditContactDialog from '../components/EditContactDialog.vue'
+import ContactListPane from '../components/ContactListPane.vue'
+import { useCRM } from '../composables/useCRM'
+import { useRecentContacts } from '../composables/useRecentContacts'
 import PRMPanel from '../components/PRMPanel.vue'
-import type { Contact } from '../types/contact'
+import type { Contact, ContactAddress } from '../types/contact'
 import { APP_ID } from '../config'
 
 const { $gettext } = useGettext()
@@ -265,6 +280,9 @@ const {
   memberUid
 } = useContactStore()
 const { deleteContactEntry, loadContacts, loading } = useCardDAV()
+
+const crm = useCRM()
+const { touch } = useRecentContacts()
 
 const showEdit = ref(false)
 const showDeleteConfirm = ref(false)
@@ -327,6 +345,33 @@ const callHref = computed(() => {
   return first ? telHref(first) : null
 })
 
+// The home page lists who was opened last. Only a contact that exists counts:
+// a stale link to a deleted card is not something to come back to.
+watch(
+  () => contact.value?.uid,
+  (uid) => {
+    if (uid && contact.value?.kind !== 'group') touch(uid)
+  },
+  { immediate: true }
+)
+
+/** "Product lead · Lumen Labs", or nothing. */
+const headline = computed(() =>
+  [contact.value?.title, contact.value?.organization].filter(Boolean).join(' · ')
+)
+
+const hasDetails = computed(() => {
+  const c = contact.value
+  if (!c) return false
+  return !!(c.emails.length || c.phones.length || c.addresses.length || c.birthday || c.note)
+})
+
+function formatAddress(addr: ContactAddress): string {
+  return [addr.street, [addr.postalCode, addr.city].filter(Boolean).join(' '), addr.country]
+    .filter(Boolean)
+    .join(', ')
+}
+
 // A KIND:group card is a container of members, not a person: it gets its own
 // card here (members as links, no person fields, no person editor).
 const isGroup = computed(() => contact.value?.kind === 'group')
@@ -363,8 +408,6 @@ const isLoadingContact = computed(() => !contact.value && (loading.value || !loa
 // Navigate in the same order as the list (sorted/filtered at time of opening)
 const navList = computed(() => navigationList.value)
 const currentIndex = computed(() => navList.value.findIndex((c) => c.uid === currentUid.value))
-
-const accentColor = computed(() => stringToColor(contact.value?.displayName ?? ''))
 
 function goBack() {
   router.push(`/${APP_ID}/list`)
@@ -462,19 +505,44 @@ function emailLabel(type?: string): string {
 </script>
 
 <style scoped>
+/* List pane + page. The pane goes on narrow screens, where the page alone is
+   already as wide as the screen. */
+.detail-layout {
+  display: grid;
+  grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.detail-list {
+  height: 100%;
+  overflow: hidden;
+}
+
+@media (max-width: 1100px) {
+  .detail-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .detail-list {
+    display: none;
+  }
+}
+
 .detail-page {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   height: 100%;
-  padding: 0 2rem 2rem 8rem;
+  padding: 0 2rem 2rem;
   overflow-y: auto;
+  box-sizing: border-box;
 }
 
 /* --- Topbar --- */
 .detail-topbar {
-  padding: 1rem 0;
+  padding: 0.75rem 0;
   border-bottom: 1px solid var(--oc-color-border);
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -497,135 +565,127 @@ function emailLabel(type?: string): string {
   color: var(--oc-color-swatch-danger-default);
 }
 
-/* --- Business Card --- */
-.bcard {
-  max-width: 560px;
-  background: var(--oc-color-background-highlight);
-  border: 1px solid var(--oc-color-border);
-  border-radius: 1rem;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
-  overflow: hidden;
-  margin-bottom: 2rem;
-}
-
-@media (prefers-color-scheme: dark) {
-  .bcard {
-    background: color-mix(in srgb, white 10%, var(--oc-color-background-highlight));
-    border: 2px solid color-mix(in srgb, var(--bcard-accent) 50%, transparent);
-    box-shadow:
-      0 0 24px color-mix(in srgb, var(--bcard-accent) 30%, transparent),
-      0 0 48px color-mix(in srgb, var(--bcard-accent) 15%, transparent);
-  }
-}
-
-/* Header */
-.bcard-header {
-  background: var(--bcard-accent);
-  padding: 1.75rem 2rem;
+/* --- Header --- */
+.detail-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1.25rem;
+  margin-bottom: 1.5rem;
 }
 
-.bcard-header-info {
+.detail-header-info {
+  flex: 1 1 16rem;
   min-width: 0;
 }
 
-.bcard-name {
-  font-size: 1.4rem;
+.detail-name {
+  font-size: 1.6rem;
   font-weight: 700;
   margin: 0;
-  color: #fff;
   line-height: 1.2;
   letter-spacing: -0.01em;
 }
 
-.bcard-title {
-  font-size: 0.875rem;
-  color: rgba(255, 255, 255, 0.8);
+.detail-headline {
+  font-size: 0.95rem;
+  color: var(--oc-color-text-muted);
   margin: 0.25rem 0 0;
 }
 
-.bcard-org {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.9);
-  margin: 0.15rem 0 0;
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
-/* Contact rows */
-.bcard-body {
-  padding: 0.5rem 0;
-}
-
-.bcard-row {
+/* --- Body: relationship + card --- */
+.detail-body {
   display: grid;
-  grid-template-columns: 2rem 6rem 1fr;
-  align-items: center;
-  gap: 0 0.75rem;
-  padding: 0.65rem 2rem;
-  border-bottom: 1px solid var(--oc-color-border);
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.detail-body--plain {
+  grid-template-columns: minmax(0, 46rem);
+}
+
+.detail-body--plain .detail-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  column-gap: 1.5rem;
+}
+
+@media (max-width: 900px) {
+  .detail-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.detail-card {
+  background: var(--oc-color-background-highlight);
+  border: 1px solid var(--oc-color-border);
+  border-radius: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+
+.detail-card--group {
+  max-width: 46rem;
+}
+
+.detail-card-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--oc-color-text-muted);
+  margin: 0 0 0.5rem;
+}
+
+.detail-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--oc-color-border);
   text-decoration: none;
   color: inherit;
 }
 
-.bcard-row:last-child {
-  border-bottom: none;
-}
-
-.bcard-row--link:hover .bcard-row-value {
-  color: var(--bcard-accent);
-  text-decoration: underline;
-}
-
-.bcard-row-icon {
-  color: var(--oc-color-text-muted);
-  justify-self: center;
-}
-
-.bcard-row-label {
+.detail-row-label {
   font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--oc-color-text-muted);
 }
 
-.bcard-row-value {
+.detail-row-value {
   font-size: 0.9rem;
-  color: var(--oc-color-text-default);
   word-break: break-word;
 }
 
-.bcard-row-value--note {
+.detail-row--link .detail-row-value {
+  color: var(--oc-color-swatch-brand-default);
+}
+
+.detail-row--link:hover .detail-row-value {
+  text-decoration: underline;
+}
+
+.detail-row-value--note {
   white-space: pre-wrap;
+}
+
+.detail-empty {
   font-size: 0.85rem;
 }
 
-/* Action toolbar */
-.bcard-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.875rem 2rem;
-  border-top: 1px solid var(--oc-color-border);
-  background: color-mix(in srgb, var(--bcard-accent) 5%, var(--oc-color-background-highlight));
+.detail-members {
+  margin: 0;
+  line-height: 1.8;
 }
 
-.bcard-toolbar-spacer {
-  flex: 1;
-}
-
-.bcard-toolbar-note {
-  font-size: 0.8rem;
-  color: var(--oc-color-text-muted);
-}
-
-/* Inside the delete dialog now, under the question, so the padding that put
-   it below the card is gone. */
 .group-delete-note {
-  margin: 0.5rem 0 0;
+  margin: 0.75rem 0 0;
   font-size: 0.8rem;
   color: var(--oc-color-text-muted);
 }
@@ -644,87 +704,14 @@ function emailLabel(type?: string): string {
   text-decoration: underline;
 }
 
-.group-member-unknown {
-  color: var(--oc-color-text-muted);
-}
-
-.group-member-sep {
-  color: var(--oc-color-text-muted);
-}
-
+.group-member-unknown,
+.group-member-sep,
 .text-muted {
   color: var(--oc-color-text-muted);
 }
 
-/* --- Detail cards --- */
-.detail-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.detail-card {
-  background: var(--oc-color-background-highlight);
-  border: 1px solid var(--oc-color-border);
-  border-radius: 0.5rem;
-  padding: 1.5rem;
-}
-
-.detail-card-title {
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--oc-color-text-muted);
-  margin: 0 0 1.25rem;
-}
-
-/* --- Fields --- */
-.detail-field-group {
-  margin-bottom: 0.75rem;
-}
-
-.detail-field {
-  display: grid;
-  grid-template-columns: 9rem 1fr;
-  gap: 0.5rem 1rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--oc-color-border);
-}
-
-.detail-field:last-child {
-  border-bottom: none;
-}
-
-.detail-field-label {
-  font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
-  padding-top: 0.1rem;
-}
-
-.detail-field-value {
-  font-size: 0.95rem;
-  color: var(--oc-color-text-default);
-  word-break: break-word;
-}
-
-.detail-address {
-  font-style: normal;
-  line-height: 1.6;
-}
-
-.contact-link {
-  color: var(--oc-color-swatch-brand-default);
-  text-decoration: none;
-}
-
-.contact-link:hover {
-  text-decoration: underline;
-}
-
 .contact-badge {
   display: inline-block;
-  margin-left: 0.4rem;
   padding: 0 0.4rem;
   border-radius: 4px;
   font-size: 0.7rem;
@@ -732,36 +719,27 @@ function emailLabel(type?: string): string {
   text-transform: uppercase;
   background: var(--oc-color-background-default);
   color: var(--oc-color-text-muted);
-  vertical-align: middle;
 }
 
 .detail-categories {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--oc-color-border);
 }
 
 .detail-category-chip {
   display: inline-block;
-  padding: 0.2rem 0.65rem;
+  padding: 0.15rem 0.65rem;
   border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 600;
-  background: transparent;
   border: 1.5px solid var(--oc-color-swatch-brand-default);
   color: var(--oc-color-swatch-brand-default);
   line-height: 1.6;
 }
 
-.detail-note {
-  font-size: 0.9rem;
-  line-height: 1.7;
-  color: var(--oc-color-text-default);
-  margin: 0;
-  white-space: pre-wrap;
-}
-
-/* --- Not found --- */
 .detail-notfound,
 .detail-loading {
   display: flex;
@@ -769,22 +747,20 @@ function emailLabel(type?: string): string {
   align-items: center;
   justify-content: center;
   gap: 1rem;
-  flex: 1;
   padding: 4rem 0;
   color: var(--oc-color-text-muted);
 }
 
 .contacts-footer {
   margin-top: auto;
-  padding: 0.75rem 1rem;
+  padding-top: 2rem;
   font-size: 0.75rem;
   color: var(--oc-color-text-muted);
   text-align: center;
 }
 
 .contacts-footer a {
-  color: var(--oc-color-text-muted);
-  text-decoration: none;
+  color: inherit;
 }
 
 .contacts-footer a:hover {

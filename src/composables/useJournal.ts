@@ -1,4 +1,5 @@
 import { ref, readonly } from 'vue'
+import { reportCRMAvailability } from './useCRM'
 import { useAuthStore } from '@opencloud-eu/web-pkg'
 import { createPRMClient, PRMUnavailableError, type PRMClient } from '../utils/prm-client'
 import type { JournalInput, JournalPeriod, JournalQuery, PRMJournalEntry } from '../types/prm'
@@ -60,10 +61,12 @@ export function useJournal() {
     try {
       const out = await op()
       available.value = true
+      reportCRMAvailability(true)
       return out
     } catch (err) {
       if (err instanceof PRMUnavailableError) {
         available.value = false
+        reportCRMAvailability(false)
         error.value = null
         entries.value = []
         periods.value = []
