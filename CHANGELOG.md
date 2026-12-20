@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.16.0] - 2026-12-20
 
 ### Added
 - A dashboard for the address book, after Monica's: the book's history by year
@@ -37,6 +37,12 @@ All notable changes to this project will be documented in this file.
 - The navigation follows Monica's order and only shows the dashboard,
   reminders, pets and journal when the relationship module answers and the
   user has not switched it off
+
+### Fixed
+- `$gettext('Call')` was shared by the action button (the verb, "Llamar") and
+  the activity-type selector (a noun, next to "Quedada", "Mensaje", "Correo",
+  "Carta"). The type now uses its own string, "Phone call", matching the
+  wording the Android client already settled on ("Llamada")
 
 ## [0.15.1] - 2026-12-20
 
