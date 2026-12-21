@@ -50,6 +50,76 @@ export function avatarColor(name: string): string {
 }
 
 /**
+ * Graphemes, so "the first character" means what a reader means by it.
+ *
+ * Built once and reused: it is only consulted for the first character of a
+ * word, but that happens for every row of a list of contacts.
+ */
+const graphemes =
+  typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null
+
+/**
+ * The first character of a word, which is not its first UTF-16 code unit.
+ *
+ * `word[0]` on anything outside the basic plane - an emoji, which people do
+ * put in contact names - is half a surrogate pair, and half a pair draws as a
+ * replacement box. The circle then shows tofu next to a letter, and an app that
+ * looks broken is hard to tell from one that is.
+ *
+ * Segmented rather than sliced by code point, because a code point is not a
+ * character either: a decomposed "é" is `e` plus a combining acute, and taking
+ * the first code point of it quietly drops the accent. That spelling is not
+ * exotic - it is what several address books export - so the accent would go
+ * missing on ordinary Spanish and French names.
+ *
+ * The fallback keeps the accent too; it differs only on a flag or a ZWJ family
+ * as the very first character, where it answers one valid glyph of the sequence
+ * instead of the whole thing. That is a worse initial, not a broken one.
+ */
+function characters(word: string): string[] {
+  if (!word) return []
+  if (graphemes) return [...graphemes.segment(word)].map((s) => s.segment)
+  // One code point and the marks that hang off it. Splitting by code point
+  // instead would put a combining acute in its own slot, and cutting the string
+  // between the two would drop the accent again - the bug this fixes, one
+  // layer down.
+  return word.match(/\P{Mark}\p{Mark}*/gu) ?? []
+}
+
+function firstCharacter(word: string): string {
+  return characters(word)[0] ?? ''
+}
+
+/** The first `n` characters of an already-uppercased string. */
+function take(upper: string, n: number): string {
+  return characters(upper).slice(0, n).join('')
+}
+
+/**
+ * One uppercase initial for a word.
+ *
+ * Cut after uppercasing, not before, and cut again: ß uppercases to SS, so a
+ * single initial can arrive as two characters and two initials as three.
+ * `initialsOf('ßarbara', 'Smith')` would be `SSS` otherwise, which is both
+ * wrong and wider than the circle is drawn for.
+ */
+function initialOf(word: string): string {
+  return take(firstCharacter(word).toUpperCase(), 1)
+}
+
+/**
+ * The first two characters of a word, counted after uppercasing.
+ *
+ * Same reason, the other half of it: `initialsOf('ßeta')` was `SSE`, because
+ * `slice(0, 2)` cut the word and the uppercasing then made it longer again.
+ */
+function firstTwoCharacters(word: string): string {
+  return take(word.toUpperCase(), 2)
+}
+
+/**
  * Up to two letters for the circle.
  *
  * The structured name wins when there is one, because `N` says which half is
@@ -64,14 +134,16 @@ export function initialsOf(displayName: string, firstName?: string, lastName?: s
   const first = firstName?.trim()
   const last = lastName?.trim()
 
-  if (first && last) return (first[0] + last[0]).toUpperCase()
+  if (first && last) return initialOf(first) + initialOf(last)
   // Half a structured name is still better than guessing from the display
   // name, which may be an organisation or a single word.
-  if (first || last) return (first || last || '').slice(0, 2).toUpperCase()
+  if (first || last) return firstTwoCharacters(first || last || '')
 
   const words = displayName.trim().split(/\s+/).filter(Boolean)
-  if (words.length >= 2) return (words[0][0] + words[words.length - 1][0]).toUpperCase()
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
+  if (words.length >= 2) {
+    return initialOf(words[0]) + initialOf(words[words.length - 1])
+  }
+  if (words.length === 1) return firstTwoCharacters(words[0])
   return ''
 }
 
@@ -88,8 +160,8 @@ export function contactInitials(contact: Contact): string {
 export function nameInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
   if (!parts.length) return '?'
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return (parts[0][0] + parts[1][0]).toUpperCase()
+  if (parts.length === 1) return firstTwoCharacters(parts[0])
+  return initialOf(parts[0]) + initialOf(parts[1])
 }
 
 /**
