@@ -19,7 +19,7 @@ import { join } from 'node:path'
 // light OpenCloud gave dark inputs on a light page.
 const FORBIDDEN = [
   {
-    pattern: /--oc-color-(?!swatch-(?:success|warning)-default)[a-z0-9-]+/g,
+    pattern: /--oc-color-[a-z0-9-]+/g,
     what: 'an --oc-color-* variable, which OpenCloud does not define'
   },
   {
@@ -28,11 +28,9 @@ const FORBIDDEN = [
   }
 ]
 
-// The two exceptions above are the colours the theme has no role for at all:
-// there is no success or warning among the 45, in either theme, checked in
-// /themes/opencloud/theme.json. Nine uses are left as they were pending a
-// decision on what they should become; when that is settled, the negative
-// lookahead comes out and this comment with it.
+// No exceptions. The last nine - success and warning, which the theme has no
+// role for in either of its two palettes - were settled in #145 onto tertiary
+// and secondary, so every colour in the app now names a variable that resolves.
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {

@@ -520,7 +520,7 @@ watch(() => [props.uid, props.href], reload)
 }
 
 .prm-fact--soon {
-  box-shadow: inset 0 0 0 1px var(--oc-color-swatch-warning-default, #f9dbaf);
+  box-shadow: inset 0 0 0 1px var(--oc-role-secondary);
 }
 
 .prm-fact dt {
