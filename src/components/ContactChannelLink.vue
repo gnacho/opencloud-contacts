@@ -57,7 +57,7 @@ const icon = computed(() => (props.withIcon ? (props.kind === 'email' ? 'mail' :
 
 <style scoped>
 .contact-link {
-  color: var(--oc-color-swatch-brand-default);
+  color: var(--oc-role-primary);
   text-decoration: none;
 }
 

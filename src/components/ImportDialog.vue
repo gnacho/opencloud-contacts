@@ -46,7 +46,7 @@
 
       <!-- File picker -->
       <div v-if="!total" class="import-drop" @dragover.prevent @drop.prevent="onDrop">
-        <oc-icon name="upload" size="xlarge" color="var(--oc-color-text-muted)" />
+        <oc-icon name="upload" size="xlarge" color="var(--oc-role-on-surface-variant)" />
         <p>{{ $gettext('Drag a vCard (.vcf) or Thunderbird CSV file here or') }}</p>
         <oc-button @click="fileInput?.click()">{{ $gettext('Select file') }}</oc-button>
         <input
@@ -310,9 +310,9 @@ async function startImport() {
   align-items: center;
   gap: 1rem;
   padding: 2.5rem;
-  border: 2px dashed var(--oc-color-border);
+  border: 2px dashed var(--oc-role-outline-variant);
   border-radius: 0.5rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   text-align: center;
 }
 
@@ -330,13 +330,13 @@ async function startImport() {
   margin: 0 0 1rem;
   padding-left: 1.25rem;
   font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .import-table-wrap {
   max-height: 300px;
   overflow-y: auto;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.375rem;
 }
 
@@ -350,19 +350,19 @@ async function startImport() {
   padding: 0.5rem 0.75rem;
   text-align: left;
   font-weight: 600;
-  background: var(--oc-color-background-highlight);
-  border-bottom: 1px solid var(--oc-color-border);
+  background: var(--oc-role-surface-container-high);
+  border-bottom: 1px solid var(--oc-role-outline-variant);
   position: sticky;
   top: 0;
 }
 
 .import-table td {
   padding: 0.4rem 0.75rem;
-  border-bottom: 1px solid var(--oc-color-border);
+  border-bottom: 1px solid var(--oc-role-outline-variant);
 }
 
 .import-more {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   font-style: italic;
   text-align: center;
 }
@@ -389,28 +389,28 @@ async function startImport() {
 
 .progress-bar {
   height: 6px;
-  background: var(--oc-color-border);
+  background: var(--oc-role-outline-variant);
   border-radius: 3px;
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  background: var(--oc-color-swatch-brand-default);
+  background: var(--oc-role-primary);
   transition: width 0.2s;
 }
 
 .progress-label {
   text-align: center;
   font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   margin: 0.5rem 0 0;
 }
 
 .import-errors {
   margin: 1rem 0;
   padding: 0.75rem;
-  background: var(--oc-color-swatch-danger-muted);
+  background: var(--oc-role-error-container);
   border-radius: 0.375rem;
   font-size: 0.85rem;
 }

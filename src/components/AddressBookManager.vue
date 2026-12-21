@@ -250,7 +250,7 @@ function exportBook(book: AddressBook) {
   flex-direction: column;
   gap: 0.4rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.375rem;
 }
 
@@ -270,13 +270,13 @@ function exportBook(book: AddressBook) {
   text-transform: uppercase;
   padding: 0.1rem 0.4rem;
   border-radius: 999px;
-  background: var(--oc-color-swatch-brand-default);
+  background: var(--oc-role-primary);
   color: #fff;
 }
 
 .abm-count {
   font-size: 0.8rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .abm-actions {
@@ -291,11 +291,11 @@ function exportBook(book: AddressBook) {
 }
 
 .abm-delete {
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
 }
 
 .abm-error {
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
   font-size: 0.9rem;
   margin: 0;
 }

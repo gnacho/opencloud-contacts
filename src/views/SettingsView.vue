@@ -382,7 +382,7 @@ defineExpose({ draft, dirty, isValidNtfyTopic })
 }
 
 .st-error {
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
 }
 
 .st-ok {
@@ -391,7 +391,7 @@ defineExpose({ draft, dirty, isValidNtfyTopic })
 
 .settings-card {
   padding: 1.1rem 1.25rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.75rem;
 }
 
@@ -404,7 +404,7 @@ defineExpose({ draft, dirty, isValidNtfyTopic })
 .settings-muted {
   margin: 0;
   font-size: 0.88rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .settings-switch-row {
@@ -424,7 +424,7 @@ defineExpose({ draft, dirty, isValidNtfyTopic })
   height: 1.75rem;
   border: 0;
   border-radius: 999px;
-  background: var(--oc-color-border);
+  background: var(--oc-role-outline-variant);
   cursor: pointer;
 }
 
@@ -434,7 +434,7 @@ defineExpose({ draft, dirty, isValidNtfyTopic })
 }
 
 .settings-switch--on {
-  background: var(--oc-color-swatch-brand-default);
+  background: var(--oc-role-primary);
 }
 
 .settings-knob {
@@ -463,7 +463,7 @@ defineExpose({ draft, dirty, isValidNtfyTopic })
   margin: 0.75rem 0 0;
   padding: 0.6rem 0.8rem;
   border-radius: 0.5rem;
-  background: var(--oc-color-background-highlight);
+  background: var(--oc-role-surface-container-high);
   font-size: 0.88rem;
 }
 
@@ -472,7 +472,7 @@ defineExpose({ draft, dirty, isValidNtfyTopic })
   gap: 0.75rem;
   align-items: flex-start;
   padding: 0.6rem 0;
-  border-top: 1px solid var(--oc-color-border);
+  border-top: 1px solid var(--oc-role-outline-variant);
   cursor: pointer;
 }
 

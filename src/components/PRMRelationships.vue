@@ -280,7 +280,7 @@ async function remove(rel: PRMRelationship) {
 
 .prm-rel-label {
   font-size: 0.75rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-rel-actions {
@@ -295,7 +295,7 @@ async function remove(rel: PRMRelationship) {
   align-items: center;
   gap: 0.35rem;
   font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-spacer {
@@ -312,7 +312,7 @@ async function remove(rel: PRMRelationship) {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-list {
@@ -325,10 +325,10 @@ async function remove(rel: PRMRelationship) {
 }
 
 .prm-item {
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.5rem;
   padding: 0.5rem 0.75rem;
-  background: var(--oc-color-background-default);
+  background: var(--oc-role-surface);
 }
 
 .prm-item-head {
@@ -348,7 +348,7 @@ async function remove(rel: PRMRelationship) {
 }
 
 .prm-rel-name--missing {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   font-style: italic;
 }
 
@@ -356,7 +356,7 @@ async function remove(rel: PRMRelationship) {
   margin: 0.25rem 0 0;
   font-size: 0.9rem;
   line-height: 1.5;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-chip {
@@ -365,13 +365,13 @@ async function remove(rel: PRMRelationship) {
   font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
-  background: var(--oc-color-background-highlight);
-  color: var(--oc-color-text-muted);
+  background: var(--oc-role-surface-container-high);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-empty {
   font-size: 0.875rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   margin: 0;
 }
 </style>

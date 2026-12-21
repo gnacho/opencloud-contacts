@@ -52,7 +52,7 @@ const { $gettext } = useGettext()
   max-width: 30rem;
   padding: 2rem;
   text-align: center;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.5rem;
 }
 
@@ -63,6 +63,6 @@ const { $gettext } = useGettext()
 
 .vu-text {
   margin: 0;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 </style>

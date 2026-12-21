@@ -160,19 +160,19 @@ function onFile(event: Event) {
 
 .avatar-remove {
   font-size: 0.75rem;
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
 }
 
 .avatar-hint {
   font-size: 0.72rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   text-align: center;
   line-height: 1.4;
 }
 
 .avatar-error {
   font-size: 0.72rem;
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
   text-align: center;
   line-height: 1.4;
 }

@@ -500,7 +500,7 @@ watch(() => [props.uid, props.href], reload)
   gap: 0.5rem;
   margin: 0 0 0.75rem;
   font-size: 0.85rem;
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
 }
 
 /* Three tiles in a row, wrapping on a narrow screen. */
@@ -516,7 +516,7 @@ watch(() => [props.uid, props.href], reload)
   flex: 1 1 10rem;
   padding: 0.6rem 0.85rem;
   border-radius: 0.6rem;
-  background: var(--oc-color-background-highlight);
+  background: var(--oc-role-surface-container-high);
 }
 
 .prm-fact--soon {
@@ -528,7 +528,7 @@ watch(() => [props.uid, props.href], reload)
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-fact dd {
@@ -545,7 +545,7 @@ watch(() => [props.uid, props.href], reload)
   display: flex;
   gap: 0.25rem;
   overflow-x: auto;
-  border-bottom: 1px solid var(--oc-color-border);
+  border-bottom: 1px solid var(--oc-role-outline-variant);
   margin-bottom: 1rem;
 }
 
@@ -560,12 +560,12 @@ watch(() => [props.uid, props.href], reload)
   padding: 0.6rem 0.8rem;
   cursor: pointer;
   font-size: 0.9rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-tab--active {
-  color: var(--oc-color-text-default);
-  border-bottom-color: var(--oc-color-swatch-brand-default);
+  color: var(--oc-role-on-surface);
+  border-bottom-color: var(--oc-role-primary);
   font-weight: 700;
 }
 
@@ -575,7 +575,7 @@ watch(() => [props.uid, props.href], reload)
   font-weight: 700;
   padding: 0.05rem 0.4rem;
   border-radius: 999px;
-  background: var(--oc-color-background-highlight);
+  background: var(--oc-role-surface-container-high);
 }
 
 .prm-filters {
@@ -591,18 +591,18 @@ watch(() => [props.uid, props.href], reload)
   gap: 0.35rem;
   padding: 0.3rem 0.75rem;
   border-radius: 999px;
-  border: 1px solid var(--oc-color-border);
-  background: var(--oc-color-background-default);
-  color: var(--oc-color-text-default);
+  border: 1px solid var(--oc-role-outline-variant);
+  background: var(--oc-role-surface);
+  color: var(--oc-role-on-surface);
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .prm-filter--active {
-  background: var(--oc-color-text-default);
-  border-color: var(--oc-color-text-default);
-  color: var(--oc-color-background-default);
+  background: var(--oc-role-on-surface);
+  border-color: var(--oc-role-on-surface);
+  color: var(--oc-role-surface);
 }
 
 .prm-filter--active .prm-filter-count {
@@ -611,7 +611,7 @@ watch(() => [props.uid, props.href], reload)
 
 .prm-loading {
   font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-subhead {
@@ -620,7 +620,7 @@ watch(() => [props.uid, props.href], reload)
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-subhead--first {

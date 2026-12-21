@@ -313,7 +313,7 @@ async function remove(pet: PRMPet) {
 
 .prm-field-label {
   font-size: 0.8rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-check {
@@ -321,18 +321,18 @@ async function remove(pet: PRMPet) {
   align-items: center;
   gap: 0.3rem;
   font-size: 0.8rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-error {
   flex-basis: 100%;
   margin: 0;
   font-size: 0.8rem;
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
 }
 
 .prm-empty {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   font-size: 0.9rem;
 }
 
@@ -349,7 +349,7 @@ async function remove(pet: PRMPet) {
   align-items: center;
   gap: 0.6rem;
   padding: 0.5rem 0;
-  border-bottom: 1px solid var(--oc-color-border);
+  border-bottom: 1px solid var(--oc-role-outline-variant);
   font-size: 0.9rem;
 }
 
@@ -358,7 +358,7 @@ async function remove(pet: PRMPet) {
 }
 
 .prm-pet--gone .prm-pet-name {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-pet-emoji {
@@ -378,7 +378,7 @@ async function remove(pet: PRMPet) {
 
 .prm-pet-meta {
   font-size: 0.75rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   word-break: break-word;
 }
 

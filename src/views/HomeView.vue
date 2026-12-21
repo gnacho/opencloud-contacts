@@ -447,7 +447,7 @@ onMounted(async () => {
   background: none;
   padding: 0;
   font-size: 0.95rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 button.home-stat {
@@ -455,7 +455,7 @@ button.home-stat {
 }
 
 button.home-stat:hover {
-  color: var(--oc-color-text-default);
+  color: var(--oc-role-on-surface);
   text-decoration: underline;
 }
 
@@ -477,7 +477,7 @@ button.home-stat:hover {
   display: inline-flex;
   gap: 0.15rem;
   padding: 0.2rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.6rem;
   margin-bottom: 1rem;
 }
@@ -488,19 +488,19 @@ button.home-stat:hover {
   padding: 0.45rem 0.8rem;
   background: transparent;
   font-size: 0.9rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   cursor: pointer;
 }
 
 .home-tab--active {
-  background: var(--oc-color-background-highlight);
-  color: var(--oc-color-text-default);
+  background: var(--oc-role-surface-container-high);
+  color: var(--oc-role-on-surface);
   font-weight: 600;
 }
 
 .home-tab-count {
   font-weight: 500;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .home-year-title {
@@ -512,7 +512,7 @@ button.home-stat:hover {
 .home-year-count {
   font-size: 0.85rem;
   font-weight: 500;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .home-items {
@@ -535,7 +535,7 @@ button.home-stat:hover {
   top: 1.4rem;
   bottom: 0.2rem;
   width: 1px;
-  background: var(--oc-color-border);
+  background: var(--oc-role-outline-variant);
 }
 
 .home-dot {
@@ -544,13 +544,13 @@ button.home-stat:hover {
   flex: none;
   margin-top: 0.15rem;
   border-radius: 50%;
-  background: var(--oc-color-background-highlight);
-  border: 2px solid var(--oc-color-swatch-brand-default);
+  background: var(--oc-role-surface-container-high);
+  border: 2px solid var(--oc-role-primary);
   box-sizing: border-box;
 }
 
 .home-dot--journal {
-  border-color: var(--oc-color-text-muted);
+  border-color: var(--oc-role-on-surface-variant);
 }
 
 .home-item-main {
@@ -567,7 +567,7 @@ button.home-stat:hover {
 }
 
 .home-muted {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   font-size: 0.88rem;
 }
 
@@ -593,7 +593,7 @@ button.home-stat:hover {
 }
 
 .home-empty {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   font-size: 0.9rem;
 }
 
@@ -616,7 +616,7 @@ button.home-stat:hover {
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem 0.9rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.75rem;
 }
 
@@ -639,7 +639,7 @@ button.home-stat:hover {
   font-weight: 700;
   padding: 0.15rem 0.55rem;
   border-radius: 999px;
-  background: var(--oc-color-background-highlight);
+  background: var(--oc-role-surface-container-high);
 }
 
 .home-tag--reminder {
@@ -657,7 +657,7 @@ button.home-stat:hover {
 }
 
 .home-card {
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.75rem;
   padding: 0.3rem;
   margin-bottom: 1.25rem;
@@ -678,7 +678,7 @@ button.home-stat:hover {
 }
 
 .home-row:hover {
-  background: var(--oc-color-background-highlight);
+  background: var(--oc-role-surface-container-high);
 }
 
 .home-row-main {

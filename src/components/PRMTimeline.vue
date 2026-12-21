@@ -110,7 +110,7 @@ function kindLabel(kind: string): string {
   top: 0.5rem;
   bottom: 0.5rem;
   width: 1px;
-  background: var(--oc-color-border);
+  background: var(--oc-role-outline-variant);
 }
 
 .prm-event {
@@ -130,14 +130,14 @@ function kindLabel(kind: string): string {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  border: 1px solid var(--oc-color-border);
-  background: var(--oc-color-background-default);
-  color: var(--oc-color-text-muted);
+  border: 1px solid var(--oc-role-outline-variant);
+  background: var(--oc-role-surface);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-event-dot--note {
-  border-color: var(--oc-color-swatch-brand-default);
-  color: var(--oc-color-swatch-brand-default);
+  border-color: var(--oc-role-primary);
+  color: var(--oc-role-primary);
 }
 
 .prm-event-dot--activity {
@@ -168,12 +168,12 @@ function kindLabel(kind: string): string {
   font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-event-when {
   font-size: 0.75rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-event-body {
@@ -181,7 +181,7 @@ function kindLabel(kind: string): string {
   font-size: 0.85rem;
   line-height: 1.5;
   white-space: pre-wrap;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-more {
@@ -190,7 +190,7 @@ function kindLabel(kind: string): string {
 
 .prm-empty {
   font-size: 0.875rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   margin: 0;
 }
 </style>

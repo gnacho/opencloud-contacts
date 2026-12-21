@@ -150,7 +150,7 @@ onMounted(async () => {
 .groups-subtitle,
 .groups-empty {
   margin: 0.25rem 0 0;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .groups-loading {
@@ -170,16 +170,16 @@ onMounted(async () => {
   flex-direction: column;
   gap: 0.75rem;
   padding: 1rem 1.1rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.75rem;
-  background: var(--oc-color-background-default);
+  background: var(--oc-role-surface);
   text-align: left;
   cursor: pointer;
   color: inherit;
 }
 
 .groups-card:hover {
-  border-color: var(--oc-color-swatch-brand-default);
+  border-color: var(--oc-role-primary);
 }
 
 .groups-card-head {
@@ -198,7 +198,7 @@ onMounted(async () => {
 .groups-names,
 .groups-kind {
   font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .groups-faces {
@@ -210,7 +210,7 @@ onMounted(async () => {
   height: 2rem;
   margin-right: -0.5rem;
   border-radius: 50%;
-  border: 2px solid var(--oc-color-background-default);
+  border: 2px solid var(--oc-role-surface);
   display: flex;
   align-items: center;
   justify-content: center;

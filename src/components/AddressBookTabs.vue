@@ -70,23 +70,23 @@ const emit = defineEmits<{ (e: 'select', path: string): void }>()
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 999px;
-  background: var(--oc-color-background-default);
+  background: var(--oc-role-surface);
   padding: 0.3rem 0.75rem;
-  color: var(--oc-color-text-default);
+  color: var(--oc-role-on-surface);
   font-size: 0.85rem;
   cursor: pointer;
 }
 
 .book-tab:hover {
-  background: var(--oc-color-background-hover);
+  background: var(--oc-role-surface-container-highest);
 }
 
 .book-tab.is-active {
-  border-color: var(--oc-color-swatch-brand-default);
-  background: var(--oc-color-swatch-brand-default);
-  color: var(--oc-color-swatch-brand-contrast);
+  border-color: var(--oc-role-primary);
+  background: var(--oc-role-primary);
+  color: var(--oc-role-on-primary);
 }
 
 .book-tab-count {

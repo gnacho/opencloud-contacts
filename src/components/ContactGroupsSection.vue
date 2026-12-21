@@ -75,7 +75,7 @@ function membersOf(group: Contact): { member: string; contact?: Contact }[] {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   margin: 0 0 0.75rem;
 }
 
@@ -93,9 +93,9 @@ function membersOf(group: Contact): { member: string; contact?: Contact }[] {
   align-items: center;
   gap: 0.4rem;
   padding: 0.4rem 0.75rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.5rem;
-  background: var(--oc-color-background-highlight);
+  background: var(--oc-role-surface-container-high);
   max-width: 100%;
 }
 
@@ -105,12 +105,12 @@ function membersOf(group: Contact): { member: string; contact?: Contact }[] {
   padding: 0;
   font-size: 0.9rem;
   font-weight: 600;
-  color: var(--oc-color-text-default);
+  color: var(--oc-role-on-surface);
   cursor: pointer;
 }
 
 .group-name:hover {
-  color: var(--oc-color-swatch-brand-default);
+  color: var(--oc-role-primary);
   text-decoration: underline;
 }
 
@@ -122,14 +122,14 @@ function membersOf(group: Contact): { member: string; contact?: Contact }[] {
   font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
-  background: var(--oc-color-background-highlight);
-  color: var(--oc-color-text-muted);
+  background: var(--oc-role-surface-container-high);
+  color: var(--oc-role-on-surface-variant);
   vertical-align: middle;
 }
 
 .group-members {
   font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .group-member-link {
@@ -137,7 +137,7 @@ function membersOf(group: Contact): { member: string; contact?: Contact }[] {
   background: transparent;
   padding: 0;
   font-size: inherit;
-  color: var(--oc-color-swatch-brand-default);
+  color: var(--oc-role-primary);
   cursor: pointer;
   text-decoration: none;
 }
@@ -148,6 +148,6 @@ function membersOf(group: Contact): { member: string; contact?: Contact }[] {
 
 .group-member-unknown,
 .group-member-sep {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 </style>

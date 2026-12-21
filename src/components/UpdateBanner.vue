@@ -37,9 +37,9 @@ const { updateAvailable, reload } = useUpdateAvailable()
   flex-wrap: wrap;
   margin-bottom: 0.75rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.375rem;
-  background: var(--oc-color-background-highlight);
+  background: var(--oc-role-surface-container-high);
 }
 
 .ub-text {

@@ -462,7 +462,7 @@ async function reloadAfterConflict() {
 }
 
 .edit-section {
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.375rem;
   padding: 0.75rem 1rem 1rem;
   margin: 0;
@@ -473,7 +473,7 @@ async function reloadAfterConflict() {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   padding: 0 0.25rem;
 }
 
@@ -516,7 +516,7 @@ async function reloadAfterConflict() {
 
 .edit-field label {
   font-size: 0.8rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .edit-grow {
@@ -525,7 +525,7 @@ async function reloadAfterConflict() {
 
 .edit-remove-btn {
   flex-shrink: 0;
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
 }
 
 .edit-address-block {
@@ -534,7 +534,7 @@ async function reloadAfterConflict() {
   gap: 0.5rem;
   margin-top: 0.5rem;
   padding: 0.5rem;
-  background: var(--oc-color-background-highlight);
+  background: var(--oc-role-surface-container-high);
   border-radius: 0.25rem;
 }
 
@@ -551,24 +551,9 @@ async function reloadAfterConflict() {
   font-size: 0.9rem;
   padding: 0.4rem 0.6rem;
   font-family: inherit;
-  border: 1px solid #999;
-  background: #f5f5f5;
-  color: #1a1a1a;
-}
-
-@media (prefers-color-scheme: dark) {
-  .oc-text-input,
-  .oc-textarea,
-  .edit-type-select {
-    background: #2a2a2a;
-    color: #e8e8e8;
-    border-color: #666;
-  }
-
-  .oc-text-input::placeholder,
-  .oc-textarea::placeholder {
-    color: #888;
-  }
+  border: 1px solid var(--oc-role-outline);
+  background: var(--oc-role-surface-container-high);
+  color: var(--oc-role-on-surface);
 }
 
 .oc-text-input {
@@ -593,11 +578,11 @@ async function reloadAfterConflict() {
 
 .oc-text-input::placeholder,
 .oc-textarea::placeholder {
-  color: #aaa;
+  color: var(--oc-role-on-surface-variant);
 }
 
 .edit-error {
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
   font-size: 0.9rem;
   margin: 0;
 }
@@ -605,16 +590,16 @@ async function reloadAfterConflict() {
 .reload-btn {
   align-self: flex-start;
   padding: 0.4rem 0.9rem;
-  border: 1px solid var(--oc-color-swatch-primary-default);
+  border: 1px solid var(--oc-role-primary);
   border-radius: 6px;
   background: transparent;
-  color: var(--oc-color-swatch-primary-default);
+  color: var(--oc-role-primary);
   font-size: 0.9rem;
   cursor: pointer;
 }
 
 .reload-btn:hover {
-  background: var(--oc-color-swatch-primary-default);
-  color: var(--oc-color-swatch-inverse-default, #fff);
+  background: var(--oc-role-primary);
+  color: var(--oc-role-inverse-on-surface, #fff);
 }
 </style>

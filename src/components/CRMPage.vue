@@ -103,7 +103,7 @@ useGettext()
 
 .crm-page-subtitle {
   margin: 0.25rem 0 0;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .crm-page-book {
@@ -111,16 +111,16 @@ useGettext()
 }
 
 .crm-page-off {
-  border: 1px dashed var(--oc-color-border);
+  border: 1px dashed var(--oc-role-outline-variant);
   border-radius: 0.75rem;
   padding: 1.5rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .crm-page-off-title {
   margin: 0 0 0.25rem;
   font-weight: 600;
-  color: var(--oc-color-text-default);
+  color: var(--oc-role-on-surface);
 }
 
 .crm-page-loading {
@@ -130,6 +130,6 @@ useGettext()
 }
 
 .crm-page-error {
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
 }
 </style>

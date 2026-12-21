@@ -261,7 +261,7 @@ onMounted(async () => {
   gap: 0.5rem;
   align-items: center;
   padding: 0.75rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.75rem;
 }
 
@@ -283,28 +283,28 @@ onMounted(async () => {
 .pets-filter {
   padding: 0.3rem 0.8rem;
   border-radius: 999px;
-  border: 1px solid var(--oc-color-border);
-  background: var(--oc-color-background-default);
+  border: 1px solid var(--oc-role-outline-variant);
+  background: var(--oc-role-surface);
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
-  color: var(--oc-color-text-default);
+  color: var(--oc-role-on-surface);
 }
 
 .pets-filter--active {
-  background: var(--oc-color-text-default);
-  border-color: var(--oc-color-text-default);
-  color: var(--oc-color-background-default);
+  background: var(--oc-role-on-surface);
+  border-color: var(--oc-role-on-surface);
+  color: var(--oc-role-surface);
 }
 
 .pets-count {
   margin-left: auto;
   font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .pets-empty {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .pets-grid {
@@ -319,7 +319,7 @@ onMounted(async () => {
   align-items: flex-start;
   gap: 0.6rem;
   padding: 0.9rem 1rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.75rem;
 }
 
@@ -342,7 +342,7 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   font-size: 1.4rem;
-  background: var(--oc-color-background-highlight);
+  background: var(--oc-role-surface-container-high);
 }
 
 .pets-card-main p {
@@ -360,13 +360,13 @@ onMounted(async () => {
   font-weight: 700;
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
-  background: var(--oc-color-background-highlight);
-  color: var(--oc-color-text-muted);
+  background: var(--oc-role-surface-container-high);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .pets-muted {
   font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .pets-note {

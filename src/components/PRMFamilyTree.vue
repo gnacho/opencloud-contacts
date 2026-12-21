@@ -117,7 +117,7 @@ function select(node: LaidOutNode) {
   align-items: center;
   gap: 0.35rem;
   font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-spacer {
@@ -129,8 +129,8 @@ function select(node: LaidOutNode) {
   margin: 0 0 0.5rem;
   padding: 0.4rem 0.6rem;
   border-radius: 0.35rem;
-  background: var(--oc-color-background-highlight);
-  color: var(--oc-color-text-muted);
+  background: var(--oc-role-surface-container-high);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-tree-canvas {
@@ -139,26 +139,26 @@ function select(node: LaidOutNode) {
 }
 
 .prm-tree-edges line {
-  stroke: var(--oc-color-border);
+  stroke: var(--oc-role-outline-variant);
   stroke-width: 2;
 }
 
 .prm-tree-edges text {
   font-size: 11px;
   text-anchor: middle;
-  fill: var(--oc-color-text-muted);
+  fill: var(--oc-role-on-surface-variant);
 }
 
 .prm-tree-node circle {
-  fill: var(--oc-color-background-default);
-  stroke: var(--oc-color-border);
+  fill: var(--oc-role-surface);
+  stroke: var(--oc-role-outline-variant);
   stroke-width: 2;
 }
 
 .prm-tree-node text {
   font-size: 12px;
   text-anchor: middle;
-  fill: var(--oc-color-text-default);
+  fill: var(--oc-role-on-surface);
 }
 
 .prm-tree-node:not(.prm-tree-node--root) {
@@ -166,8 +166,8 @@ function select(node: LaidOutNode) {
 }
 
 .prm-tree-node--root circle {
-  fill: var(--oc-color-swatch-brand-default);
-  stroke: var(--oc-color-swatch-brand-default);
+  fill: var(--oc-role-primary);
+  stroke: var(--oc-role-primary);
 }
 
 .prm-tree-node--root text {
@@ -176,7 +176,7 @@ function select(node: LaidOutNode) {
 
 .prm-empty {
   font-size: 0.875rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   margin: 0;
 }
 </style>

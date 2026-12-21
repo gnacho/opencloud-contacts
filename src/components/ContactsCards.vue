@@ -195,7 +195,7 @@ const cards = computed(() =>
   flex-direction: column;
   gap: 0.6rem;
   padding: 0.9rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.5rem;
   cursor: pointer;
   transition:
@@ -205,8 +205,8 @@ const cards = computed(() =>
 
 .contact-card:hover,
 .contact-card:focus {
-  background: var(--oc-color-background-highlight);
-  border-color: var(--oc-color-swatch-brand-default);
+  background: var(--oc-role-surface-container-high);
+  border-color: var(--oc-role-primary);
   outline: none;
 }
 
@@ -235,13 +235,13 @@ const cards = computed(() =>
 .contact-name {
   display: block;
   font-weight: 600;
-  color: var(--oc-color-text-default);
+  color: var(--oc-role-on-surface);
 }
 
 .contact-title {
   display: block;
   font-size: 0.78rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   margin-top: 0.1rem;
 }
 
@@ -259,7 +259,7 @@ const cards = computed(() =>
   display: block;
   margin-top: 0.1rem;
   font-size: 0.78rem;
-  color: var(--oc-color-text-default);
+  color: var(--oc-role-on-surface);
 }
 
 .card-lines {
