@@ -192,7 +192,7 @@ describe('parseVCard', () => {
 // describes. Every grouped property used to be dropped, and because the field
 // never reached the Contact, saving the contact afterwards erased it from the
 // server too: the card came back with only the ungrouped TEL.
-describe('parseVCard — grouped properties', () => {
+describe('parseVCard - grouped properties', () => {
   const iosCard = [
     'BEGIN:VCARD',
     'VERSION:3.0',
@@ -253,7 +253,7 @@ describe('parseVCard — grouped properties', () => {
 // "TEL;type=CELL;type=pref:+34 600 111 222". A plain object kept only the last
 // one, so the phone was stored as type "pref" (labelled "pref" instead of
 // "Mobile") and saving normalised the card to "TEL;TYPE=pref", losing CELL.
-describe('parseVCard — base64 payloads next to other properties', () => {
+describe('parseVCard - base64 payloads next to other properties', () => {
   it('does not swallow a grouped property that follows a photo', () => {
     // Base64 padding ends the line in "=", which is also how quoted-printable
     // marks a soft break, so the next line is only safe if it is recognised as
@@ -293,7 +293,7 @@ describe('parseVCard — base64 payloads next to other properties', () => {
   })
 })
 
-describe('parseVCard — repeated parameters', () => {
+describe('parseVCard - repeated parameters', () => {
   it('keeps every value of a repeated parameter as a list', () => {
     const contact = parseVCard(
       [
@@ -373,7 +373,7 @@ describe('parseVCard — repeated parameters', () => {
   })
 })
 
-describe('parseVCard — vCard 4.0 tel URIs and full ADR', () => {
+describe('parseVCard - vCard 4.0 tel URIs and full ADR', () => {
   it('strips the tel: scheme from a VALUE=uri phone, keeping PREF as the flag', () => {
     const contact = parseVCard(
       [

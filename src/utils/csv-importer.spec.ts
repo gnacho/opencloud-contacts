@@ -162,7 +162,7 @@ function emptyContact() {
   }
 }
 
-describe('csvContactToVCard — extension columns', () => {
+describe('csvContactToVCard - extension columns', () => {
   function roundTrip(contact: Partial<Contact>): ReturnType<typeof parseThunderbirdCSV>[number] {
     const full: Contact = {
       uid: 'c-1',

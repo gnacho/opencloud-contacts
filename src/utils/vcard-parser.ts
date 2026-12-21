@@ -83,7 +83,7 @@ function parseLine(line: string): { name: string; params: Record<string, string>
   // RFC 6350 §3.3 allows a group prefix ("item1.TEL", "AppleMail.EMAIL"): it is
   // part of the property name, not of the value. Apple clients use one group per
   // data line. Without stripping it, "ITEM1.TEL" matches no case below and the
-  // line is dropped — and because the field never reaches the contact, saving
+  // line is dropped - and because the field never reaches the contact, saving
   // afterwards erases it from the server as well.
   const rawName = segments[0]
   const lastDot = rawName.lastIndexOf('.')
@@ -93,7 +93,7 @@ function parseLine(line: string): { name: string; params: Record<string, string>
   for (let i = 1; i < segments.length; i++) {
     const eqIdx = segments[i].indexOf('=')
     if (eqIdx === -1) {
-      // Bare flag: e.g. EMAIL;WORK;INTERNET:... — store as key with empty value
+      // Bare flag: e.g. EMAIL;WORK;INTERNET:... - store as key with empty value
       params[segments[i].toUpperCase()] = ''
     } else {
       const key = segments[i].substring(0, eqIdx).toUpperCase()
@@ -260,7 +260,7 @@ export function parseVCard(raw: string, uid: string): Contact {
         break
 
       case 'N': {
-        // N:Last;First;Middle;Prefix;Suffix — split on unescaped ';'
+        // N:Last;First;Middle;Prefix;Suffix - split on unescaped ';'
         const parts = splitStructured(decoded).map((p) => unescapeVCard(p).trim())
         contact.lastName = parts[0] || undefined
         contact.firstName = parts[1] || undefined
@@ -382,7 +382,7 @@ export function parseVCard(raw: string, uid: string): Contact {
         const keep = () => {
           contact.unrecognized = [...(contact.unrecognized ?? []), line]
         }
-        // Only accept the first PHOTO property — skip subsequent ones so a
+        // Only accept the first PHOTO property - skip subsequent ones so a
         // valid inline base64 photo (e.g. ENCODING=b from DAVx5) is not
         // overwritten by a stale or broken second PHOTO line.
         if (contact.photoUrl) {
@@ -391,11 +391,11 @@ export function parseVCard(raw: string, uid: string): Contact {
         }
         const valueType = params['VALUE']?.toUpperCase()
         if (encoding === 'B' || encoding === 'BASE64') {
-          // Inline base64 — vCard 3.0 standard (ENCODING=b or ENCODING=BASE64)
+          // Inline base64 - vCard 3.0 standard (ENCODING=b or ENCODING=BASE64)
           const mediaType = (params['TYPE']?.split(/[,;]/)[0] ?? 'jpeg').toLowerCase()
           contact.photoUrl = decodeBase64Photo(decoded, `image/${mediaType}`)
         } else if (decoded.trim().startsWith('data:')) {
-          // Inline data URI — vCard 4.0 (DAVx5, modern clients).
+          // Inline data URI - vCard 4.0 (DAVx5, modern clients).
           // Radicale bug #1863: incorrectly escapes ';' as '\;' in URI values.
           // unescapeVCard fixes '\;' → ';' so the data URI stays valid.
           contact.photoUrl = unescapeVCard(decoded.trim())
@@ -467,7 +467,7 @@ export function parseVCard(raw: string, uid: string): Contact {
       default: {
         // Keep what we do not model instead of dropping it: the builder
         // writes these lines back verbatim, so saving cannot silently erase
-        // them from the server. VERSION is the one exception — the builder
+        // them from the server. VERSION is the one exception - the builder
         // already emits its own VERSION line.
         if (name !== 'VERSION') {
           contact.unrecognized = [...(contact.unrecognized ?? []), line]

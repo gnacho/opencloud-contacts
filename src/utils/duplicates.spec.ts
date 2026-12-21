@@ -14,7 +14,7 @@ function make(over: Partial<Contact>): Contact {
   }
 }
 
-describe('mergeContacts — notes are concatenated, not discarded (issue #5)', () => {
+describe('mergeContacts - notes are concatenated, not discarded (issue #5)', () => {
   it('keeps every distinct note from the merged contacts', () => {
     const merged = mergeContacts([
       make({ uid: 'a', note: 'nota A' }),

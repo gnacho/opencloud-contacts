@@ -4,7 +4,7 @@ import type { Contact } from '../types/contact'
 // Shared state between list and detail view
 const contacts = ref<Contact[]>([])
 
-// The sorted/filtered list at the time a contact was opened — used for prev/next navigation
+// The sorted/filtered list at the time a contact was opened - used for prev/next navigation
 const navigationList = ref<Contact[]>([])
 
 // All unique group names across all contacts, sorted alphabetically

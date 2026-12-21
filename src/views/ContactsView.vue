@@ -680,7 +680,7 @@ async function deleteAll() {
     setContacts([])
     showDeleteAll.value = false
   } catch (err) {
-    // Do not clear local store — server state is uncertain
+    // Do not clear local store - server state is uncertain
     deleteError.value = cardDAVMessage(err, $gettext)
   } finally {
     deleting.value = false
@@ -1041,24 +1041,24 @@ watch(
   () => [userStore.user?.id, authStore.accessToken] as const,
   ([userId, token]) => {
     if (!userId) {
-      // Logged out — clear contacts and drop/revoke the app token
+      // Logged out - clear contacts and drop/revoke the app token
       clearSelection()
       setContacts([])
       discardAppTokens()
       lastLoadedUserId.value = null
       return
     }
-    if (!token) return // access token not yet available — wait for next tick
+    if (!token) return // access token not yet available - wait for next tick
     if (userId !== lastLoadedUserId.value) {
       if (lastLoadedUserId.value) {
-        // Different user — clear stale contacts and the previous user's app token
+        // Different user - clear stale contacts and the previous user's app token
         clearSelection()
         setContacts([])
         discardAppTokens()
         lastLoadedUserId.value = userId
         loadContacts()
       } else {
-        // Fresh mount or re-login — only reload if store is empty
+        // Fresh mount or re-login - only reload if store is empty
         lastLoadedUserId.value = userId
         if (contacts.value.length === 0) loadContacts()
       }

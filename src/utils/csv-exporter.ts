@@ -166,7 +166,7 @@ function contactToRow(c: Contact): string[] {
     c.nickname ?? '',
     email1,
     email2,
-    '', // Messenger-Name — not stored
+    '', // Messenger-Name - not stored
     telWork,
     telHome,
     fax,

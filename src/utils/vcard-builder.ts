@@ -10,7 +10,7 @@ function esc(value: string): string {
 
 /**
  * Build a ;TYPE= parameter. Parameter values are written unquoted, so only
- * characters that cannot end the parameter or the line are kept — prevents
+ * characters that cannot end the parameter or the line are kept - prevents
  * property injection from crafted TYPE values of server-supplied vCards.
  */
 /**
@@ -188,7 +188,7 @@ export function contactToVCard(contact: Contact): string {
   // Photo: vCard 3.0 inline base64 (ENCODING=b), intentionally NOT folded.
   // Radicale/vobject corrupts folded base64: it doesn't unfold CRLF+SP continuation
   // lines before base64-decoding, so chunk boundaries corrupt the binary data.
-  // DAVx5 also sends PHOTO unfolded — matching that behaviour avoids the bug.
+  // DAVx5 also sends PHOTO unfolded - matching that behaviour avoids the bug.
   // vCard 4.0 data URIs are not used because vobject splits on ',' and drops the payload.
   if (contact.photoUrl?.match(/^data:image\/(\w+);base64,/)) {
     const mimeMatch = contact.photoUrl.match(/^data:image\/(\w+);base64,(.+)$/)
