@@ -356,7 +356,7 @@ async function save() {
 }
 
 .edit-section {
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.375rem;
   padding: 0.75rem 1rem 1rem;
   margin: 0;
@@ -367,7 +367,7 @@ async function save() {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   padding: 0 0.25rem;
 }
 
@@ -410,7 +410,7 @@ async function save() {
 
 .edit-field label {
   font-size: 0.8rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .edit-grow {
@@ -419,7 +419,7 @@ async function save() {
 
 .edit-remove-btn {
   flex-shrink: 0;
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
 }
 
 .oc-text-input,
@@ -429,24 +429,9 @@ async function save() {
   font-size: 0.9rem;
   padding: 0.4rem 0.6rem;
   font-family: inherit;
-  border: 1px solid #999;
-  background: #f5f5f5;
-  color: #1a1a1a;
-}
-
-@media (prefers-color-scheme: dark) {
-  .oc-text-input,
-  .oc-textarea,
-  .edit-type-select {
-    background: #2a2a2a;
-    color: #e8e8e8;
-    border-color: #666;
-  }
-
-  .oc-text-input::placeholder,
-  .oc-textarea::placeholder {
-    color: #888;
-  }
+  border: 1px solid var(--oc-role-outline);
+  background: var(--oc-role-surface-container-high);
+  color: var(--oc-role-on-surface);
 }
 
 .oc-text-input {
@@ -471,11 +456,11 @@ async function save() {
 
 .oc-text-input::placeholder,
 .oc-textarea::placeholder {
-  color: #aaa;
+  color: var(--oc-role-on-surface-variant);
 }
 
 .edit-error {
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
   font-size: 0.9rem;
   margin: 0;
 }

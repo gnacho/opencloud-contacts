@@ -248,11 +248,11 @@ async function remove(gift: PRMGift) {
   flex-basis: 100%;
   margin: 0;
   font-size: 0.8rem;
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
 }
 
 .prm-empty {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   font-size: 0.9rem;
 }
 
@@ -269,7 +269,7 @@ async function remove(gift: PRMGift) {
   align-items: center;
   gap: 0.6rem;
   padding: 0.5rem 0;
-  border-bottom: 1px solid var(--oc-color-border);
+  border-bottom: 1px solid var(--oc-role-outline-variant);
   font-size: 0.9rem;
 }
 
@@ -278,7 +278,7 @@ async function remove(gift: PRMGift) {
 }
 
 .prm-gift--done .prm-gift-name {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-gift-text {
@@ -293,7 +293,7 @@ async function remove(gift: PRMGift) {
 
 .prm-gift-meta {
   font-size: 0.75rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-gift-price {

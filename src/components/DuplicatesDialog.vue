@@ -381,7 +381,7 @@ async function onConfirm() {
 
 <style scoped>
 .no-duplicates {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   text-align: center;
   padding: 2rem 0;
 }
@@ -389,12 +389,12 @@ async function onConfirm() {
 .duplicates-summary {
   margin-bottom: 1.25rem;
   font-size: 0.9rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .duplicate-group {
   margin-bottom: 1.5rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.5rem;
   overflow: hidden;
 }
@@ -404,14 +404,14 @@ async function onConfirm() {
   padding: 0.5rem 1rem;
   font-size: 0.95rem;
   font-weight: 600;
-  background: var(--oc-color-background-highlight);
-  border-bottom: 1px solid var(--oc-color-border);
+  background: var(--oc-role-surface-container-high);
+  border-bottom: 1px solid var(--oc-role-outline-variant);
 }
 
 .group-actions {
   padding: 0.6rem 1rem;
-  background: var(--oc-color-background-default);
-  border-top: 1px solid var(--oc-color-border);
+  background: var(--oc-role-surface);
+  border-top: 1px solid var(--oc-role-outline-variant);
   display: flex;
   justify-content: flex-end;
 }
@@ -426,13 +426,13 @@ async function onConfirm() {
   padding: 0.45rem 1rem;
   text-align: left;
   font-weight: 600;
-  color: var(--oc-color-text-muted);
-  border-bottom: 1px solid var(--oc-color-border);
+  color: var(--oc-role-on-surface-variant);
+  border-bottom: 1px solid var(--oc-role-outline-variant);
 }
 
 .dup-table td {
   padding: 0.5rem 1rem;
-  border-bottom: 1px solid var(--oc-color-border);
+  border-bottom: 1px solid var(--oc-role-outline-variant);
   vertical-align: middle;
 }
 
@@ -454,7 +454,7 @@ async function onConfirm() {
 .preview-sources {
   margin: 0 0 1.25rem 1.25rem;
   font-size: 0.875rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .source-fields {
@@ -467,17 +467,17 @@ async function onConfirm() {
 .export-btn {
   margin-bottom: 1.25rem;
   padding: 0.4rem 0.9rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 6px;
   background: transparent;
-  color: var(--oc-color-text);
+  color: var(--oc-role-on-surface);
   font-size: 0.875rem;
   cursor: pointer;
 }
 
 .export-btn:hover {
-  border-color: var(--oc-color-swatch-primary-default);
-  color: var(--oc-color-swatch-primary-default);
+  border-color: var(--oc-role-primary);
+  color: var(--oc-role-primary);
 }
 
 .preview-result-label {
@@ -490,14 +490,14 @@ async function onConfirm() {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.875rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.5rem;
   overflow: hidden;
 }
 
 .preview-table td {
   padding: 0.5rem 1rem;
-  border-bottom: 1px solid var(--oc-color-border);
+  border-bottom: 1px solid var(--oc-role-outline-variant);
   vertical-align: top;
 }
 
@@ -508,7 +508,7 @@ async function onConfirm() {
 .field-key {
   width: 8rem;
   font-weight: 600;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   white-space: nowrap;
 }
 
@@ -520,7 +520,7 @@ async function onConfirm() {
 
 .merge-error {
   margin-top: 1rem;
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
   font-size: 0.875rem;
 }
 </style>

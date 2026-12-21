@@ -20,7 +20,7 @@
 
       <!-- Not found -->
       <div v-else-if="!contact" class="detail-notfound">
-        <oc-icon name="contacts-book" size="xxlarge" color="var(--oc-color-text-muted)" />
+        <oc-icon name="contacts-book" size="xxlarge" color="var(--oc-role-on-surface-variant)" />
         <p>{{ $gettext('Contact not found.') }}</p>
         <oc-button @click="goBack">{{ $gettext('Back to contacts') }}</oc-button>
       </div>
@@ -539,7 +539,7 @@ function emailLabel(type?: string): string {
 /* --- Topbar --- */
 .detail-topbar {
   padding: 0.75rem 0;
-  border-bottom: 1px solid var(--oc-color-border);
+  border-bottom: 1px solid var(--oc-role-outline-variant);
   margin-bottom: 1.5rem;
   display: flex;
   align-items: center;
@@ -554,13 +554,13 @@ function emailLabel(type?: string): string {
 
 .detail-nav-pos {
   font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   min-width: 4rem;
   text-align: center;
 }
 
 .delete-error {
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
 }
 
 /* --- Header --- */
@@ -587,7 +587,7 @@ function emailLabel(type?: string): string {
 
 .detail-headline {
   font-size: 0.95rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   margin: 0.25rem 0 0;
 }
 
@@ -622,8 +622,8 @@ function emailLabel(type?: string): string {
 }
 
 .detail-card {
-  background: var(--oc-color-background-highlight);
-  border: 1px solid var(--oc-color-border);
+  background: var(--oc-role-surface-container-high);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.75rem;
   padding: 1rem 1.25rem;
 }
@@ -637,7 +637,7 @@ function emailLabel(type?: string): string {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   margin: 0 0 0.5rem;
 }
 
@@ -646,14 +646,14 @@ function emailLabel(type?: string): string {
   flex-direction: column;
   gap: 0.1rem;
   padding: 0.5rem 0;
-  border-top: 1px solid var(--oc-color-border);
+  border-top: 1px solid var(--oc-role-outline-variant);
   text-decoration: none;
   color: inherit;
 }
 
 .detail-row-label {
   font-size: 0.75rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .detail-row-value {
@@ -662,7 +662,7 @@ function emailLabel(type?: string): string {
 }
 
 .detail-row--link .detail-row-value {
-  color: var(--oc-color-swatch-brand-default);
+  color: var(--oc-role-primary);
 }
 
 .detail-row--link:hover .detail-row-value {
@@ -685,7 +685,7 @@ function emailLabel(type?: string): string {
 .group-delete-note {
   margin: 0.75rem 0 0;
   font-size: 0.8rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .group-member-link {
@@ -693,7 +693,7 @@ function emailLabel(type?: string): string {
   background: transparent;
   padding: 0;
   font-size: inherit;
-  color: var(--oc-color-swatch-brand-default);
+  color: var(--oc-role-primary);
   cursor: pointer;
   text-decoration: none;
 }
@@ -705,7 +705,7 @@ function emailLabel(type?: string): string {
 .group-member-unknown,
 .group-member-sep,
 .text-muted {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .contact-badge {
@@ -715,8 +715,8 @@ function emailLabel(type?: string): string {
   font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
-  background: var(--oc-color-background-default);
-  color: var(--oc-color-text-muted);
+  background: var(--oc-role-surface);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .detail-categories {
@@ -724,7 +724,7 @@ function emailLabel(type?: string): string {
   flex-wrap: wrap;
   gap: 0.4rem;
   padding-top: 0.75rem;
-  border-top: 1px solid var(--oc-color-border);
+  border-top: 1px solid var(--oc-role-outline-variant);
 }
 
 .detail-category-chip {
@@ -733,8 +733,8 @@ function emailLabel(type?: string): string {
   border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 600;
-  border: 1.5px solid var(--oc-color-swatch-brand-default);
-  color: var(--oc-color-swatch-brand-default);
+  border: 1.5px solid var(--oc-role-primary);
+  color: var(--oc-role-primary);
   line-height: 1.6;
 }
 
@@ -746,14 +746,14 @@ function emailLabel(type?: string): string {
   justify-content: center;
   gap: 1rem;
   padding: 4rem 0;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .contacts-footer {
   margin-top: auto;
   padding-top: 2rem;
   font-size: 0.75rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   text-align: center;
 }
 </style>

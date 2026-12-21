@@ -250,7 +250,7 @@ async function remove(debt: PRMDebt) {
   list-style: none;
   margin: 0 0 1rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 4px;
   display: flex;
   flex-direction: column;
@@ -273,12 +273,12 @@ async function remove(debt: PRMDebt) {
 }
 
 .prm-balance-net--out {
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
 }
 
 .prm-balance-detail {
   font-size: 0.75rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-debt-form {
@@ -311,11 +311,11 @@ async function remove(debt: PRMDebt) {
   flex-basis: 100%;
   margin: 0;
   font-size: 0.8rem;
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
 }
 
 .prm-empty {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   font-size: 0.9rem;
 }
 
@@ -332,7 +332,7 @@ async function remove(debt: PRMDebt) {
   align-items: center;
   gap: 0.6rem;
   padding: 0.5rem 0;
-  border-bottom: 1px solid var(--oc-color-border);
+  border-bottom: 1px solid var(--oc-role-outline-variant);
   font-size: 0.9rem;
 }
 
@@ -342,7 +342,7 @@ async function remove(debt: PRMDebt) {
 
 .prm-debt--settled .prm-debt-amount {
   text-decoration: line-through;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-debt-text {
@@ -361,17 +361,17 @@ async function remove(debt: PRMDebt) {
 }
 
 .prm-debt-amount--out {
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
 }
 
 .prm-debt--settled .prm-debt-amount--in,
 .prm-debt--settled .prm-debt-amount--out {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-debt-meta {
   font-size: 0.75rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   word-break: break-word;
 }
 

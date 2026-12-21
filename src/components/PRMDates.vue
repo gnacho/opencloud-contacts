@@ -243,7 +243,7 @@ async function remove(date: PRMDate) {
   align-items: center;
   gap: 0.35rem;
   font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-suggestion {
@@ -252,7 +252,7 @@ async function remove(date: PRMDate) {
   align-items: center;
   gap: 0.4rem;
   font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   margin: 0 0 1rem;
 }
 
@@ -267,7 +267,7 @@ async function remove(date: PRMDate) {
   align-items: center;
   gap: 0.6rem;
   padding: 0.6rem 0;
-  border-bottom: 1px solid var(--oc-color-border);
+  border-bottom: 1px solid var(--oc-role-outline-variant);
 }
 
 .prm-date:last-child {
@@ -275,7 +275,7 @@ async function remove(date: PRMDate) {
 }
 
 .prm-date-icon {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-date-main {
@@ -292,18 +292,18 @@ async function remove(date: PRMDate) {
 
 .prm-date-when {
   font-size: 0.75rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-date-countdown {
   font-size: 0.75rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   white-space: nowrap;
 }
 
 .prm-empty {
   font-size: 0.875rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   margin: 0;
 }
 </style>

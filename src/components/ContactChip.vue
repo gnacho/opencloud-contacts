@@ -24,16 +24,16 @@ const emit = defineEmits<{ open: [] }>()
   height: 1.6rem;
   padding: 0 0.6rem 0 0.15rem;
   border-radius: 999px;
-  border: 1px solid var(--oc-color-border);
-  background: var(--oc-color-background-default);
-  color: var(--oc-color-text-default);
+  border: 1px solid var(--oc-role-outline-variant);
+  background: var(--oc-role-surface);
+  color: var(--oc-role-on-surface);
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .contact-chip:hover {
-  border-color: var(--oc-color-swatch-brand-default);
+  border-color: var(--oc-role-primary);
 }
 
 .contact-chip-avatar {

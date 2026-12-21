@@ -385,7 +385,7 @@ async function remove(activity: PRMActivity) {
   align-items: flex-start;
   gap: 0.6rem;
   padding: 0.6rem 0;
-  border-bottom: 1px solid var(--oc-color-border);
+  border-bottom: 1px solid var(--oc-role-outline-variant);
 }
 
 .prm-activity:last-child {
@@ -393,7 +393,7 @@ async function remove(activity: PRMActivity) {
 }
 
 .prm-activity-icon {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   margin-top: 0.15rem;
 }
 
@@ -411,7 +411,7 @@ async function remove(activity: PRMActivity) {
 
 .prm-activity-when {
   font-size: 0.75rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-activity-body {
@@ -419,12 +419,12 @@ async function remove(activity: PRMActivity) {
   font-size: 0.85rem;
   line-height: 1.5;
   white-space: pre-wrap;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-empty {
   font-size: 0.875rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   margin: 0;
 }
 
@@ -433,14 +433,14 @@ async function remove(activity: PRMActivity) {
    systems in one panel is how a theme ends up with two greys. */
 .prm-participants {
   flex: 1 1 100%;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 3px;
   padding: 0.5rem;
 }
 
 .prm-participants legend {
   font-size: 0.75rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   padding: 0 0.35rem;
 }
 
@@ -466,7 +466,7 @@ async function remove(activity: PRMActivity) {
 
 .prm-participant-tag {
   font-size: 0.75rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-participant-add {
@@ -479,7 +479,7 @@ async function remove(activity: PRMActivity) {
 .prm-activity-with,
 .prm-activity-shared {
   font-size: 0.8rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-activity-shared {

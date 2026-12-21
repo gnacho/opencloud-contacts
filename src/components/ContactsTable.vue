@@ -247,7 +247,7 @@ function ariaSort(col: Column): 'ascending' | 'descending' | 'none' {
   overflow: auto;
   flex: 1;
   border-radius: 0.5rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
 }
 
 .contacts-table {
@@ -260,7 +260,7 @@ function ariaSort(col: Column): 'ascending' | 'descending' | 'none' {
 .contacts-table thead {
   position: sticky;
   top: 0;
-  background: var(--oc-color-background-highlight);
+  background: var(--oc-role-surface-container-high);
   z-index: 1;
 }
 
@@ -268,8 +268,8 @@ function ariaSort(col: Column): 'ascending' | 'descending' | 'none' {
   padding: 0.6rem 1rem;
   text-align: left;
   font-weight: 600;
-  color: var(--oc-color-text-muted);
-  border-bottom: 2px solid var(--oc-color-border);
+  color: var(--oc-role-on-surface-variant);
+  border-bottom: 2px solid var(--oc-role-outline-variant);
   white-space: nowrap;
 }
 
@@ -293,7 +293,7 @@ function ariaSort(col: Column): 'ascending' | 'descending' | 'none' {
 }
 
 .col-sortable:hover .col-label {
-  color: var(--oc-color-swatch-brand-default);
+  color: var(--oc-role-primary);
 }
 
 .col-label {
@@ -326,13 +326,13 @@ function ariaSort(col: Column): 'ascending' | 'descending' | 'none' {
 
 .contact-row {
   cursor: pointer;
-  border-bottom: 1px solid var(--oc-color-border);
+  border-bottom: 1px solid var(--oc-role-outline-variant);
   transition: background 0.12s;
 }
 
 .contact-row:hover,
 .contact-row:focus {
-  background: var(--oc-color-background-highlight);
+  background: var(--oc-role-surface-container-high);
   outline: none;
 }
 
@@ -388,23 +388,23 @@ function ariaSort(col: Column): 'ascending' | 'descending' | 'none' {
   border: none;
   font: inherit;
   font-weight: 600;
-  color: var(--oc-color-text-default);
+  color: var(--oc-role-on-surface);
   cursor: pointer;
 }
 
 .contact-name:focus-visible {
-  outline: 2px solid var(--oc-color-swatch-primary-default);
+  outline: 2px solid var(--oc-role-primary);
   outline-offset: 2px;
 }
 
 .contact-title {
   display: block;
   font-size: 0.78rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   margin-top: 0.1rem;
 }
 
 .text-muted {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 </style>

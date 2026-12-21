@@ -325,7 +325,7 @@ async function remove(entry: PRMJournalEntry) {
 }
 
 .jr-mood--on {
-  border-color: var(--oc-color-swatch-brand-default);
+  border-color: var(--oc-role-primary);
   filter: none;
   opacity: 1;
 }
@@ -359,7 +359,7 @@ async function remove(entry: PRMJournalEntry) {
 
 .jr-error {
   margin: 0;
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
   font-size: var(--oc-font-size-small);
 }
 

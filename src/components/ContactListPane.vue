@@ -87,16 +87,16 @@ function avatarStyle(c: Contact): Record<string, string> {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-right: 1px solid var(--oc-color-border);
-  background: var(--oc-color-background-default);
+  border-right: 1px solid var(--oc-role-outline-variant);
+  background: var(--oc-role-surface);
 }
 
 .list-pane-head {
   position: sticky;
   top: 0;
   padding: 0.75rem;
-  background: var(--oc-color-background-default);
-  border-bottom: 1px solid var(--oc-color-border);
+  background: var(--oc-role-surface);
+  border-bottom: 1px solid var(--oc-role-outline-variant);
 }
 
 .list-pane-search {
@@ -127,12 +127,12 @@ function avatarStyle(c: Contact): Record<string, string> {
 }
 
 .list-pane-item:hover {
-  background: var(--oc-color-background-highlight);
+  background: var(--oc-role-surface-container-high);
 }
 
 .list-pane-item--active,
 .list-pane-item--active:hover {
-  background: color-mix(in srgb, var(--oc-color-swatch-brand-default) 12%, transparent);
+  background: color-mix(in srgb, var(--oc-role-primary) 12%, transparent);
 }
 
 .list-pane-avatar {
@@ -171,7 +171,7 @@ function avatarStyle(c: Contact): Record<string, string> {
 
 .list-pane-sub {
   font-size: 0.78rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -180,7 +180,7 @@ function avatarStyle(c: Contact): Record<string, string> {
 .list-pane-empty {
   padding: 1rem;
   font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   text-align: center;
 }
 </style>

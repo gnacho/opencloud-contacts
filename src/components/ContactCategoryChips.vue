@@ -32,7 +32,7 @@ defineProps<{ categories?: string[] }>()
   font-weight: 600;
   /* The host theme sets a background on spans inside a table cell, so this has
      to win over it rather than merely come after it. */
-  background: var(--oc-color-swatch-brand-default) !important;
+  background: var(--oc-role-primary) !important;
   color: #fff !important;
   line-height: 1.6;
 }

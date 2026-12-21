@@ -358,7 +358,7 @@
       v-else-if="filteredPeople.length === 0 && filteredGroups.length === 0"
       class="contacts-empty"
     >
-      <oc-icon name="contacts-book" size="xxlarge" color="var(--oc-color-text-muted)" />
+      <oc-icon name="contacts-book" size="xxlarge" color="var(--oc-role-on-surface-variant)" />
       <p v-if="searchQuery">
         {{ $gettext('No contacts match your search.') }}
       </p>
@@ -1095,7 +1095,7 @@ watch(
   font-size: 1.5rem;
   font-weight: 600;
   margin: 0;
-  color: var(--oc-color-text-default);
+  color: var(--oc-role-on-surface);
 }
 
 .contacts-count {
@@ -1106,7 +1106,7 @@ watch(
   height: 1.5rem;
   padding: 0 0.5rem;
   border-radius: 999px;
-  background: var(--oc-color-swatch-brand-default);
+  background: var(--oc-role-primary);
   color: #fff;
   font-size: 0.8rem;
   font-weight: 700;
@@ -1131,7 +1131,7 @@ watch(
   justify-content: center;
   gap: 1rem;
   flex: 1;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   padding: 4rem 0;
 }
 
@@ -1141,7 +1141,7 @@ watch(
 
 .group-progress {
   font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   white-space: nowrap;
 }
 
@@ -1157,17 +1157,9 @@ watch(
   font-size: 0.875rem;
   border-radius: 0.25rem;
   padding: 0 0.4rem;
-  border: 1px solid #999;
-  background: #f5f5f5;
-  color: #1a1a1a;
-}
-
-@media (prefers-color-scheme: dark) {
-  .address-book-select {
-    background: #2a2a2a;
-    color: #e8e8e8;
-    border-color: #666;
-  }
+  border: 1px solid var(--oc-role-outline);
+  background: var(--oc-role-surface-container-high);
+  color: var(--oc-role-on-surface);
 }
 
 .delete-progress {
@@ -1177,7 +1169,7 @@ watch(
 .move-note {
   margin: 0 0 0.75rem;
   font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .move-label {
@@ -1192,27 +1184,27 @@ watch(
 
 .delete-error {
   margin-top: 0.75rem;
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
   font-size: 0.875rem;
 }
 
 .progress-bar {
   height: 6px;
-  background: var(--oc-color-border);
+  background: var(--oc-role-outline-variant);
   border-radius: 3px;
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  background: var(--oc-color-swatch-danger-default);
+  background: var(--oc-role-error);
   transition: width 0.2s;
 }
 
 .progress-label {
   text-align: center;
   font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   margin: 0.5rem 0 0;
 }
 
@@ -1220,14 +1212,14 @@ watch(
   margin-top: auto;
   padding: 0.75rem 1rem;
   font-size: 0.75rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   text-align: center;
 }
 
 /* --- Layout switch --- */
 .view-switch {
   display: inline-flex;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.375rem;
   overflow: hidden;
 }
@@ -1240,23 +1232,23 @@ watch(
   white-space: nowrap;
   cursor: pointer;
   background: transparent;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   transition:
     background 0.12s,
     color 0.12s;
 }
 
 .view-switch-button:hover {
-  color: var(--oc-color-text-default);
+  color: var(--oc-role-on-surface);
 }
 
 .view-switch-button.is-active {
-  background: var(--oc-color-swatch-brand-default);
+  background: var(--oc-role-primary);
   color: #fff;
 }
 
 .view-switch-button:focus-visible {
-  outline: 2px solid var(--oc-color-swatch-brand-default);
+  outline: 2px solid var(--oc-role-primary);
   outline-offset: -2px;
 }
 
@@ -1268,15 +1260,15 @@ watch(
   padding: 0.5rem 0.75rem;
   margin-bottom: 0.75rem;
   border-radius: 0.375rem;
-  background: var(--oc-color-background-highlight);
-  border: 1px solid var(--oc-color-border);
+  background: var(--oc-role-surface-container-high);
+  border: 1px solid var(--oc-role-outline-variant);
 }
 
 .selection-count {
   flex: 1;
   font-size: 0.9rem;
   font-weight: 600;
-  color: var(--oc-color-text-default);
+  color: var(--oc-role-on-surface);
 }
 
 .toolbar-more {
@@ -1289,7 +1281,7 @@ watch(
   gap: 0.35rem;
   height: 2.25rem;
   padding: 0 0.75rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.4rem;
   cursor: pointer;
   list-style: none;
@@ -1302,7 +1294,7 @@ watch(
 }
 
 .toolbar-more[open] .toolbar-more-button {
-  background: var(--oc-color-background-highlight);
+  background: var(--oc-role-surface-container-high);
 }
 
 .toolbar-more-menu {
@@ -1316,9 +1308,9 @@ watch(
   gap: 0.4rem;
   min-width: 16rem;
   padding: 0.6rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.6rem;
-  background: var(--oc-color-background-default);
+  background: var(--oc-role-surface);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 

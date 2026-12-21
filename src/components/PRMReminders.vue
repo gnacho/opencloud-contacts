@@ -257,7 +257,7 @@ async function remove(reminder: PRMReminder) {
   align-items: center;
   gap: 0.6rem;
   padding: 0.6rem 0;
-  border-bottom: 1px solid var(--oc-color-border);
+  border-bottom: 1px solid var(--oc-role-outline-variant);
 }
 
 .prm-reminder:last-child {
@@ -265,11 +265,11 @@ async function remove(reminder: PRMReminder) {
 }
 
 .prm-reminder-icon {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-reminder--due .prm-reminder-icon {
-  color: var(--oc-color-swatch-brand-default);
+  color: var(--oc-role-primary);
 }
 
 .prm-reminder-main {
@@ -286,12 +286,12 @@ async function remove(reminder: PRMReminder) {
 
 .prm-reminder-when {
   font-size: 0.75rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-empty {
   font-size: 0.875rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   margin: 0;
 }
 </style>

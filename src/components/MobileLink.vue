@@ -316,7 +316,7 @@ defineExpose({ qr, scanSentence, phoneSentence })
 }
 
 .ml-revoke {
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
 }
 
 .ml-warn {
@@ -328,6 +328,6 @@ defineExpose({ qr, scanSentence, phoneSentence })
 .ml-error {
   margin: 0;
   font-size: var(--oc-font-size-small);
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
 }
 </style>

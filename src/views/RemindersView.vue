@@ -319,28 +319,28 @@ onMounted(async () => {
 .rem-filter {
   padding: 0.3rem 0.8rem;
   border-radius: 999px;
-  border: 1px solid var(--oc-color-border);
-  background: var(--oc-color-background-default);
+  border: 1px solid var(--oc-role-outline-variant);
+  background: var(--oc-role-surface);
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
-  color: var(--oc-color-text-default);
+  color: var(--oc-role-on-surface);
 }
 
 .rem-filter--active {
-  background: var(--oc-color-text-default);
-  border-color: var(--oc-color-text-default);
-  color: var(--oc-color-background-default);
+  background: var(--oc-role-on-surface);
+  border-color: var(--oc-role-on-surface);
+  color: var(--oc-role-surface);
 }
 
 .rem-count {
   margin-left: auto;
   font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .rem-empty {
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .rem-group-title {
@@ -350,12 +350,12 @@ onMounted(async () => {
 }
 
 .rem-group-title--late {
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
 }
 
 .rem-muted {
   font-weight: 500;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .rem-list {
@@ -373,12 +373,12 @@ onMounted(async () => {
   align-items: center;
   gap: 0.9rem;
   padding: 0.7rem 0.9rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.75rem;
 }
 
 .rem-item--late {
-  border-color: var(--oc-color-swatch-danger-default);
+  border-color: var(--oc-role-error);
 }
 
 .rem-cal {
@@ -387,7 +387,7 @@ onMounted(async () => {
   text-align: center;
   padding: 0.3rem 0;
   border-radius: 0.6rem;
-  background: var(--oc-color-background-highlight);
+  background: var(--oc-role-surface-container-high);
 }
 
 .rem-cal-mon {
@@ -395,7 +395,7 @@ onMounted(async () => {
   font-size: 0.65rem;
   font-weight: 700;
   text-transform: uppercase;
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
 }
 
 .rem-cal-day {
@@ -427,18 +427,18 @@ onMounted(async () => {
   font-weight: 600;
   padding: 0.15rem 0.5rem;
   border-radius: 0.35rem;
-  background: var(--oc-color-background-highlight);
+  background: var(--oc-role-surface-container-high);
 }
 
 .rem-when {
   font-size: 0.85rem;
   font-weight: 700;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   white-space: nowrap;
 }
 
 .rem-when--soon {
-  color: var(--oc-color-text-default);
+  color: var(--oc-role-on-surface);
 }
 
 .rem-form {
@@ -446,7 +446,7 @@ onMounted(async () => {
   flex-direction: column;
   gap: 0.75rem;
   padding: 1rem 1.1rem;
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.75rem;
 }
 
@@ -480,6 +480,6 @@ onMounted(async () => {
 .rem-help {
   margin: 0;
   font-size: 0.8rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 </style>

@@ -178,7 +178,7 @@ async function remove(note: PRMNote) {
   align-items: center;
   gap: 0.35rem;
   font-size: 0.85rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-spacer {
@@ -195,14 +195,14 @@ async function remove(note: PRMNote) {
 }
 
 .prm-item {
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.5rem;
   padding: 0.75rem 1rem;
-  background: var(--oc-color-background-default);
+  background: var(--oc-role-surface);
 }
 
 .prm-item--pinned {
-  border-color: var(--oc-color-swatch-brand-default);
+  border-color: var(--oc-role-primary);
 }
 
 .prm-item-head {
@@ -219,7 +219,7 @@ async function remove(note: PRMNote) {
 
 .prm-item-date {
   font-size: 0.75rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-item-body {
@@ -235,17 +235,17 @@ async function remove(note: PRMNote) {
   font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
-  background: var(--oc-color-background-highlight);
-  color: var(--oc-color-text-muted);
+  background: var(--oc-role-surface-container-high);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-pin {
-  color: var(--oc-color-swatch-brand-default);
+  color: var(--oc-role-primary);
 }
 
 .prm-empty {
   font-size: 0.875rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   margin: 0;
 }
 </style>

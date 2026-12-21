@@ -211,7 +211,7 @@ onMounted(async () => {
 }
 
 .jr-error {
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
 }
 
 .jr-body {
@@ -267,7 +267,7 @@ onMounted(async () => {
 }
 
 .jr-period--on {
-  border-left-color: var(--oc-color-swatch-brand-default);
+  border-left-color: var(--oc-role-primary);
   font-weight: 600;
 }
 

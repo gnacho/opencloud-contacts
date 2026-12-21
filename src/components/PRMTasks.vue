@@ -198,7 +198,7 @@ async function remove(task: PRMTask) {
   align-items: center;
   gap: 0.6rem;
   padding: 0.5rem 0;
-  border-bottom: 1px solid var(--oc-color-border);
+  border-bottom: 1px solid var(--oc-role-outline-variant);
   font-size: 0.9rem;
 }
 
@@ -208,7 +208,7 @@ async function remove(task: PRMTask) {
 
 .prm-task--done .prm-task-title {
   text-decoration: line-through;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-task-title {
@@ -217,12 +217,12 @@ async function remove(task: PRMTask) {
 
 .prm-task-due {
   font-size: 0.75rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   white-space: nowrap;
 }
 
 .prm-task--overdue .prm-task-due {
-  color: var(--oc-color-swatch-danger-default);
+  color: var(--oc-role-error);
   font-weight: 600;
 }
 
@@ -244,12 +244,12 @@ async function remove(task: PRMTask) {
   cursor: pointer;
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-empty {
   font-size: 0.875rem;
-  color: var(--oc-color-text-muted);
+  color: var(--oc-role-on-surface-variant);
   margin: 0;
 }
 </style>

@@ -161,10 +161,10 @@ function submit() {
 
 <style scoped>
 .prm-composer {
-  border: 1px solid var(--oc-color-border);
+  border: 1px solid var(--oc-role-outline-variant);
   border-radius: 0.75rem;
   padding: 0.75rem;
-  background: var(--oc-color-background-highlight);
+  background: var(--oc-role-surface-container-high);
   margin-bottom: 1rem;
 }
 
@@ -182,13 +182,13 @@ function submit() {
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  background: var(--oc-color-background-default);
-  color: var(--oc-color-text-muted);
+  background: var(--oc-role-surface);
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-composer-kind--active {
-  background: var(--oc-color-text-default);
-  color: var(--oc-color-background-default);
+  background: var(--oc-role-on-surface);
+  color: var(--oc-role-surface);
 }
 
 .prm-composer-row {
