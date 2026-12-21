@@ -30,7 +30,7 @@ A CardDAV contacts web application for [OpenCloud](https://opencloud.eu) 8.x, bu
 
 ### The easy way (`ocapps-ext`)
 
-Our mirror publishes a build per tag (`contacts-X.Y.Z.zip`), so the app can be
+Every tag publishes a build (`contacts-X.Y.Z.zip`), so the app can be
 installed and updated from the server with
 [`ocapps-ext`](https://github.com/gnacho/ocapps/blob/main/deploy/README.md):
 
@@ -44,7 +44,7 @@ It needs a running Radicale behind the OpenCloud proxy (`/carddav/`).
 
 ### Option 1: Zip download (manual)
 
-1. Download `contacts-vX.Y.Z.zip` from the [latest release](https://forgejo.linux-nerds.org/frank/opencloud-contacts/releases)
+1. Download `contacts-X.Y.Z.zip` from the [latest release](https://github.com/gnacho/opencloud-contacts/releases)
 2. Extract the zip — it contains an `opencloud-contacts/` folder
 3. Copy that folder into your OpenCloud apps directory:
    ```
@@ -58,7 +58,7 @@ OpenCloud will pick up the new app automatically on the next start. No changes t
 
 ```bash
 # Clone the repository
-git clone https://forgejo.linux-nerds.org/frank/opencloud-contacts.git
+git clone https://github.com/gnacho/opencloud-contacts.git
 cd opencloud-contacts
 
 # Install dependencies
