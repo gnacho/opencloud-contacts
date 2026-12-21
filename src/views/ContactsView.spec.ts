@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
 import { mountWithGettext } from '../test-utils/mount'
 import type { Contact } from '../types/contact'
+import { version as appVersion } from '../../package.json'
 
 /**
  * The clickable contact rows have to work without a mouse.
@@ -93,6 +94,24 @@ async function mountWithContacts(viewMode: 'cards' | 'list') {
 beforeEach(() => {
   push.mockReset()
   loadContacts.mockClear()
+})
+
+describe('ContactsView footer', () => {
+  it('reports the version and credits nobody', async () => {
+    // Issue #137: this used to read "© 2026 linux-nerds.org · Contacts vX",
+    // crediting the site this fork started from on every screen of an
+    // installation whose users have nothing to do with it. Attribution lives in
+    // the repository; the footer is for the version, which is the first thing
+    // anyone needs when reporting a problem and - with no help panel in this
+    // app - the only place it is shown.
+    const wrapper = await mountWithContacts('cards')
+    const footer = wrapper.find('.contacts-footer')
+
+    expect(footer.text()).toBe(`Contacts v${appVersion}`)
+    expect(footer.findAll('a')).toHaveLength(0)
+    expect(wrapper.text()).not.toContain('linux-nerds')
+    expect(wrapper.text()).not.toContain('©')
+  })
 })
 
 describe('ContactsView cards', () => {

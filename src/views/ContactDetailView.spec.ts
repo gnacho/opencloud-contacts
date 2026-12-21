@@ -4,6 +4,7 @@ import { ref } from 'vue'
 import { mountWithGettext } from '../test-utils/mount'
 import { useContactStore } from '../composables/useContactStore'
 import type { Contact } from '../types/contact'
+import { version as appVersion } from '../../package.json'
 
 /**
  * The detail view had no test at all, and the gap is what let issue #90
@@ -158,6 +159,20 @@ describe('ContactDetailView - deleting a contact', () => {
 // fact, and the address bar is the one that is stale inside a client-side
 // navigation.
 // ---------------------------------------------------------------------------
+
+describe('ContactDetailView - the footer', () => {
+  it('reports the version and credits nobody', () => {
+    // Issue #137: the same credit line as the list view, so it was on screen
+    // whatever the user was doing. See ContactsView.spec.ts for why the version
+    // stays and the credit does not.
+    goTo('a')
+    const footer = mountWithGettext(ContactDetailView).find('.contacts-footer')
+
+    expect(footer.text()).toBe(`Contacts v${appVersion}`)
+    expect(footer.findAll('a')).toHaveLength(0)
+    expect(footer.text()).not.toContain('©')
+  })
+})
 
 describe('ContactDetailView - which contact it shows', () => {
   it('takes the uid from the route parameter the router already parsed', () => {
