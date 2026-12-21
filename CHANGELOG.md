@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.17.0] - 2026-12-21
+
+### Added
+- An interaction can name everybody who was there, so a lunch with three
+  people is one interaction naming three rather than three interactions
+  nothing afterwards ties together. Needs ocapps v0.1.30 or newer; on an older
+  server the activity panel behaves exactly as it did (#132)
+- The move dialog says that a contact's notes, reminders, interactions and the
+  rest of its history travel with it, which the destination address book does
+  not look like it would. Only on a server that keeps that history (#130)
+
+### Fixed
+- An interaction that shows up on a contact's page because they were at it,
+  rather than because it was logged there, now says who else was there. The
+  server answers by who was there, so without that line the same lunch read as
+  a duplicate across three pages (#132)
+- An initial is read as a character rather than as the first half of one: a
+  name starting with an emoji drew a replacement box next to a letter.
+  A separate accent is kept on its letter too - `élodie` written as `e` plus a
+  combining acute initialled as `E` (#131)
+- Two initials fit in a circle drawn for two. `ß` uppercases to `SS`, so
+  `ßeta` initialled as `SSE` and `ßarbara Smith` would have been `SSS` (#131)
+- A contact whose history could not follow it to the new address book says so,
+  instead of reporting the failure to the browser console only. Moving the
+  contact again brings the history across (#130)
+
 ## [0.16.0] - 2026-12-20
 
 ### Added
