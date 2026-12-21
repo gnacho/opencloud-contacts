@@ -70,6 +70,10 @@
       "1 contacto seleccionado",
       "%{n} contactos seleccionados"
     ],
+    "1 contact moved, but its notes and history stayed in the old address book. Moving it again should bring them across.": [
+      "1 contacto se ha movido, pero sus notas y su historial se han quedado en la libreta antigua. Al moverlo otra vez deberían ir con él.",
+      "%{n} contactos se han movido, pero sus notas y su historial se han quedado en la libreta antigua. Al moverlos otra vez deberían ir con ellos."
+    ],
     "1 contact was already in that address book.": [
       "Ya había 1 contacto en esa libreta.",
       "Ya había %{n} contactos en esa libreta."
@@ -427,6 +431,7 @@
     "Note": "Nota",
     "Note (optional)": "Nota (opcional)",
     "Notes": "Notas",
+    "Notes, reminders, interactions and the rest of the history move with it.": "Las notas, los recordatorios, las interacciones y el resto del historial se mueven con él.",
     "Nothing has happened yet.": "Todavía no ha pasado nada.",
     "Nothing needs your attention right now.": "Nada requiere tu atención ahora mismo.",
     "Nothing outstanding in %{currency}": "Nada pendiente en %{currency}",

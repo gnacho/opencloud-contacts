@@ -60,13 +60,24 @@ import type {
  * and reports errors to a detail panel. A move has two scopes, neither of them
  * the one on screen, and happens from the list, where none of those refs exist.
  *
- * Nothing here is reported to the user. The module is optional and the move it
- * performs is bookkeeping: the card has already changed address book by the
- * time this is called, and a vault with no PRM data at all answers 404 to
- * every call. Losing the notes is worth saying something about, so the caller
- * is told how many rows moved, or `null` when the module is not there; it is
- * not worth refusing the move over.
+ * The module is optional and the move it performs is bookkeeping: the card has
+ * already changed address book by the time this is called, and a vault with no
+ * PRM data at all answers 404 to every call. So this never refuses a move and
+ * never undoes one. It does report what happened, because losing the notes is
+ * worth saying something about and the dialog now tells the user they travel.
  */
+
+/**
+ * What became of one contact's state.
+ *
+ * - `moved`: the module repointed it.
+ * - `unavailable`: there is no `prm` module on this server, so there was
+ *   nothing to move. Not a failure and not worth a word to the user.
+ * - `failed`: there is a module and it did not do it. The card is in the new
+ *   book and its history is still filed under the old one.
+ */
+export type MoveStateOutcome = 'moved' | 'unavailable' | 'failed'
+
 export function usePRMMove() {
   const authStore = useAuthStore()
 
@@ -84,20 +95,25 @@ export function usePRMMove() {
   /**
    * Repoint one contact's state at another book, keeping the same uid.
    *
-   * Returns the number of rows that moved, or null when the module is absent.
+   * Answers which of the three things happened rather than a row count, which
+   * nobody was reading: the caller needs to tell "there is no module here"
+   * from "there is one and it did not answer", because only the second is
+   * worth telling the user about, and a number cannot say which it was.
    */
-  async function moveState(from: PRMScope, to: PRMScope): Promise<number | null> {
+  async function moveState(from: PRMScope, to: PRMScope): Promise<MoveStateOutcome> {
     try {
-      return await api().moveContact(from, to)
+      await api().moveContact(from, to)
+      return 'moved'
     } catch (err) {
-      // 404 is the module not being installed, which is the default. Anything
-      // else is a real failure of a best-effort step, so it is logged rather
-      // than swallowed: the contact did move, and a missing note later should
-      // be findable in the console rather than a mystery.
-      if (!(err instanceof PRMUnavailableError)) {
-        console.error('[usePRMMove] Could not move the contact state:', err)
-      }
-      return null
+      // 404 is the module not being installed, which is the default, and not
+      // something to report: a user with no CRM has no history to carry.
+      if (err instanceof PRMUnavailableError) return 'unavailable'
+      // Anything else is a real failure of a best-effort step. It is still
+      // logged, because the console is where the cause is, but it no longer
+      // stops there: the dialog now promises that the history travels, and a
+      // promise whose failure is swallowed is worse than no promise.
+      console.error('[usePRMMove] Could not move the contact state:', err)
+      return 'failed'
     }
   }
 
