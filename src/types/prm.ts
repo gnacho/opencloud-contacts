@@ -67,6 +67,18 @@ export interface PRMActivity {
   happened_at: number
   created_at: number
   updated_at: number
+
+  /**
+   * Everybody who was there, `contact` included: the server puts the contact
+   * the interaction is filed under on the list itself, so this never has to be
+   * added back when rendering, and must not be counted twice.
+   *
+   * Optional because a server older than ocapps v0.1.30 answers without it
+   * (gnacho/ocapps#144). Absent is not the same as empty: absent means the
+   * server does not keep guest lists, empty would mean it keeps them and this
+   * interaction has nobody on it, which cannot happen.
+   */
+  participants?: string[]
 }
 
 export interface PRMTask {
@@ -172,6 +184,22 @@ export interface ActivityInput {
   summary: string
   description?: string
   happened_at: number
+
+  /**
+   * The other people who were there, as vCard UIDs of this address book. The
+   * contact the interaction is filed under does not need to be here: the
+   * server adds it.
+   *
+   * On edit this REPLACES the list rather than adding to it, which is how a
+   * name put there by mistake comes off. It cannot take off the contact the
+   * interaction belongs to - removing somebody from their own interaction is
+   * deleting it, and the server keeps them whatever this sends.
+   *
+   * Only UIDs, unlike life events, which also take a free-text name: the
+   * server's table stores contacts, so a name typed here would have nowhere to
+   * go.
+   */
+  participants?: string[]
 }
 
 export interface TaskInput {

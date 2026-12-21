@@ -98,6 +98,8 @@
         <PRMActivities
           v-else-if="filter === 'activities'"
           :activities="prm.activities.value"
+          :uid="uid"
+          :contacts="contacts"
           :busy="prm.loading.value"
           @add="prm.addActivity"
           @edit="prm.editActivity"
