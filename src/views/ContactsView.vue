@@ -401,13 +401,11 @@
       />
     </template>
 
-    <footer class="contacts-footer">
-      © 2026
-      <a href="https://linux-nerds.org" target="_blank" rel="noopener noreferrer"
-        >linux-nerds.org</a
-      >
-      · {{ $gettext('Contacts') }} v{{ appVersion }}
-    </footer>
+    <!-- The version and nothing else: it is the first thing anyone needs when
+         reporting that something is broken, and this app has no help panel to
+         hold it. Attribution for the fork this started from lives in the
+         repository, not in the chrome of someone's own installation. -->
+    <footer class="contacts-footer">{{ $gettext('Contacts') }} v{{ appVersion }}</footer>
   </div>
 </template>
 
@@ -1224,15 +1222,6 @@ watch(
   font-size: 0.75rem;
   color: var(--oc-color-text-muted);
   text-align: center;
-}
-
-.contacts-footer a {
-  color: var(--oc-color-text-muted);
-  text-decoration: none;
-}
-
-.contacts-footer a:hover {
-  text-decoration: underline;
 }
 
 /* --- Layout switch --- */
