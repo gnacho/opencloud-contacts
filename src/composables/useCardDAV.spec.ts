@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 // bearer token (it buys the app token). Pulling the real package in would drag
 // the whole web runtime into a unit test.
 vi.mock('@opencloud-eu/web-pkg', () => ({
-  useUserStore: () => ({ user: { id: 'u-1', onPremisesSamAccountName: 'frank' } }),
+  useUserStore: () => ({ user: { id: 'u-1', onPremisesSamAccountName: 'alice' } }),
   useAuthStore: () => ({ accessToken: 'bearer-tok' })
 }))
 
@@ -26,7 +26,7 @@ const BOOKS_XML = `<?xml version="1.0" encoding="utf-8"?>
   <d:response>
     <d:href>/carddav/u-1/</d:href>
     <d:propstat><d:prop>
-      <d:displayname>frank</d:displayname>
+      <d:displayname>alice</d:displayname>
       <d:resourcetype><d:collection/></d:resourcetype>
     </d:prop></d:propstat>
   </d:response>

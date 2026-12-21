@@ -611,7 +611,7 @@ describe('parseAddressBookPropfind', () => {
     const xml = `
       <d:multistatus xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav">
         <d:response>
-          <d:href>/carddav/users/frank/contacts/</d:href>
+          <d:href>/carddav/users/alice/contacts/</d:href>
           <d:propstat>
             <d:prop>
               <d:resourcetype><d:collection/><card:addressbook/></d:resourcetype>
@@ -619,7 +619,7 @@ describe('parseAddressBookPropfind', () => {
           </d:propstat>
         </d:response>
         <d:response>
-          <d:href>/carddav/users/frank/</d:href>
+          <d:href>/carddav/users/alice/</d:href>
           <d:propstat>
             <d:prop>
               <d:resourcetype><d:collection/></d:resourcetype>
@@ -629,7 +629,7 @@ describe('parseAddressBookPropfind', () => {
       </d:multistatus>`
 
     const result = parseAddressBookPropfind(xml)
-    expect(result).toEqual([{ href: '/carddav/users/frank/contacts/' }])
+    expect(result).toEqual([{ href: '/carddav/users/alice/contacts/' }])
   })
 
   it('keeps the display name the server reports', () => {
@@ -686,7 +686,7 @@ describe('parseAddressBookPropfind', () => {
           <d:href>/carddav/u-1/</d:href>
           <d:propstat>
             <d:prop>
-              <d:displayname>frank</d:displayname>
+              <d:displayname>alice</d:displayname>
               <d:resourcetype><d:collection/></d:resourcetype>
             </d:prop>
           </d:propstat>
