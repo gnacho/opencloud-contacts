@@ -2,6 +2,45 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.0] - 2026-12-21
+
+### Fixed
+- Every colour in the app. 346 of them were written against `--oc-color-*`
+  variables, and the stylesheet OpenCloud 9.1.0 serves defines none of those -
+  it defines 45 `--oc-role-*`. A `var()` that resolves to nothing makes the
+  whole declaration invalid, so these were not slightly-off colours, they were
+  absent: muted labels inherited the black of the text beside them, and
+  `border: 1px solid var(...)` drew no border, which is why cards and rows had
+  no edges (#143)
+- Inputs and selects in the contact dialogs and the address book picker
+  followed the desktop's light or dark preference rather than the theme chosen
+  inside OpenCloud, so a dark desktop with a light OpenCloud gave dark fields
+  on a light page. They read the theme now, and the hardcoded greys they were
+  painted with are gone (#143)
+- Success and warning - a finished import, a settled debt, a link that cannot
+  be opened here - are on colours that change with the theme. The theme has no
+  role for either, so they take `tertiary` and `secondary`: the meaning the
+  colour carried is weaker, every one of the nine sits beside text saying the
+  same thing, and before this they were drawn with a variable that did not
+  exist (#145)
+
+### Changed
+- Nothing under `src/` can name a colour variable the theme does not publish,
+  or reach for `prefers-color-scheme`. None of the 1,097 tests noticed every
+  colour in the app changing, so this one reads the sources off disk and
+  reports the file and line (#143)
+- Test fixtures address a fixture account rather than the one this project was
+  originally developed against (#142)
+
+## [0.17.1] - 2026-12-21
+
+### Changed
+- The credit to the project this was forked from is out of the interface, and
+  the README no longer points at that repository for a download whose filename
+  it had wrong. The machinery that came with the fork and never ran here - a
+  CI configuration for a forge this repository is not on, a deploy script for
+  a server layout it does not use - is gone with it (#137, #139)
+
 ## [0.17.0] - 2026-12-21
 
 ### Added
