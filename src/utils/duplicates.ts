@@ -70,6 +70,40 @@ export function mergeContacts(selected: Contact[]): Contact {
   // Addresses: keep all (no reliable dedup key)
   const addresses = selected.flatMap((c) => c.addresses)
 
+  // Properties the parser does not model are kept precisely so that saving a
+  // card cannot erase them from the server. A merge used to erase them through
+  // the back door: only the base's were carried over, and the other cards are
+  // deleted a few lines after this result is written.
+  //
+  // Deduplicated by exact line rather than merged blindly. Two Apple-style
+  // cards for the same person each carry `X-ABShowAs:COMPANY`, which would
+  // otherwise be written twice, and each carries its own `item1.X-ABLabel`,
+  // which survives here the way a single card's already does after a round
+  // trip: kept rather than deleted.
+  const unrecognizedSeen = new Set<string>()
+  const unrecognized: string[] = []
+  for (const c of selected) {
+    for (const line of c.unrecognized ?? []) {
+      if (!unrecognizedSeen.has(line)) {
+        unrecognizedSeen.add(line)
+        unrecognized.push(line)
+      }
+    }
+  }
+
+  // ORG is one value with components, so it is taken as a block from the first
+  // card that carries any part of it. Resolving its three fields apart took the
+  // company from one card and the department from another, and wrote back an
+  // ORG line that said something true of neither: a person working in the
+  // other employer's department, with the third component dropped on the way.
+  //
+  // `orgUnits` alone is not the reason this is a block: a card can carry a
+  // department with no company at all, so the test is "any part of ORG", not
+  // "has an organization".
+  const orgSource = selected.find(
+    (c) => c.organization || c.department || (c.orgUnits?.length ?? 0) > 0
+  )
+
   // Notes hold free-form information a scalar first() silently discarded
   // (issue #5): concatenate the distinct ones instead. Duplicated text is
   // only kept once.
@@ -98,8 +132,10 @@ export function mergeContacts(selected: Contact[]): Contact {
     addresses,
     categories: [...categoriesSet],
     websites: [...websitesSet],
-    organization: first('organization'),
-    department: first('department'),
+    unrecognized: unrecognized.length ? unrecognized : undefined,
+    organization: orgSource?.organization,
+    department: orgSource?.department,
+    orgUnits: orgSource?.orgUnits,
     title: first('title'),
     nickname: first('nickname'),
     note: notes.length ? notes.join('\n\n') : undefined,
