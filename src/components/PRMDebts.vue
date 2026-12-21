@@ -269,7 +269,7 @@ async function remove(debt: PRMDebt) {
 }
 
 .prm-balance-net--in {
-  color: var(--oc-color-swatch-success-default);
+  color: var(--oc-role-tertiary);
 }
 
 .prm-balance-net--out {
@@ -357,7 +357,7 @@ async function remove(debt: PRMDebt) {
 }
 
 .prm-debt-amount--in {
-  color: var(--oc-color-swatch-success-default);
+  color: var(--oc-role-tertiary);
 }
 
 .prm-debt-amount--out {

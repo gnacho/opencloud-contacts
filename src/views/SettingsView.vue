@@ -386,7 +386,7 @@ defineExpose({ draft, dirty, isValidNtfyTopic })
 }
 
 .st-ok {
-  color: var(--oc-color-swatch-success-default);
+  color: var(--oc-role-tertiary);
 }
 
 .settings-card {

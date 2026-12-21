@@ -322,7 +322,7 @@ defineExpose({ qr, scanSentence, phoneSentence })
 .ml-warn {
   margin: 0;
   font-size: var(--oc-font-size-small);
-  color: var(--oc-color-swatch-warning-default);
+  color: var(--oc-role-secondary);
 }
 
 .ml-error {

@@ -141,8 +141,8 @@ function kindLabel(kind: string): string {
 }
 
 .prm-event-dot--activity {
-  border-color: var(--oc-color-swatch-success-default);
-  color: var(--oc-color-swatch-success-default);
+  border-color: var(--oc-role-tertiary);
+  color: var(--oc-role-tertiary);
 }
 
 .prm-event-main {

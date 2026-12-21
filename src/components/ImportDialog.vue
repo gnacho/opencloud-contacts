@@ -110,11 +110,7 @@
 
       <!-- Done state -->
       <div v-if="done" class="import-done">
-        <oc-icon
-          name="checkbox-circle"
-          size="xlarge"
-          color="var(--oc-color-swatch-success-default)"
-        />
+        <oc-icon name="checkbox-circle" size="xlarge" color="var(--oc-role-tertiary)" />
         <p>
           {{
             $gettext('Import completed: %{ok} imported, %{err} errors', {
@@ -322,7 +318,7 @@ async function startImport() {
 }
 
 .import-skipped-summary {
-  color: var(--oc-color-swatch-warning-default);
+  color: var(--oc-role-secondary);
   margin: 0 0 0.25rem;
 }
 
