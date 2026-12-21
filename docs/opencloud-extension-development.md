@@ -47,7 +47,6 @@ opencloud-contacts/
 │       └── csv-importer.ts         # Thunderbird CSV → vCard
 ├── vite.config.ts
 ├── package.json
-├── deploy.sh
 └── docs/
     └── opencloud-extension-development.md  # Diese Datei
 ```
@@ -92,29 +91,24 @@ pnpm build
 # Ausgabe: dist/
 ```
 
-### Deploy-Script
+### Deployment
+
+Ein Tag (`v*`) baut und veröffentlicht `contacts-X.Y.Z.zip` über
+`.github/workflows/ci.yml`. Auf dem Server wird daraus installiert und
+aktualisiert:
 
 ```bash
-./deploy.sh
+ocapps-ext install opencloud-contacts
+ocapps-ext update
+ocapps-ext rollback opencloud-contacts
 ```
 
-Das Script:
-1. Baut die App (`pnpm install && pnpm build`)
-2. Erstellt das Remote-Verzeichnis via SSH
-3. Überträgt `dist/` via rsync (mit `--delete`)
-4. Startet den OpenCloud-Container neu
-
-**Konfiguration in `deploy.sh`:**
-```bash
-REMOTE_USER="root"
-REMOTE_HOST="cloud.linux-nerds.org"
-REMOTE_DIR="/home/dockeruser/opencloud-compose-keycloak"
-APP_NAME="contacts-test"
-```
+Ohne dieses Werkzeug: das Zip entpacken und den Ordner `opencloud-contacts/`
+nach `config/opencloud/apps/` kopieren, dann den Container neu starten.
 
 **App-Pfad auf dem Server:**
 ```
-$REMOTE_DIR/config/opencloud/apps/$APP_NAME/
+<opencloud-compose>/config/opencloud/apps/opencloud-contacts/
 ```
 
 ### Ausgabe-Format
@@ -561,7 +555,7 @@ script-src:
 - [ ] `vite` als explizite devDep eintragen
 - [ ] `vue3-gettext` auf exakte Version `2.3.4` pinnen
 - [ ] `public/manifest.json` nicht anlegen
-- [ ] `deploy.sh` mit korrektem `APP_NAME` und `REMOTE_*` konfigurieren
+- [ ] Release-Workflow: Tag `v*` baut das Zip und prüft, dass er zu `package.json` passt
 - [ ] CardDAV-Auth: App-Token-Flow implementieren (POST `/auth-app/tokens`)
 - [ ] Router-Import: von `@opencloud-eu/web-pkg`, nicht `vue-router`
 - [ ] CSP: kein `unsafe-eval`
