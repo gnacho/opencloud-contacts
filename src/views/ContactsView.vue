@@ -272,6 +272,14 @@
       @confirm="moveSelected"
     >
       <template #content>
+        <!-- Said before the move, not after: the destination book looks like a
+             fresh start, and somebody moving a contact to get away from its
+             history would find out by arriving with it. Only when the CRM is
+             on, because promising notes to a user whose server has no `prm`
+             module is describing a feature they do not have. -->
+        <p v-if="crm.enabled.value" class="move-note">
+          {{ $gettext('Notes, reminders, interactions and the rest of the history move with it.') }}
+        </p>
         <label class="move-label" for="move-target">
           {{ $gettext('Destination address book') }}
         </label>
@@ -854,11 +862,30 @@ async function moveSelected() {
     // that misses would silently skip the contact instead of failing.
     const to = collectionPathOf(toBook)
     const uidByHref = new Map(items.map((i) => [i.href, i.uid]))
+    const historyLeftBehind: string[] = []
     for (const oldHref of movedHrefs.keys()) {
       const uid = uidByHref.get(oldHref)!
-      await moveState({ book: bookFromHref(oldHref), contact: uid }, { book: to, contact: uid })
+      const outcome = await moveState(
+        { book: bookFromHref(oldHref), contact: uid },
+        { book: to, contact: uid }
+      )
+      if (outcome === 'failed') historyLeftBehind.push(oldHref)
     }
 
+    // The card moved and its history did not follow. Worth a notice rather
+    // than a console line only, because the dialog said it would follow and
+    // because it is recoverable: moving the contact back, or moving it across
+    // again once the module answers, puts the two halves together.
+    if (historyLeftBehind.length) {
+      moveNotices.value.push(
+        $ngettext(
+          '1 contact moved, but its notes and history stayed in the old address book. Moving it again should bring them across.',
+          '%{n} contacts moved, but their notes and history stayed in the old address book. Moving them again should bring them across.',
+          historyLeftBehind.length,
+          { n: historyLeftBehind.length }
+        )
+      )
+    }
     if (exists.length) {
       moveNotices.value.push(
         $ngettext(
@@ -1147,6 +1174,12 @@ watch(
 
 .delete-progress {
   margin-top: 1rem;
+}
+
+.move-note {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--oc-color-text-muted);
 }
 
 .move-label {

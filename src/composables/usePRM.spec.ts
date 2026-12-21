@@ -743,45 +743,53 @@ describe('usePRMMove', () => {
   const from = { book: '/carddav/u-1/work/', contact: 'ada' }
   const to = { book: '/carddav/u-1/home/', contact: 'ada' }
 
-  it('re-keys the state and answers with how many rows moved', async () => {
+  it('re-keys the state and says it did', async () => {
     const { impl, calls } = route({ 'contacts/move': { status: 200, body: { moved: 4 } } })
     vi.stubGlobal('fetch', impl)
     const { moveState } = usePRMMove()
 
-    await expect(moveState(from, to)).resolves.toBe(4)
+    await expect(moveState(from, to)).resolves.toBe('moved')
     expect(calls).toEqual(['POST contacts/move'])
   })
 
-  it('answers null when the module is not installed, without saying anything', async () => {
+  it('calls it unavailable when the module is not installed, without saying anything', async () => {
     // Which is the default. The card has already changed address book by the
-    // time this runs, so a 404 here is not a failure of anything.
+    // time this runs, so a 404 here is not a failure of anything, and the
+    // caller must be able to tell it from one: a user with no CRM has no
+    // history to leave behind and should not be warned about losing it.
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.stubGlobal('fetch', route({ 'contacts/move': { status: 404 } }).impl)
     const { moveState } = usePRMMove()
 
-    await expect(moveState(from, to)).resolves.toBeNull()
+    await expect(moveState(from, to)).resolves.toBe('unavailable')
     expect(spy).not.toHaveBeenCalled()
     spy.mockRestore()
   })
 
-  it('logs a real failure instead of swallowing it', async () => {
-    // The contact did move. A note that is missing afterwards should be
-    // findable in the console rather than be a mystery.
+  it('reports a real failure instead of swallowing it, and still logs the cause', async () => {
+    // The contact did move and its history did not. The caller turns this into
+    // a notice; the console keeps the status that explains why.
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.stubGlobal('fetch', route({ 'contacts/move': { status: 500 } }).impl)
     const { moveState } = usePRMMove()
 
-    await expect(moveState(from, to)).resolves.toBeNull()
+    await expect(moveState(from, to)).resolves.toBe('failed')
     expect(spy).toHaveBeenCalled()
     spy.mockRestore()
   })
 
   it('never rejects, so a failure here cannot undo a move that already happened', async () => {
+    // A dead network reads as 'unavailable' rather than 'failed', because the
+    // client maps both to PRMUnavailableError by design - the whole app treats
+    // "no answer" as "no module". It costs a silent miss in one narrow case: a
+    // network that dies between the card moving and this call. Reclassifying
+    // it would mean changing an error taxonomy every CRM screen depends on, to
+    // warn about a window that only opens when the connection breaks mid-move.
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.stubGlobal('fetch', (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch)
     const { moveState } = usePRMMove()
 
-    await expect(moveState(from, to)).resolves.toBeNull()
+    await expect(moveState(from, to)).resolves.toBe('unavailable')
     spy.mockRestore()
   })
 })

@@ -11,7 +11,9 @@ import { flushPromises } from '@vue/test-utils'
 import { mountWithGettext } from '../test-utils/mount'
 import { CardDAVError } from '../utils/carddav-error'
 import { useContactStore } from '../composables/useContactStore'
+import { reportCRMAvailability } from '../composables/useCRM'
 import type { Contact } from '../types/contact'
+import type { MoveStateOutcome } from '../composables/usePRM'
 
 // The view needs the host's router and user/auth stores, and its CardDAV
 // composable talks to the network, so both are replaced. The contact store is
@@ -31,8 +33,9 @@ vi.mock('@opencloud-eu/web-pkg', () => ({
 }))
 
 // The personal-CRM module is optional and absent in a test run; what matters
-// here is that the view tells it a contact changed scope.
-const moveState = vi.fn(() => Promise.resolve(0))
+// here is that the view tells it a contact changed scope. The default answer
+// is the happy one, so the tests that care about a failure say so themselves.
+const moveState = vi.fn(() => Promise.resolve('moved' as MoveStateOutcome))
 vi.mock('../composables/usePRM', () => ({ usePRMMove: () => ({ moveState }) }))
 
 const carddav = vi.hoisted(() => ({ impl: null as unknown as Record<string, unknown> }))
@@ -84,6 +87,11 @@ beforeEach(() => {
   route.value = { query: {} }
   replace.mockClear()
   moveState.mockClear()
+  moveState.mockResolvedValue('moved')
+  // Whether the CRM answered is module-level state shared by every test in the
+  // run, so it is reset rather than inherited: a test that turned it on would
+  // otherwise decide what the next one sees.
+  reportCRMAvailability(false)
 })
 
 const mountView = () => mountWithGettext(ContactsView)
@@ -669,6 +677,52 @@ describe('ContactsView - moving contacts to another address book', () => {
       { book: '/carddav/u-1/work/', contact: 'ada' },
       { book: '/carddav/u-1/home/', contact: 'ada' }
     )
+  })
+
+  it('says the history travels before the move, not after', async () => {
+    // The destination book looks like a fresh start, so somebody moving a
+    // contact to get away from its history would find out by arriving with it.
+    reportCRMAvailability(true)
+    withBooks()
+    const wrapper = await openMove(mountView())
+
+    expect(wrapper.find('.move-note').text()).toContain('move with it')
+  })
+
+  it('promises nothing about history on a server with no CRM module', async () => {
+    // Describing notes and reminders to a user whose server does not keep them
+    // is describing a feature they do not have.
+    reportCRMAvailability(false)
+    withBooks()
+    const wrapper = await openMove(mountView())
+
+    expect(wrapper.find('.move-note').exists()).toBe(false)
+  })
+
+  it('says so when the card moved and its history did not follow', async () => {
+    // The dialog has just promised the history travels. A failure that only
+    // reaches the console turns that promise into a lie the user cannot see.
+    moveState.mockResolvedValue('failed')
+    withBooks([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf` }])
+    const wrapper = await openMove(mountView())
+    await wrapper.find('#move-target').setValue(HOME)
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('stayed in the old address book')
+  })
+
+  it('stays quiet when there was no CRM module to move anything out of', async () => {
+    // Nothing was lost: a server without the module has no history to carry,
+    // and a warning here would be a problem invented for every such user.
+    moveState.mockResolvedValue('unavailable')
+    withBooks([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf` }])
+    const wrapper = await openMove(mountView())
+    await wrapper.find('#move-target').setValue(HOME)
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('stayed in the old address book')
   })
 
   it('does not re-key the state of a card that never moved', async () => {
