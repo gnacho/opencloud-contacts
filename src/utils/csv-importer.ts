@@ -49,7 +49,7 @@ export interface CsvContact {
   extraPhones?: { value: string; type?: string }[]
 }
 
-// Computed once — avoids recreating keys on every imported row. Only the
+// Computed once - avoids recreating keys on every imported row. Only the
 // plain string fields: categories/extraPhones are parsed separately from the
 // JSON extension columns.
 const CONTACT_KEYS = [
@@ -190,7 +190,7 @@ function detectSeparator(headerLine: string): ',' | ';' {
   return semis > commas ? ';' : ','
 }
 
-/** RFC 4180 compliant CSV parser — handles quoted multiline fields */
+/** RFC 4180 compliant CSV parser - handles quoted multiline fields */
 function parseCSV(text: string, separator: ',' | ';'): string[][] {
   const records: string[][] = []
   let fields: string[] = []

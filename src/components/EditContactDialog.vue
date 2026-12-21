@@ -350,7 +350,7 @@ const form = reactive({
 // The dialog is opened for exactly one contact. The detail view behind it is
 // reused when the route points at another contact (browser back/forward), so
 // props.contact can change underneath the open form: the fields would then be
-// saved into the OTHER contact's href. Close instead — the edit no longer
+// saved into the OTHER contact's href. Close instead - the edit no longer
 // matches what is on screen.
 const openedUid = props.contact.uid
 
@@ -407,7 +407,7 @@ async function save() {
   try {
     // Belt-and-suspenders: the uid watcher closes the dialog when the route
     // switches contacts, but if a save was already in flight it must not land
-    // on another contact's href. Silent abort — the dialog is going away.
+    // on another contact's href. Silent abort - the dialog is going away.
     if (props.contact.uid !== openedUid) return
     if (!toSave.href) throw new Error('No CardDAV URL for this contact')
     const vcard = contactToVCard(toSave)

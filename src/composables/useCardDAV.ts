@@ -19,7 +19,7 @@ import { CardDAVError, davFailure, NoAddressBookError } from '../utils/carddav-e
  * Thrown when an update is rejected with 412 Precondition Failed: the stored
  * vCard changed on the server (another client, another tab) after it was
  * loaded. Callers surface this to the user instead of treating it as a
- * generic failure — the remote change must be reloaded, not overwritten.
+ * generic failure - the remote change must be reloaded, not overwritten.
  */
 export class ContactConflictError extends Error {
   constructor(href: string) {
@@ -95,7 +95,7 @@ function addressBookSlug(name: string): string {
   return slug || 'addressbook'
 }
 
-// Lightweight PROPFIND to list all items in a collection — used for delete
+// Lightweight PROPFIND to list all items in a collection - used for delete
 // where we want every href regardless of vCard validity
 const LIST_ITEMS_PROPFIND = `<?xml version="1.0" encoding="utf-8" ?>
 <D:propfind xmlns:D="DAV:">
@@ -108,7 +108,7 @@ const TOKEN_EXPIRY = '1h'
 const TOKEN_EXPIRY_MS = 60 * 60 * 1000 // matches server-side expiry=1h
 const TOKEN_RENEW_MARGIN_MS = 5 * 60 * 1000 // renew early so long batches don't hit expiry
 
-// Tokens from older versions were persisted under this prefix — migrated away on first use.
+// Tokens from older versions were persisted under this prefix - migrated away on first use.
 const LEGACY_TOKEN_KEY_PREFIX = 'oc-contacts-app-token-'
 
 interface StoredToken {
@@ -157,7 +157,7 @@ function migrateLegacyTokens(userId: string, bearerToken: string): void {
       if (token) revokeToken(token, bearerToken)
     }
   } catch {
-    // Storage unavailable or malformed entry — nothing to migrate
+    // Storage unavailable or malformed entry - nothing to migrate
   }
 }
 
@@ -176,7 +176,7 @@ const bookNames = ref<Record<string, string>>({})
 
 let loadEpoch = 0
 
-// In-flight token requests keyed by userId — prevents two concurrent callers
+// In-flight token requests keyed by userId - prevents two concurrent callers
 // from each triggering a separate POST /auth-app/tokens.
 const tokenRequestsInFlight = new Map<string, Promise<string>>()
 
@@ -274,7 +274,7 @@ export function useCardDAV() {
           .map((t) => revokeToken(t.token, bearerToken))
       )
     } catch {
-      // Non-critical — ignore errors during cleanup
+      // Non-critical - ignore errors during cleanup
     }
   }
 
@@ -329,7 +329,7 @@ export function useCardDAV() {
 
   /**
    * Resolve a server-supplied href to a full URL and verify it is same-origin
-   * and within the /carddav/ path. Throws otherwise — prevents a compromised
+   * and within the /carddav/ path. Throws otherwise - prevents a compromised
    * CardDAV server from redirecting Authorization headers to internal endpoints
    * (e.g. /auth-app/tokens) or external hosts.
    */
@@ -463,7 +463,7 @@ export function useCardDAV() {
         allContacts.push(...bookContacts)
       }
 
-      if (epoch !== loadEpoch) return // stale — a newer load has started
+      if (epoch !== loadEpoch) return // stale - a newer load has started
 
       // Kept so the UI can name a book the way the server names it. Without
       // this the only name on hand is the collection path, which a rename does
@@ -481,9 +481,9 @@ export function useCardDAV() {
       contacts.value = deduped
       contactStore.setContacts(deduped)
     } catch (err) {
-      if (epoch !== loadEpoch) return // stale — discard error from superseded load
+      if (epoch !== loadEpoch) return // stale - discard error from superseded load
       // If the cached token was manually revoked on the server, evictTokenOnAuthFailure
-      // already removed it from the cache — retry once to get a fresh token.
+      // already removed it from the cache - retry once to get a fresh token.
       // Read off the status, not out of the message: matching /40[13]/ on an
       // English sentence also matched a 413 and any href with 401 in it.
       const authFailed = err instanceof CardDAVError && (err.status === 401 || err.status === 403)
