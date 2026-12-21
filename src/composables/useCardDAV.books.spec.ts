@@ -9,7 +9,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 // drags the whole web runtime in.
 vi.mock('@opencloud-eu/web-pkg', () => ({
   useAuthStore: () => ({ accessToken: 'bearer-tok' }),
-  useUserStore: () => ({ user: { id: 'u-1', onPremisesSamAccountName: 'frank' } })
+  useUserStore: () => ({ user: { id: 'u-1', onPremisesSamAccountName: 'alice' } })
 }))
 
 const { useCardDAV } = await import('./useCardDAV')
