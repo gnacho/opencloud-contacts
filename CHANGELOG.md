@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.1] - 2026-12-22
+
+### Fixed
+- Merging duplicates dropped the properties the parser keeps so that a save
+  cannot drop them. Everything OpenCloud's own clients write and this app does
+  not model - Apple's `X-ABShowAs`, a label, whatever else is on the card -
+  survived a save, survived a round trip, and was erased by a merge: only the
+  first card's were carried over, and the cards holding the others are deleted
+  from the server moments later. They are now kept from every merged card,
+  deduplicated by exact line so a property both cards carry is not written
+  twice (#151)
+- A merge took the company from one card and the department from another. Two
+  cards for the same person with different employers were written back as one
+  ORG line naming the first employer and the second's department, with any
+  further component dropped - a card that said something true of neither. ORG
+  is one value with components and is now taken whole, from the first card
+  carrying any part of it (#151)
+
+### Changed
+- Four lines in `useCardDAV` that no test was holding down: the two halves of
+  the stale-load guard, the `loading` flag's own version of it, and the token
+  eviction on a move's PUT. A mutation sweep removed each of them in turn and
+  all 1,098 tests passed, which means a refactor could have taken any of them
+  out in silence. They now have a test each (#149)
+
 ## [0.18.0] - 2026-12-21
 
 ### Fixed
@@ -634,7 +659,7 @@ All notable changes to this project will be documented in this file.
 - PHOTO parsing: first valid PHOTO property wins; subsequent PHOTO lines are
   ignored so a stale or broken second PHOTO cannot overwrite a good one
 - PHOTO serialization: write `PHOTO;ENCODING=b;TYPE=…` (vCard 3.0 inline
-  base64) instead of a vCard 4.0 data URI — Radicale/vobject was splitting on
+  base64) instead of a vCard 4.0 data URI - Radicale/vobject was splitting on
   the comma in `data:image/jpeg;base64,…` and dropping the payload
 
 ## [0.3.1] - 2026-04-14
@@ -651,7 +676,7 @@ All notable changes to this project will be documented in this file.
 - Compact horizontal action toolbar (Email, Call, vCard, Edit, Delete)
 - `src/manifest.json` with `id`, `name`, `description`, `version` for proper OpenCloud app registration
 - Dark mode card elevation (color-mix, border, inset highlight, shadow)
-- Outline-style group chips — visible in both light and dark mode
+- Outline-style group chips - visible in both light and dark mode
 
 ### Fixed
 - Redundant name card removed from detail view
