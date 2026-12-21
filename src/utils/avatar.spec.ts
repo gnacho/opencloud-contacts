@@ -93,6 +93,60 @@ describe('the initials of an avatar', () => {
   })
 })
 
+describe('an initial is a character, not a byte of one', () => {
+  // Measured against the old code, which took `word[0]`: `initialsOf('😀 Luis')`
+  // answered a lone high surrogate plus an L, and a lone surrogate draws as a
+  // replacement box. The circle showed tofu next to a letter.
+  it('keeps an emoji whole instead of drawing half of it', () => {
+    expect(initialsOf('😀 Luis')).toBe('😀L')
+    expect(nameInitials('😀 Luis')).toBe('😀L')
+    expect(initialsOf('😀')).toBe('😀')
+  })
+
+  it('does the same for a structured name, where there were two halves to break', () => {
+    // `first[0] + last[0]` broke both ends at once: two lone surrogates.
+    expect(initialsOf('', '😀na', '💡uis')).toBe('😀💡')
+  })
+
+  it('keeps an accent that is written as a separate character', () => {
+    // A decomposed "é" is `e` plus a combining acute, which is what several
+    // address books export. Taking the first code point drops the accent and
+    // answers E, which is a different letter in the languages that use it.
+    //
+    // It comes back decomposed, as it went in: `E` plus the mark, which draws
+    // as É and is not the same string as the single character É. Written out
+    // here rather than normalised away, because the circle only cares what it
+    // looks like and nothing downstream compares these.
+    expect(initialsOf('e\u0301lodie Martin')).toBe('E\u0301M')
+    expect(initialsOf('e\u0301lodie')).toBe('E\u0301L')
+    // What it must not be: the accent silently gone.
+    expect(initialsOf('e\u0301lodie Martin')).not.toBe('EM')
+  })
+
+  it('keeps a flag whole, which its two halves are not', () => {
+    // Each half of a flag is a regional indicator that means nothing alone.
+    expect(initialsOf('🇪🇸paña')).toBe('🇪🇸P')
+  })
+
+  it('fits two characters in a circle drawn for two', () => {
+    // ß uppercases to SS, so cutting before uppercasing answered three
+    // characters: 'ßeta' was 'SSE' and 'ßarbara Smith' would be 'SSS'.
+    expect(initialsOf('ßeta')).toBe('SS')
+    expect(nameInitials('ßeta')).toBe('SS')
+    expect(initialsOf('', 'ßarbara', 'Smith')).toBe('SS')
+    expect(initialsOf('', 'ßarbara')).toBe('SS')
+  })
+
+  it('still reads an ordinary name the way it always did', () => {
+    // The file exists because three copies disagreed about this one; a fix for
+    // emoji that changes it would be a worse bug than the one it fixes.
+    expect(initialsOf('Ada Lovelace')).toBe('AL')
+    expect(initialsOf('Ada Lovelace', 'Ada', 'Lovelace')).toBe('AL')
+    expect(initialsOf('Ada')).toBe('AD')
+    expect(initialsOf('李雷')).toBe('李雷')
+  })
+})
+
 describe('the CRM pages draw avatars from a bare name', () => {
   it('gives the same name the same colour, as a hex colour', () => {
     expect(avatarColor('Ana Ruiz')).toBe(avatarColor('Ana Ruiz'))
