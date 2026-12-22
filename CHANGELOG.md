@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.18] - 2026-12-22
+
+### Fixed
+- Editing a contact no longer deletes its addresses that consist of a post
+  office box or a flat number. The save kept an address only if it had a
+  street, a city, a postal code, a country or a region, and this dialog shows
+  no address fields at all, so changing a phone number erased addresses the
+  user could not see and was never warned about (#218)
+- An address with only a post office box, a unit or a region is now shown in
+  the contact's details instead of appearing as an empty row (#218)
+- Exporting to CSV no longer drops the post office box, the unit, and every
+  address past the first home and the first work one. They travel in an
+  extension column, as the categories and the extra phone numbers already did,
+  and importing the file back restores them (#220)
+
 ## [0.18.17] - 2026-12-22
 
 ### Fixed
