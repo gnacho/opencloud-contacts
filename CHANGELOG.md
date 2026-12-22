@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.5] - 2026-12-22
+
+### Fixed
+- The type dropdown no longer goes blank when editing a phone, email or address
+  whose type was written in lower case. `TEL;type=cell:` is what plenty of
+  clients write, and the parser upper-cased property names but not parameter
+  values, so the type did not match any of the options the dialog offers and the
+  dialog reported no type at all for an entry that had one. Only the type is
+  normalised: parameters the app does not model still go back out exactly as
+  they came in (#167)
+
 ## [0.18.4] - 2026-12-22
 
 ### Fixed
