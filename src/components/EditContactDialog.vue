@@ -303,6 +303,7 @@ import { useCardDAV } from '../composables/useCardDAV'
 import { useContactStore } from '../composables/useContactStore'
 import { contactToVCard, withoutPhotos } from '../utils/vcard-builder'
 import { cardDAVMessage } from '../utils/carddav-error'
+import { addressHasContent } from '../utils/contact-address'
 import type { Contact, ContactEmail, ContactPhone, ContactAddress } from '../types/contact'
 import AvatarUpload from './AvatarUpload.vue'
 
@@ -386,9 +387,10 @@ async function save() {
     title: form.title.trim() || undefined,
     emails: form.emails.filter((e) => e.value.trim()),
     phones: form.phones.filter((p) => p.value.trim()),
-    addresses: form.addresses.filter(
-      (a) => a.street || a.city || a.postalCode || a.country || a.region
-    ),
+    // Every component, not the five this used to list: a post office box or a
+    // flat number is an address, and the editor shows no address fields at
+    // all, so dropping them here deleted data the user never saw (#218).
+    addresses: form.addresses.filter(addressHasContent),
     birthday: form.birthday || undefined,
     websites: form.websites.map((u) => u.trim()).filter(Boolean) || undefined,
     categories: form.categories.map((c) => c.trim()).filter(Boolean) || undefined,

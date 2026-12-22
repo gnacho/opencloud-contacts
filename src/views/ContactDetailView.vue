@@ -175,7 +175,14 @@
                     <span class="detail-row-label">{{ phoneLabel(phone.type) }}</span>
                     <span class="detail-row-value">{{ phone.value }}</span>
                   </component>
-                  <div v-for="(addr, i) in contact.addresses" :key="`a${i}`" class="detail-row">
+                  <!-- An address with nothing in it is an `ADR;TYPE=HOME:;;;;;;`
+                       some other client wrote: printing its type label next to
+                       an empty value says less than not printing it (#218). -->
+                  <div
+                    v-for="(addr, i) in contact.addresses.filter(addressHasContent)"
+                    :key="`a${i}`"
+                    class="detail-row"
+                  >
                     <span class="detail-row-label">{{ addr.type || $gettext('Address') }}</span>
                     <span class="detail-row-value">{{ formatAddress(addr) }}</span>
                   </div>
@@ -261,7 +268,8 @@ import ContactListPane from '../components/ContactListPane.vue'
 import { useCRM } from '../composables/useCRM'
 import { useRecentContacts } from '../composables/useRecentContacts'
 import PRMPanel from '../components/PRMPanel.vue'
-import type { Contact, ContactAddress } from '../types/contact'
+import { addressHasContent, formatAddress } from '../utils/contact-address'
+import type { Contact } from '../types/contact'
 import { APP_ID } from '../config'
 
 const { $gettext } = useGettext()
@@ -363,12 +371,6 @@ const hasDetails = computed(() => {
   if (!c) return false
   return !!(c.emails.length || c.phones.length || c.addresses.length || c.birthday || c.note)
 })
-
-function formatAddress(addr: ContactAddress): string {
-  return [addr.street, [addr.postalCode, addr.city].filter(Boolean).join(' '), addr.country]
-    .filter(Boolean)
-    .join(', ')
-}
 
 // A KIND:group card is a container of members, not a person: it gets its own
 // card here (members as links, no person fields, no person editor).
