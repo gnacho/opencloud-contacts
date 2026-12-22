@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.15] - 2026-12-22
+
+### Fixed
+- Renaming an address book no longer reports a refusal as a rename that worked.
+  A failed PROPPATCH comes back as 207 Multi-Status with the real status inside,
+  which the app trusted as success: the rename field closed, the list reloaded
+  and the old name came back with no message at all (#203)
+
 ## [0.18.14] - 2026-12-22
 
 ### Fixed
