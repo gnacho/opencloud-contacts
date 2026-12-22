@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import { mountWithGettext } from '../test-utils/mount'
 import type { Contact } from '../types/contact'
 import { version as appVersion } from '../../package.json'
@@ -41,6 +42,14 @@ const replace = vi.fn((to: { query: Record<string, string> }) => {
   route.value = { query: to.query }
 })
 
+/**
+ * The bulk-group test needs to choose what the server answered, so the stub is
+ * swappable per test instead of always resolving to an empty list.
+ */
+const updateContactsBatch = vi.fn((items: { href: string }[]) =>
+  Promise.resolve(items.map((i) => ({ href: i.href })))
+) as unknown as ReturnType<typeof vi.fn>
+
 vi.mock('../composables/useCardDAV', async () => {
   // Real refs, not `{ value: false }`: the template unwraps a ref and reads a
   // plain object as truthy, so a hand-rolled stand-in leaves the view stuck on
@@ -51,7 +60,7 @@ vi.mock('../composables/useCardDAV', async () => {
       loading: ref(false),
       error: ref(null),
       loadContacts,
-      updateContactsBatch: vi.fn(() => Promise.resolve([])),
+      updateContactsBatch,
       deleteAllContacts: vi.fn(),
       discardAppTokens: vi.fn(),
       // The view renders an address-book picker from these, so they have to be
@@ -254,5 +263,75 @@ describe('ContactsView from another page', () => {
     for (const label of ['Export contacts', 'Import contacts', 'Manage address books']) {
       expect(menu.find(`[aria-label="${label}"]`).exists(), label).toBe(true)
     }
+  })
+})
+
+describe('ContactsView bulk group', () => {
+  it('drops the old ETag when the server gave no new one, rather than keeping it', async () => {
+    // The stale validator no longer identifies the card the server now holds,
+    // so keeping it - as `?? u.etag` did - makes the user's next edit of that
+    // contact fail with 412 and be reported as a conflict with their own
+    // previous action (#171). The composable answers with a usable ETag or with
+    // nothing, and nothing has to stay nothing.
+    const { useContactStore } = await import('../composables/useContactStore')
+    const store = useContactStore()
+    store.setContacts([
+      {
+        uid: 'u-1',
+        displayName: 'Ada Lovelace',
+        href: '/carddav/u-1/b1/a.vcf',
+        etag: '"stale"',
+        emails: [],
+        phones: [],
+        addresses: [],
+        websites: []
+      } as unknown as Contact
+    ])
+    updateContactsBatch.mockResolvedValueOnce([{ href: '/carddav/u-1/b1/a.vcf' }])
+
+    const ContactsView = (await import('./ContactsView.vue')).default
+    const wrapper = mountWithGettext(ContactsView)
+    const input = wrapper.find('.bulk-group-input')
+    expect(input.exists()).toBe(true)
+    await input.setValue('Friends')
+    const button = wrapper
+      .findAll('button')
+      .find((b) => b.attributes('aria-label') === 'Set group for contacts without group')
+    expect(button).toBeDefined()
+    await button!.trigger('click')
+    await flushPromises()
+
+    const saved = store.contacts.value.find((c) => c.uid === 'u-1')!
+    expect(saved.categories).toEqual(['Friends'])
+    expect(saved.etag).toBeUndefined()
+  })
+
+  it('keeps the fresh ETag the server did give', async () => {
+    const { useContactStore } = await import('../composables/useContactStore')
+    const store = useContactStore()
+    store.setContacts([
+      {
+        uid: 'u-1',
+        displayName: 'Ada Lovelace',
+        href: '/carddav/u-1/b1/a.vcf',
+        etag: '"stale"',
+        emails: [],
+        phones: [],
+        addresses: [],
+        websites: []
+      } as unknown as Contact
+    ])
+    updateContactsBatch.mockResolvedValueOnce([{ href: '/carddav/u-1/b1/a.vcf', etag: '"fresh"' }])
+
+    const ContactsView = (await import('./ContactsView.vue')).default
+    const wrapper = mountWithGettext(ContactsView)
+    await wrapper.find('.bulk-group-input').setValue('Friends')
+    await wrapper
+      .findAll('button')
+      .find((b) => b.attributes('aria-label') === 'Set group for contacts without group')!
+      .trigger('click')
+    await flushPromises()
+
+    expect(store.contacts.value.find((c) => c.uid === 'u-1')!.etag).toBe('"fresh"')
   })
 })

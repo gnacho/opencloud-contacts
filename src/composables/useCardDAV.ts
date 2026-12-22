@@ -1,6 +1,11 @@
 import { ref, readonly } from 'vue'
 import { useAuthStore, useUserStore } from '@opencloud-eu/web-pkg'
-import { parseVCard, parseCardDAVReport, parseAddressBookPropfind } from '../utils/vcard-parser'
+import {
+  parseVCard,
+  parseCardDAVReport,
+  parseAddressBookPropfind,
+  decodeXmlEntities
+} from '../utils/vcard-parser'
 import { collectionPathOf } from '../utils/prm-client'
 import { labelFromPath } from '../utils/book-label'
 import { dedupeContacts } from '../utils/contact-dedup'
@@ -97,6 +102,28 @@ function addressBookSlug(name: string): string {
 
 // Lightweight PROPFIND to list all items in a collection - used for delete
 // where we want every href regardless of vCard validity
+const ETAG_PROPFIND = `<?xml version="1.0" encoding="utf-8" ?>
+<D:propfind xmlns:D="DAV:">
+  <D:prop><D:getetag/></D:prop>
+</D:propfind>`
+
+/**
+ * The ETag of a reply, when it can serve as an `If-Match` precondition, or
+ * `undefined` when it cannot.
+ *
+ * A weak validator is refused rather than passed on. RFC 9110 §13.1.1: "An
+ * origin server MUST use the strong comparison function when comparing entity
+ * tags for If-Match", and §8.8.3.2 defines that comparison as equivalent only
+ * when "both are not weak" - so `If-Match: W/"x"` cannot match anything and the
+ * server must answer 412. Sending one back would read to the user as a conflict
+ * with no way out of it (#171).
+ */
+function usableETag(raw: string | null | undefined): string | undefined {
+  const value = raw?.trim()
+  if (!value || /^W\//i.test(value)) return undefined
+  return value
+}
+
 const LIST_ITEMS_PROPFIND = `<?xml version="1.0" encoding="utf-8" ?>
 <D:propfind xmlns:D="DAV:">
   <D:prop><D:resourcetype/></D:prop>
@@ -560,7 +587,8 @@ export function useCardDAV() {
       while (queue.length > 0) {
         const url = queue.shift()!
         await deleteContact(url, appToken)
-        onProgress?.(++done, total)
+        done++
+        onProgress?.(done, total)
       }
     })
     await Promise.all(workers)
@@ -632,7 +660,17 @@ export function useCardDAV() {
         } catch (err) {
           results[index] = { uid, href: url, error: err }
         }
-        onProgress?.(++completed, items.length)
+        // Incremented before the call, not inside it as `onProgress?.(++completed)`:
+        // an optional call that short-circuits never evaluates its arguments,
+        // so with no callback the counter stayed at 0. That was a real defect
+        // in deleteAllContacts, which returns its counter and so reported
+        // nothing deleted after deleting everything (#171). Here the counter
+        // only feeds the callback, so no test can tell the two forms apart -
+        // measured: reverting these four leaves the suite green. They are
+        // written this way so the next function that returns one of them does
+        // not inherit the trap.
+        completed++
+        onProgress?.(completed, items.length)
       }
     })
     await Promise.all(workers)
@@ -673,16 +711,54 @@ export function useCardDAV() {
             evictTokenOnAuthFailure(response.status)
             throw davFailure('PUT', response)
           } else {
-            results[index] = { href, etag: response.headers.get('ETag') ?? undefined }
+            results[index] = {
+              href,
+              etag:
+                usableETag(response.headers.get('ETag')) ?? (await fetchStoredETag(href, appToken))
+            }
           }
         } catch (err) {
           results[index] = { href, error: err }
         }
-        onProgress?.(++completed, items.length)
+        completed++
+        onProgress?.(completed, items.length)
       }
     })
     await Promise.all(workers)
     return results
+  }
+
+  /**
+   * The ETag the server has for a card, asked for directly.
+   *
+   * Used when a write reply carries no usable validator: RFC 6352 §6.3.2.1 has
+   * the server send one on a PUT only when the stored card is byte-for-byte
+   * what the client sent, and tells the client to fetch it otherwise. Without
+   * this the store kept `undefined`, and from the next save on no `If-Match`
+   * went out at all - conflict detection off, silently (#171).
+   *
+   * A failure here is not an error for the caller: the write already succeeded,
+   * and the worst case is the same unprotected state as before.
+   */
+  async function fetchStoredETag(href: string, appToken: string): Promise<string | undefined> {
+    try {
+      const response = await fetch(href, {
+        method: 'PROPFIND',
+        // Depth 0 is the resource itself. No test can tell it from Depth 1 here
+        // and none tries: RFC 4918 §9.1 has PROPFIND answer for "the resource
+        // identified by the Request-URI, if the resource does not have any
+        // internal members", and a card has none - the two depths are the same
+        // request for it. It says what is meant all the same.
+        headers: cardDAVHeaders(appToken, { Depth: '0' }),
+        body: ETAG_PROPFIND
+      })
+      if (!response.ok) return undefined
+      const xml = await response.text()
+      const match = /<[^:>]*:?getetag[^>]*>([\s\S]*?)<\/[^:>]*:?getetag>/i.exec(xml)
+      return usableETag(match ? decodeXmlEntities(match[1]) : undefined)
+    } catch {
+      return undefined
+    }
   }
 
   /** Update an existing contact (PUT with its known href).
@@ -710,7 +786,11 @@ export function useCardDAV() {
       evictTokenOnAuthFailure(response.status)
       throw davFailure('PUT', response)
     }
-    return response.headers.get('ETag') ?? undefined
+    // Either a validator the next save can condition on, or nothing. Never the
+    // `etag` this call came in with: the card has just changed, so that one
+    // would make the next save fail with 412 - a conflict with the user's own
+    // previous action (#171).
+    return usableETag(response.headers.get('ETag')) ?? (await fetchStoredETag(href, appToken))
   }
 
   /** Delete a single contact by its CardDAV href (conditional when the ETag is known) */
@@ -806,7 +886,8 @@ export function useCardDAV() {
             results[index] = { href, error: err }
           }
         }
-        onProgress?.(++completed, items.length)
+        completed++
+        onProgress?.(completed, items.length)
       }
     })
     await Promise.all(workers)
@@ -871,7 +952,8 @@ export function useCardDAV() {
       while (queue.length > 0) {
         const { href, uid, vcard, etag, index } = queue.shift()!
         results[index] = await moveOne(href, uid, vcard, etag, toBookUrl, appToken)
-        onProgress?.(++completed, items.length)
+        completed++
+        onProgress?.(completed, items.length)
       }
     })
     await Promise.all(workers)
