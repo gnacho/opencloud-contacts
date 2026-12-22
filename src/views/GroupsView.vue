@@ -36,13 +36,14 @@
           <span class="groups-faces" aria-hidden="true">
             <span
               v-for="m in card.members.slice(0, 7)"
-              :key="m.uid"
+              :key="m.key"
               class="groups-face"
-              :style="{ backgroundColor: avatarColor(m.displayName) }"
-              >{{ contactInitials(m) }}</span
+              :class="{ 'groups-face-unknown': !m.contact }"
+              :style="{ backgroundColor: avatarColor(m.name) }"
+              >{{ m.contact ? contactInitials(m.contact) : '?' }}</span
             >
           </span>
-          <span class="groups-names">{{ card.members.map((m) => m.displayName).join(', ') }}</span>
+          <span class="groups-names">{{ card.members.map((m) => m.name).join(', ') }}</span>
           <span v-if="card.isCard" class="groups-kind">{{ $gettext('Group card') }}</span>
         </button>
       </div>
@@ -71,15 +72,32 @@ import { APP_ID } from '../config'
 
 useGettext()
 const router = useRouter()
-const { contacts, people, groups, knownGroups, resolveMember } = useContactStore()
+const { contacts, people, groups, knownGroups, resolveMember, memberUid } = useContactStore()
 const { loadContacts } = useCardDAV()
 
 const loading = ref(false)
 
+/**
+ * One member of a group, resolved or not. A member can name a contact in a
+ * book this page has not loaded, or one that has been deleted, and this page
+ * used to drop those: it filtered the unresolved ones out and then printed
+ * `members.length` as the number of people, so a card with four members read
+ * "1 person" with nothing saying where the others went. Every other place that
+ * lists members shows the bare uid instead, on purpose (#223).
+ */
+interface GroupMember {
+  /** Unique within the card: the contact's uid, or the raw MEMBER value. */
+  key: string
+  /** The member's name, or the bare uid when there is no card to name it. */
+  name: string
+  /** The card it names, when the book has one. */
+  contact?: Contact
+}
+
 interface GroupCard {
   key: string
   name: string
-  members: Contact[]
+  members: GroupMember[]
   isCard: boolean
   uid?: string
 }
@@ -92,13 +110,19 @@ const cards = computed<GroupCard[]>(() => {
     members: people.value
       .filter((c) => c.categories?.some((g) => g.trim() === name))
       .sort((a, b) => a.displayName.localeCompare(b.displayName))
+      .map((c) => ({ key: c.uid, name: c.displayName, contact: c }))
   }))
   const byCard = groups.value.map((g) => ({
     key: `g:${g.uid}`,
     name: g.displayName,
     isCard: true,
     uid: g.uid,
-    members: (g.members ?? []).map((m) => resolveMember(m)).filter((c): c is Contact => !!c)
+    members: (g.members ?? []).map((m) => {
+      const contact = resolveMember(m)
+      return contact
+        ? { key: contact.uid, name: contact.displayName, contact }
+        : { key: m, name: memberUid(m) }
+    })
   }))
   return [...byCategory, ...byCard].sort((a, b) => a.name.localeCompare(b.name))
 })
@@ -217,5 +241,12 @@ onMounted(async () => {
   color: #fff;
   font-size: 0.65rem;
   font-weight: 700;
+}
+
+/* A member with no card in the book: present and counted, but there is no
+   name to take initials from, so it reads as a gap rather than a person. */
+.groups-face-unknown {
+  background-color: var(--oc-role-surface-container-high) !important;
+  color: var(--oc-role-on-surface-variant);
 }
 </style>
