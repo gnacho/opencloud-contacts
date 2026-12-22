@@ -2,9 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.18.2] - 2026-12-22
 
 ### Fixed
+- A birthday whose year is unknown was lost on CSV export. The app stores and
+  shows one - `--MMDD` is what its own vCard builder writes and its parser
+  reads back - but the exporter only accepted a full eight-digit date, so all
+  three birthday columns went out empty and the date came back as nothing. A
+  CSV export is a backup or a move to another address book, so this was a loss
+  on the way out. Both ends take it now: an empty year beside a filled month
+  and day, which is the shape the three columns already allowed. A year that
+  is present but malformed still yields no date at all, because a wrong row is
+  not the same as an unknown year (#155)
+- Dates that cannot exist are no longer imported. The check was "day between 1
+  and 31" with no regard for the month, so a CSV claiming the 31st of February
+  produced `BDAY:20250231`. Leap years are handled, and a yearless 29th of
+  February is kept: somebody born on one has that birthday every year, and a
+  row naming no year cannot be told it was not a leap one (#155)
 - Moving a contact while the connection drops no longer claims its history
   travelled with it. A dead network and a module that is not installed arrived
   as the same error, which is the right reading for a panel that has to decide
@@ -12,6 +26,16 @@ All notable changes to this project will be documented in this file.
   history followed the card: a request that never left says nothing about there
   being history to carry. Every panel keeps hiding itself on either, as before
   (#135)
+
+### Changed
+- Ten lines in the CSV importer that no test was holding down, two of them the
+  guards that stop a crafted cell from adding a property to the card: the
+  phone `TYPE` sanitiser and the CR/LF escaping. Both could be deleted with
+  the suite staying green, and a CSV field is allowed to span lines when
+  quoted, so the input really can carry a newline. Also the separator tie, the
+  unclosed-quote error, the column-name trimming, the type filter on the
+  categories column and the 75-octet fold. No behaviour change: they have a
+  test each now (#156)
 
 ## [0.18.1] - 2026-12-22
 
