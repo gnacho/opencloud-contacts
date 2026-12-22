@@ -34,8 +34,22 @@ export function useContactStore() {
     return member.replace(/^urn:uuid:/i, '')
   }
 
-  /** Resolve a MEMBER value to the loaded contact it names, if any. */
+  /**
+   * Resolve a MEMBER value to the loaded contact it names, if any.
+   *
+   * RFC 6350 §6.6.5 makes the value a URI and gives `mailto:` as one of its own
+   * examples, next to `urn:uuid:`. Such a member used to resolve to nothing
+   * even with the contact sitting in the book under that exact address, so it
+   * showed as a URI instead of a name (#223).
+   */
   function resolveMember(member: string): Contact | undefined {
+    const mail = member
+      .match(/^mailto:(.+)$/i)?.[1]
+      ?.trim()
+      .toLowerCase()
+    if (mail) {
+      return contacts.value.find((c) => c.emails.some((e) => e.value.trim().toLowerCase() === mail))
+    }
     return findByUid(memberUid(member))
   }
 
