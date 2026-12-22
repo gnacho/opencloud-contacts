@@ -227,7 +227,14 @@ describe('usePRM', () => {
     expect(extra.calls).toEqual([])
   })
 
-  it('sends the completion timestamp when a task is ticked, and clears it when unticked', async () => {
+  /**
+   * This asserted `completed_at` and passed for as long as the bug lived: the
+   * expectation came from this client's own belief about the endpoint, and the
+   * endpoint reads `completed` (#233). A body assertion is only worth what the
+   * expectation is worth, and this one agreed with the caller instead of with
+   * the server, which answered 200 and stored nothing.
+   */
+  it('tells the server a task is done with the field the server reads', async () => {
     const { impl } = route(loaded)
     vi.stubGlobal('fetch', impl)
     const prm = usePRM()
@@ -255,7 +262,8 @@ describe('usePRM', () => {
       created_at: 0,
       updated_at: 0
     })
-    expect(JSON.parse(bodies[0]).completed_at).toBeGreaterThan(0)
+    expect(JSON.parse(bodies[0]).completed).toBe(true)
+    expect(JSON.parse(bodies[0])).not.toHaveProperty('completed_at')
 
     await prm.toggleTask({
       id: 4,
@@ -267,7 +275,7 @@ describe('usePRM', () => {
       created_at: 0,
       updated_at: 0
     })
-    expect(JSON.parse(bodies[1]).completed_at).toBeNull()
+    expect(JSON.parse(bodies[1]).completed).toBe(false)
   })
 })
 

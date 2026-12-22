@@ -193,6 +193,7 @@ function submit() {
     amount = parsed
   }
 
+  const current = props.gifts.find((g) => g.id === editingId.value)
   const input: GiftInput = {
     name,
     occasion: form.occasion.trim(),
@@ -200,7 +201,9 @@ function submit() {
     amount,
     // The currency only travels with an amount: alone, the backend clears it,
     // so sending it would be a field that silently disappears.
-    currency: amount === null ? '' : currency
+    currency: amount === null ? '' : currency,
+    // Same reasoning, for a field this form does not show at all (#234).
+    ...(current ? { note: current.note ?? '' } : {})
   }
   if (editingId.value !== null) emit('edit', editingId.value, input)
   else emit('add', input)

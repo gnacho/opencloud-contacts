@@ -164,6 +164,25 @@ describe('HomeView - a write that does not go through (issue #227)', () => {
     expect(write).toHaveBeenCalledTimes(1)
   })
 
+  it('completes a task with the field the server reads, not the one it returns', async () => {
+    // `completed_at` is what a task comes back with; `completed` is what the
+    // endpoint takes. Sending the first was answered 200 and discarded, so the
+    // task stayed open (#233).
+    const wrapper = await mountPage()
+    write.mockResolvedValueOnce(undefined)
+
+    await action(wrapper, 'Complete').trigger('click')
+    await flushPromises()
+
+    const api = { updateTask: vi.fn() }
+    await (write.mock.calls[0][0] as (a: typeof api) => unknown)(api)
+    expect(api.updateTask).toHaveBeenCalledWith(
+      expect.any(Number),
+      expect.objectContaining({ completed: true })
+    )
+    expect(api.updateTask.mock.calls[0][1]).not.toHaveProperty('completed_at')
+  })
+
   it('still says the features are off when the module really is', async () => {
     // The message keeps its owner: this is what it looks like once the reads
     // have answered.

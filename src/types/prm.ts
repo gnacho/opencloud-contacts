@@ -206,7 +206,17 @@ export interface TaskInput {
   title: string
   description?: string
   due_at?: number | null
-  completed_at?: number | null
+  /**
+   * Done or not, as a boolean, which is the one field in this API whose input
+   * is not named like the output (#233): a task comes back with `completed_at`
+   * and is written with `completed`. The server owns the clock, and keeps the
+   * original date when a task that was already done is saved again.
+   *
+   * Sending `completed_at` instead was answered `200` and discarded, because
+   * the backend ignores fields it does not know: ticking a task off did
+   * nothing at all.
+   */
+  completed?: boolean
 }
 
 /**

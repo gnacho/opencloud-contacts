@@ -225,11 +225,16 @@ function submit() {
     return
   }
 
+  // Settled or not is the checkbox's business, not this form's, but the
+  // endpoint replaces the row: omitting it reopened a debt that had been paid
+  // and erased the day it was paid with it (#234).
+  const current = props.debts.find((d) => d.id === editingId.value)
   const input: DebtInput = {
     direction: form.direction,
     amount,
     currency,
-    reason: form.reason.trim()
+    reason: form.reason.trim(),
+    ...(current ? { status: current.status } : {})
   }
   if (editingId.value !== null) emit('edit', editingId.value, input)
   else emit('add', input)

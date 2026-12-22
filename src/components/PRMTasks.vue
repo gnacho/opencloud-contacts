@@ -153,7 +153,20 @@ function cancel() {
 function submit() {
   const title = form.title.trim()
   if (!title) return
-  const input: TaskInput = { title, due_at: dateInputToUnix(form.due) }
+  // The endpoint replaces the row, so an edit has to carry the fields this
+  // form does not show. Leaving them out emptied a description written
+  // elsewhere, and would have reopened a task that was already done (#234).
+  const current = props.tasks.find((t) => t.id === editingId.value)
+  const input: TaskInput = {
+    title,
+    due_at: dateInputToUnix(form.due),
+    // Spread rather than always sent: a new task has no record to preserve,
+    // and a create that mentions fields the form does not manage is a second
+    // contract to keep in step for no gain.
+    ...(current
+      ? { description: current.description ?? '', completed: current.completed_at != null }
+      : {})
+  }
   if (editingId.value !== null) {
     emit('edit', editingId.value, input)
   } else {

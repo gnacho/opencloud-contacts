@@ -250,12 +250,17 @@ function submit() {
     return
   }
 
+  // This form has no field for the note, and the endpoint replaces the row:
+  // editing a breed used to delete whatever had been written about the
+  // animal somewhere else (#234).
+  const current = props.pets.find((p) => p.id === editingId.value)
   const input: PetInput = {
     name,
     species: form.species,
     breed: form.breed.trim(),
     born,
-    died
+    died,
+    ...(current ? { note: current.note ?? '' } : {})
   }
   if (editingId.value !== null) emit('edit', editingId.value, input)
   else emit('add', input)
