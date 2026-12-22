@@ -108,15 +108,31 @@
         </div>
       </div>
 
-      <!-- Done state -->
+      <!-- Done state. "Finished" and "worked" are not the same thing: a run
+           that never got off the ground - no address book, no token - lists its
+           reason just above, and a tick under that has the dialog contradicting
+           itself on one screen (#177). -->
       <div v-if="done" class="import-done">
-        <oc-icon name="checkbox-circle" size="xlarge" color="var(--oc-role-tertiary)" />
+        <oc-icon
+          v-if="importedCount"
+          name="checkbox-circle"
+          size="xlarge"
+          color="var(--oc-role-tertiary)"
+        />
+        <!-- No icon on the failure side. Every icon this app renders is a name
+             it has used before and seen work; `oc-icon` resolves names inside
+             the federated web-pkg, which is not installed here, so a name
+             picked for this one case could not be verified and an unknown name
+             renders as an empty hole. The text and the error list above say
+             it. -->
         <p>
           {{
-            $gettext('Import completed: %{ok} imported, %{err} errors', {
-              ok: Math.max(0, doneCount - errors.length),
-              err: errors.length
-            })
+            importedCount
+              ? $gettext('Import completed: %{ok} imported, %{err} errors', {
+                  ok: importedCount,
+                  err: errors.length
+                })
+              : $gettext('Nothing was imported. %{err} errors', { err: errors.length })
           }}
         </p>
         <p v-if="skippedCount">
@@ -153,6 +169,16 @@ const parsed = ref<Parsed | null>(null)
 const importing = ref(false)
 const done = ref(false)
 const doneCount = ref(0)
+/**
+ * How many contacts the server took, counted from its own answer.
+ *
+ * Not `doneCount - errors.length`: that subtracts two numbers which do not
+ * always describe the same run - a failure before the first request adds an
+ * error without adding progress, and the `Math.max(0, …)` this replaces was
+ * there to hide the negative that came out of it. The results carry the answer
+ * item by item, so nothing has to be inferred (#177).
+ */
+const importedCount = ref(0)
 const errors = ref<string[]>([])
 const defaultGroup = ref('')
 const destination = ref<string>(defaultBook.value?.href ?? '')
@@ -253,6 +279,11 @@ async function startImport() {
   importing.value = true
   done.value = false
   doneCount.value = 0
+  // Reset for symmetry with the other two, not because a stale value can be
+  // observed: the confirm button is disabled once `done` is set and there is no
+  // way back to the picker from the done state, so this function runs at most
+  // once per mount - measured, dropping this line leaves the whole suite green.
+  importedCount.value = 0
   errors.value = []
 
   const bookUrl = destination.value || undefined
@@ -266,6 +297,7 @@ async function startImport() {
         csvContactToVCard(csvContact, group, $gettext)
       )
       const results = await putContactsBatch(items, (done) => (doneCount.value = done), bookUrl)
+      importedCount.value = results.filter((r) => !r.error).length
       for (let i = 0; i < results.length; i++) {
         if (results[i].error) {
           errors.value.push(
@@ -278,6 +310,7 @@ async function startImport() {
       // parsed card through the shared builder, so the stored format is uniform.
       const items = parsed.value.contacts.map((c) => ({ uid: c.uid, vcard: contactToVCard(c) }))
       const results = await putContactsBatch(items, (done) => (doneCount.value = done), bookUrl)
+      importedCount.value = results.filter((r) => !r.error).length
       for (let i = 0; i < results.length; i++) {
         if (results[i].error) {
           errors.value.push(

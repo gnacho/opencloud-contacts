@@ -671,6 +671,7 @@
     "this contact": "este contacto",
     "today": "hoy",
     "tomorrow": "mañana",
-    "… and %{n} more": "… y %{n} más"
+    "… and %{n} more": "… y %{n} más",
+    "Nothing was imported. %{err} errors": "No se importó nada. %{err} errores"
   }
 }
