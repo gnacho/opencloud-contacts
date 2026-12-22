@@ -35,6 +35,16 @@ const NGETTEXT = new RegExp(
   'g'
 )
 
+// $ngettext('one', 'many', count, { n: shown }) - the number that picks the
+// form and the number that gets interpolated, which are two different arguments
+// carrying what is almost always the same expression. Nothing makes them agree:
+// a call with the wrong one in either place type-checks and renders, and says
+// "3 contacts" over a singular form or "1 contact" when five failed.
+const NGETTEXT_COUNTS = new RegExp(
+  String.raw`\$ngettext\(\s*(?:${STRING_LITERAL})\s*,\s*(?:${STRING_LITERAL})\s*,\s*([^,]+?)\s*,\s*\{\s*n:\s*([^,}]+?)\s*\}`,
+  'g'
+)
+
 /** The msgid captured at `groupOffset`: exactly one of the three quote groups
  *  (single, double, backtick) is set, and its backslash escapes are undone. */
 function literal(match: RegExpMatchArray, groupOffset: number): string {
@@ -55,6 +65,21 @@ export function extractCalls(text: string): string[] {
  *  one string. */
 export function extractPluralCalls(text: string): string[] {
   return [...text.matchAll(NGETTEXT)].map((m) => literal(m, 1))
+}
+
+/**
+ * The two counts of every `$ngettext` that interpolates one, normalised.
+ *
+ * `String(x)` and `x` are the same number: several callers wrap it because the
+ * interpolation map is typed as strings, and that difference is not what this
+ * is looking for.
+ */
+export function extractPluralCounts(text: string): { chosen: string; shown: string }[] {
+  const norm = (e: string) => e.replace(/\s+/g, '').replace(/^String\((.*)\)$/, '$1')
+  return [...text.matchAll(NGETTEXT_COUNTS)].map((m) => ({
+    chosen: norm(m[7]),
+    shown: norm(m[8])
+  }))
 }
 
 function sources(dir: string): string[] {
@@ -119,6 +144,31 @@ describe('Spanish translations', () => {
     }
 
     expect(wrong, 'plural strings without two Spanish forms').toEqual([])
+  })
+})
+
+describe('Plural counts', () => {
+  it('pick the form with the same number they show', () => {
+    // Checked as text rather than by rendering each message: there are 32 of
+    // these across 15 files, and measuring with a sweep showed that 7 of the 9
+    // in ContactsView alone had no test touching their count at all. One static
+    // check covers every call and every call added later, which a test per
+    // message does not.
+    //
+    // Nothing is cross-wired today - that was measured before writing this, so
+    // the gate starts from a clean repo rather than being introduced to paper
+    // over a defect. What it prevents is the copy-paste that reuses the
+    // neighbouring counter, which is exactly how these messages get written:
+    // moveSelected alone builds four of them from four different arrays.
+    const mismatched: string[] = []
+
+    for (const file of sources(SRC)) {
+      for (const { chosen, shown } of extractPluralCounts(readFileSync(file, 'utf8'))) {
+        if (chosen !== shown) mismatched.push(`${relative(SRC, file)}: ${chosen} vs ${shown}`)
+      }
+    }
+
+    expect(mismatched, 'plural calls whose two counts disagree').toEqual([])
   })
 })
 
