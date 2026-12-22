@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.17] - 2026-12-22
+
+### Fixed
+- A note, an interaction or a life event the server never took no longer loses
+  what was written in it. The three forms of the relationship panel that hold
+  free text cleared themselves on submit without waiting to hear whether the
+  write got through, so a refused write left the message on screen and nothing
+  to retry with (#215)
+
 ## [0.18.16] - 2026-12-22
 
 ### Fixed
