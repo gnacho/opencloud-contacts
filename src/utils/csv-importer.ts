@@ -1,3 +1,4 @@
+import type { ContactAddress } from '../types/contact'
 import { newUid } from './uid'
 import type { Translate } from './relationship-labels'
 
@@ -47,11 +48,29 @@ export interface CsvContact {
   /** Extension column "Weitere Telefonnummern"/"Other Phones": JSON array of
    * phones whose type has no Thunderbird column (VOICE, …) */
   extraPhones?: { value: string; type?: string }[]
+  /** Extension column "Weitere Adressen"/"Other Addresses": JSON array of the
+   * contact's addresses, complete. Present only when the standard columns
+   * cannot carry them whole - a post office box, a unit, or more addresses
+   * than the two columns hold - and then it is the only source for them, so an
+   * address is never split between the columns and this cell (#220). */
+  otherAddresses?: ContactAddress[]
 }
 
 // Computed once - avoids recreating keys on every imported row. Only the
-// plain string fields: categories/extraPhones are parsed separately from the
-// JSON extension columns.
+// plain string fields: categories/extraPhones/otherAddresses are parsed
+// separately from the JSON extension columns.
+/** The address components this app models, for reading the extension cell. */
+const ADDRESS_KEYS = [
+  'poBox',
+  'extended',
+  'street',
+  'city',
+  'region',
+  'postalCode',
+  'country',
+  'type'
+] as const
+
 const CONTACT_KEYS = [
   'firstName',
   'lastName',
@@ -136,6 +155,8 @@ const COLUMN_MAP: Record<string, keyof CsvContact> = {
   Categories: 'categories',
   'Weitere Telefonnummern': 'extraPhones',
   'Other Phones': 'extraPhones',
+  'Weitere Adressen': 'otherAddresses',
+  'Other Addresses': 'otherAddresses',
   // English
   'First Name': 'firstName',
   'Last Name': 'lastName',
@@ -349,6 +370,26 @@ export function parseThunderbirdCSV(csvText: string): CsvContact[] {
           ...(typeof p.type === 'string' ? { type: p.type } : {})
         }))
     }
+    // Only the components this app models, each one a string: the cell comes
+    // out of a file somebody may have edited by hand, and whatever it says
+    // ends up in a vCard property.
+    const otherAddresses = parseJsonCell<unknown>(cols[fieldIndex.get('otherAddresses') ?? -1])
+    if (Array.isArray(otherAddresses)) {
+      const parsed = otherAddresses
+        .filter((a): a is Record<string, unknown> => typeof a === 'object' && a !== null)
+        .map((a) => {
+          const out: ContactAddress = {}
+          for (const key of ADDRESS_KEYS) {
+            const v = a[key]
+            if (typeof v === 'string' && v.trim()) out[key] = v
+          }
+          return out
+        })
+        // A `type` on its own is not an address, the same rule the editor and
+        // the detail view go by.
+        .filter((a) => ADDRESS_KEYS.some((k) => k !== 'type' && a[k]))
+      if (parsed.length) c.otherAddresses = parsed
+    }
     if (!c.email1 && !c.firstName && !c.lastName && !c.displayName && !c.organization) continue
     contacts.push(c)
   }
@@ -456,14 +497,39 @@ export function csvContactToVCard(
   }
   if (c.title) push(`TITLE:${escapeVCard(c.title)}`)
 
-  if (c.homeStreet || c.homeStreet2 || c.homeCity || c.homeState || c.homeZip || c.homeCountry) {
+  // The extension cell, when there is one, is the complete set of addresses:
+  // the exporter only writes it when the columns cannot carry them whole, and
+  // then it writes all of them, so reading both would duplicate every address
+  // that does fit (#220).
+  if (c.otherAddresses?.length) {
+    for (const a of c.otherAddresses) {
+      const type = a.type?.trim()
+      push(
+        `ADR${type ? `;TYPE=${escapeVCard(type)}` : ''}:${escapeVCard(a.poBox ?? '')};${escapeVCard(
+          a.extended ?? ''
+        )};${escapeVCard(a.street ?? '')};${escapeVCard(a.city ?? '')};${escapeVCard(
+          a.region ?? ''
+        )};${escapeVCard(a.postalCode ?? '')};${escapeVCard(a.country ?? '')}`
+      )
+    }
+  } else if (
+    c.homeStreet ||
+    c.homeStreet2 ||
+    c.homeCity ||
+    c.homeState ||
+    c.homeZip ||
+    c.homeCountry
+  ) {
     const street = escapeVCard([c.homeStreet, c.homeStreet2].filter(Boolean).join('\n'))
     push(
       `ADR;TYPE=HOME:;;${street};${escapeVCard(c.homeCity)};${escapeVCard(c.homeState)};${escapeVCard(c.homeZip)};${escapeVCard(c.homeCountry)}`
     )
   }
 
-  if (c.workStreet || c.workStreet2 || c.workCity || c.workState || c.workZip || c.workCountry) {
+  if (
+    !c.otherAddresses?.length &&
+    (c.workStreet || c.workStreet2 || c.workCity || c.workState || c.workZip || c.workCountry)
+  ) {
     const street = escapeVCard([c.workStreet, c.workStreet2].filter(Boolean).join('\n'))
     push(
       `ADR;TYPE=WORK:;;${street};${escapeVCard(c.workCity)};${escapeVCard(c.workState)};${escapeVCard(c.workZip)};${escapeVCard(c.workCountry)}`

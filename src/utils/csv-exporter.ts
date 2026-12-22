@@ -17,6 +17,7 @@
  */
 
 import type { Contact } from '../types/contact'
+import type { ContactAddress } from '../types/contact'
 
 const HEADERS = [
   'Vorname',
@@ -57,7 +58,8 @@ const HEADERS = [
   'Benutzerdef. 4',
   'Notizen',
   'Gruppen',
-  'Weitere Telefonnummern'
+  'Weitere Telefonnummern',
+  'Weitere Adressen'
 ]
 
 // Cells starting with these characters are evaluated as formulas by
@@ -140,6 +142,30 @@ function splitStreet(street?: string): [string, string] {
   return [street.slice(0, idx), street.slice(idx).replace(/^\r?\n/, '')]
 }
 
+/**
+ * Whether the standard columns can carry these addresses without losing one.
+ *
+ * They cannot when there is a post office box or a unit, which have no column
+ * in this format, or more than one HOME, more than one WORK, or an address of
+ * any other type: `addrByType` finds the first of each and nothing else, so a
+ * third address was not exported at all (#220).
+ */
+function addressesFitColumns(addresses: ContactAddress[]): boolean {
+  let home = 0
+  let work = 0
+  for (const a of addresses) {
+    if (a.poBox?.trim() || a.extended?.trim()) return false
+    const types = (a.type ?? '')
+      .toUpperCase()
+      .split(/[,;]/)
+      .map((t) => t.trim())
+    if (types.includes('HOME')) home++
+    else if (types.includes('WORK')) work++
+    else return false
+  }
+  return home <= 1 && work <= 1
+}
+
 function addrByType(addresses: Contact['addresses'], type: string) {
   const t = type.toUpperCase()
   return addresses.find((a) =>
@@ -216,7 +242,13 @@ function contactToRow(c: Contact): string[] {
   return [
     ...standardCells.map(csvField),
     csvJsonField(c.categories ?? []),
-    csvJsonField(extraPhones)
+    csvJsonField(extraPhones),
+    // All of them or none: when the columns cannot carry an address whole,
+    // this cell is the complete set and the importer reads it instead of the
+    // columns, so there is never half an address in each place. A plain
+    // Thunderbird export has no such cell and is read from the columns as
+    // before.
+    csvJsonField(addressesFitColumns(c.addresses) ? [] : c.addresses)
   ]
 }
 
