@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.11] - 2026-12-22
+
+### Fixed
+- Merging duplicates now reloads the list when the merged card was written and a
+  duplicate could not be deleted. Both merge paths used to report that nothing
+  had happened in that case, so the list went on showing the card as it was
+  before the merge while the server already held the merged one (#191)
+
 ## [0.18.10] - 2026-12-22
 
 ### Fixed
