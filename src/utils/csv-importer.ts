@@ -346,6 +346,21 @@ export function parseThunderbirdCSV(csvText: string): CsvContact[] {
   return contacts
 }
 
+/**
+ * Days in a month, so that a date that cannot exist is not written out as if
+ * it could. A bare `d <= 31` let through the 31st of February.
+ *
+ * With no year, February gets 29: the 29th of February is somebody's birthday,
+ * and a row that does not say which year cannot be told it was not a leap one.
+ */
+function daysInMonth(month: number, year?: number): number {
+  if (month === 2) {
+    if (year === undefined) return 29
+    return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 29 : 28
+  }
+  return month === 4 || month === 6 || month === 9 || month === 11 ? 30 : 31
+}
+
 function escapeVCard(value: string): string {
   return value
     .replace(/\\/g, '\\\\')
@@ -446,11 +461,23 @@ export function csvContactToVCard(
     )
   }
 
-  if (/^\d{4}$/.test(c.birthYear) && c.birthMonth && c.birthDay) {
+  // An empty year means the year is unknown; a year that is present but not
+  // four digits means the row is wrong, and a wrong row gets no date at all.
+  // The difference matters: `birthYear` of `1990\r\nX-EVIL:1` must not be read
+  // as "no year given" and quietly turned into a birthday.
+  const yearIsUsable = c.birthYear === '' || /^\d{4}$/.test(c.birthYear)
+  if (c.birthMonth && c.birthDay && yearIsUsable) {
     const m = Number(c.birthMonth)
     const d = Number(c.birthDay)
-    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
-      push(`BDAY:${c.birthYear}${String(m).padStart(2, '0')}${String(d).padStart(2, '0')}`)
+    const hasYear = c.birthYear !== ''
+    const year = hasYear ? Number(c.birthYear) : undefined
+    if (m >= 1 && m <= 12 && d >= 1 && d <= daysInMonth(m, year)) {
+      const md = `${String(m).padStart(2, '0')}${String(d).padStart(2, '0')}`
+      // A row with a month and a day and no year is a birthday whose year is
+      // unknown, not a broken row: `--MMDD` is what this app's own vCard
+      // builder writes for one, and what its parser reads back. Requiring a
+      // four-digit year dropped the date instead.
+      push(`BDAY:${hasYear ? `${c.birthYear}${md}` : `--${md}`}`)
     }
   }
 
