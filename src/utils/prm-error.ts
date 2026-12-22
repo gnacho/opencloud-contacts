@@ -36,9 +36,35 @@ export class InvalidTopicError extends Error {
   }
 }
 
+/**
+ * The change was saved and the read that followed it was not.
+ *
+ * It exists to keep two different facts from wearing the same sentence. The
+ * panel reloads its collection and refreshes the overview after every write,
+ * and a failure there used to land in the error state as itself, so a 500 on
+ * the reload read `The server failed to answer. Try again in a moment.` - a
+ * claim the write did not happen, and advice that posts it a second time. What
+ * is true is the opposite: it did happen, and only the view is behind.
+ *
+ * The cause is carried for the console, not for the user: which read failed
+ * changes nothing about what they should do.
+ */
+export class StaleAfterWriteError extends Error {
+  constructor(readonly reason: unknown) {
+    super('the change was saved but the panel could not be refreshed')
+    this.name = 'StaleAfterWriteError'
+  }
+}
+
 export function prmMessage(err: unknown, $gettext: Translate): string {
   if (err instanceof InvalidTopicError) {
     return $gettext('Use 1 to 64 letters, digits, hyphens or underscores, with no spaces.')
+  }
+
+  // Before the status cases: a saved change is not a failed request, whatever
+  // the read that came after it answered.
+  if (err instanceof StaleAfterWriteError) {
+    return $gettext('Your change was saved, but what is shown may be out of date.')
   }
 
   if (err instanceof PRMRequestError) {

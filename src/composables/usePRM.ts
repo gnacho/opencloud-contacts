@@ -8,6 +8,7 @@ import {
   type PRMClient,
   type PRMScope
 } from '../utils/prm-client'
+import { StaleAfterWriteError } from '../utils/prm-error'
 import type {
   ActivityInput,
   DebtBalance,
@@ -369,14 +370,67 @@ export function usePRM() {
     if (s !== undefined) summary.value = s
   }
 
+  /**
+   * Run a write and say whether it landed.
+   *
+   * `guard` is built for reads, where "nothing to report" is a fine answer: a
+   * reply for a contact the user already left, or a module that is not there,
+   * both come back as `undefined` and the panel simply stays as it was. A write
+   * cannot be read that way - those same answers mean the change did NOT
+   * happen - and `undefined` is also what a successful `DELETE` resolves to,
+   * so the outcome of a write is not recoverable from the value at all. Hence
+   * a wrapper of its own that reports it as a fact instead of inferring it.
+   */
+  async function guardWrite<T>(op: () => Promise<T>): Promise<{ landed: boolean; out?: T }> {
+    const mine = epoch
+    try {
+      const out = await op()
+      // It landed. If the user has moved on, the panel it belonged to is gone
+      // and nothing here may touch the state of the one now in view.
+      if (mine !== epoch) return { landed: true }
+      available.value = true
+      reportCRMAvailability(true)
+      return { landed: true, out }
+    } catch (err) {
+      if (mine !== epoch) return { landed: false }
+      if (err instanceof PRMUnavailableError) {
+        // No module, no network, no token: the change was not written. The
+        // panel empties itself as it does for a read, but the caller is still
+        // told the write failed, because it did.
+        available.value = false
+        reportCRMAvailability(false)
+        error.value = null
+        reset()
+        return { landed: false }
+      }
+      error.value = err
+      return { landed: false }
+    }
+  }
+
+  /**
+   * Catch the panel up after a write that landed.
+   *
+   * A read that fails here cannot make a change that happened into one that
+   * did not, so it never reaches the caller as a failure. It is still worth
+   * saying out loud - the row just added may be missing from the list until
+   * the panel is reloaded - which is what the marker is for.
+   */
+  async function refreshAfterWrite(reload: () => Promise<void>): Promise<void> {
+    await reload()
+    await refreshDerived()
+    if (error.value) error.value = new StaleAfterWriteError(error.value)
+  }
+
   /** Wrap a mutation: run it, reload its collection, refresh the derived reads. */
   async function mutate<T>(op: () => Promise<T>, reload: () => Promise<void>): Promise<boolean> {
     error.value = null
-    const out = await guard(op)
-    if (out === undefined && error.value) return false
-    await reload()
-    await refreshDerived()
-    return error.value === null
+    const mine = epoch
+    const { landed } = await guardWrite(op)
+    if (!landed) return false
+    if (mine !== epoch) return true
+    await refreshAfterWrite(reload)
+    return true
   }
 
   async function reloadNotes(): Promise<void> {
@@ -672,10 +726,13 @@ export function usePRM() {
      */
     removeLifeEvent: async (id: number): Promise<LifeEventParticipant[] | null> => {
       error.value = null
-      const people = await guard(() => api().deleteLifeEvent(id))
+      // No `landed` check beside this one: the participants are the proof that
+      // it landed, and a mutant that drops it measurably changes nothing. The
+      // list is what the caller needs anyway, and `guardWrite` only ever omits
+      // it when there is nothing to report.
+      const { out: people } = await guardWrite(() => api().deleteLifeEvent(id))
       if (people === undefined) return null
-      await loadLifeEvents()
-      await refreshDerived()
+      await refreshAfterWrite(loadLifeEvents)
       return people
     },
 

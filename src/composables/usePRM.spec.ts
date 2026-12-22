@@ -2,14 +2,22 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // The composable only needs the access token from the host app, and pulling
 // the real package into a unit test would drag the whole web runtime in.
+// A getter, not a snapshot: the real store is reactive and the composable reads
+// `accessToken` at request time, so capturing the value when the composable is
+// built would make the session impossible to expire while a panel is open.
 vi.mock('@opencloud-eu/web-pkg', () => ({
-  useAuthStore: () => ({ accessToken: token })
+  useAuthStore: () => ({
+    get accessToken() {
+      return token
+    }
+  })
 }))
 
 let token: string | null = 'tok'
 
 const { usePRM, usePRMMove } = await import('./usePRM')
 const { PRMRequestError } = await import('../utils/prm-client')
+const { StaleAfterWriteError } = await import('../utils/prm-error')
 
 const HREF = 'https://cloud.example.com/carddav/u-1/contacts/abc.vcf'
 const BOOK = '/carddav/u-1/contacts/'
@@ -24,8 +32,12 @@ function route(replies: Record<string, Reply>, fallback: Reply = { status: 200, 
   const calls: string[] = []
   const impl = ((url: string, init: RequestInit = {}) => {
     const path = new URL(url).pathname.replace('/index.php/apps/prm/api/v1/', '')
-    calls.push(`${init.method ?? 'GET'} ${path}`)
-    const reply = replies[path] ?? fallback
+    const method = init.method ?? 'GET'
+    calls.push(`${method} ${path}`)
+    // A key can name the method ("GET tasks") when a test needs the write and
+    // the read of one endpoint to answer differently; a bare path still covers
+    // every method, which is what nearly every test here wants.
+    const reply = replies[`${method} ${path}`] ?? replies[path] ?? fallback
     const payload = reply.body === undefined ? '' : JSON.stringify(reply.body)
     return Promise.resolve({
       ok: reply.status >= 200 && reply.status < 300,
@@ -1082,5 +1094,190 @@ describe('usePRM, replies that land after the user moved on', () => {
     )
     await until(() => prm.timelineLoading.value === false)
     expect(prm.timeline.value.map((e) => e.title)).toEqual(['B-only', 'B-older'])
+  })
+})
+
+describe('usePRM, a write is judged by the write', () => {
+  /** A panel that already loaded, so the tests below start where the user is. */
+  async function loadedPanel() {
+    vi.stubGlobal('fetch', route(loaded).impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+    return prm
+  }
+
+  it('answers that the task was created even when reloading the list fails', async () => {
+    const prm = await loadedPanel()
+    vi.stubGlobal(
+      'fetch',
+      route({
+        ...loaded,
+        'POST tasks': { status: 201, body: { id: 9 } },
+        'GET tasks': { status: 500, body: { message: 'boom' } }
+      }).impl
+    )
+
+    // The POST answered 201: the task is on the server. A 500 on the read that
+    // follows cannot turn that into "it did not save", because the advice that
+    // goes with a failed write is to try again, and trying again posts it twice.
+    await expect(prm.addTask({ title: 'nueva', due_at: null })).resolves.toBe(true)
+    expect(prm.error.value).toBeInstanceOf(StaleAfterWriteError)
+  })
+
+  it('does not call a write failed because the summary it has nothing to do with failed', async () => {
+    const prm = await loadedPanel()
+    vi.stubGlobal(
+      'fetch',
+      route({
+        ...loaded,
+        'POST tasks': { status: 201, body: { id: 9 } },
+        'GET tasks': {
+          status: 200,
+          body: [
+            { id: 4, title: 'call back', completed_at: null },
+            { id: 9, title: 'nueva', completed_at: null }
+          ]
+        },
+        summary: { status: 500, body: { message: 'summary down' } }
+      }).impl
+    )
+
+    await expect(prm.addTask({ title: 'nueva', due_at: null })).resolves.toBe(true)
+    // The row is in the list, so a sentence saying the server failed to answer
+    // would have the same screen contradicting itself.
+    expect(prm.tasks.value.map((t) => t.title)).toContain('nueva')
+  })
+
+  it('reports nothing at all when everything worked', async () => {
+    const prm = await loadedPanel()
+    vi.stubGlobal(
+      'fetch',
+      route({ ...loaded, 'POST tasks': { status: 201, body: { id: 9 } } }).impl
+    )
+
+    await expect(prm.addTask({ title: 'nueva', due_at: null })).resolves.toBe(true)
+    // The marker is for a refresh that failed. Hanging it on every write would
+    // put "what is shown may be out of date" over a panel that is current.
+    expect(prm.error.value).toBeNull()
+  })
+
+  it('still reports a write the server refused', async () => {
+    const prm = await loadedPanel()
+    vi.stubGlobal('fetch', route({ ...loaded, 'POST tasks': { status: 400, body: {} } }).impl)
+
+    await expect(prm.addTask({ title: 'nueva', due_at: null })).resolves.toBe(false)
+    expect(prm.error.value).toBeInstanceOf(PRMRequestError)
+    expect(prm.error.value).not.toBeInstanceOf(StaleAfterWriteError)
+  })
+
+  it('reports a write the backend was not there to take', async () => {
+    const prm = await loadedPanel()
+    // 503 is "the module is there but not serving" (prm-client), which empties
+    // the panel. The task was not created, so answering `true` would clear the
+    // form over a change that never happened.
+    vi.stubGlobal('fetch', route({}, { status: 503 }).impl)
+
+    await expect(prm.addTask({ title: 'nueva', due_at: null })).resolves.toBe(false)
+    expect(prm.available.value).toBe(false)
+  })
+
+  it('reports a write that never left the browser, with the session gone', async () => {
+    const prm = await loadedPanel()
+    // The session expired while the panel sat open. There is no request to
+    // make, so there is nothing to be optimistic about.
+    token = null
+
+    await expect(prm.addTask({ title: 'nueva', due_at: null })).resolves.toBe(false)
+  })
+
+  it('tells a shared event it deleted apart from a refresh that failed after it', async () => {
+    vi.stubGlobal('fetch', route(loaded).impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+    vi.stubGlobal(
+      'fetch',
+      route({
+        ...loaded,
+        'DELETE life-events/21': { status: 200, body: { participants: [{ contact: 'uid-2' }] } },
+        'GET life-events': { status: 500, body: { message: 'boom' } }
+      }).impl
+    )
+
+    // This one already answered on the strength of the delete alone. What it
+    // did not do was say the right thing afterwards.
+    await expect(prm.removeLifeEvent(21)).resolves.toEqual([{ contact: 'uid-2' }])
+    expect(prm.error.value).toBeInstanceOf(StaleAfterWriteError)
+  })
+})
+
+describe('usePRM, a write answered after the user moved on', () => {
+  const reply = (status: number, body: unknown): Response =>
+    ({
+      ok: status >= 200 && status < 300,
+      status,
+      json: () => Promise.resolve(body),
+      text: () => Promise.resolve(JSON.stringify(body))
+    }) as Response
+
+  /** Everything answers at once except the POST, which the test fires itself. */
+  function holdingThePost() {
+    let release: (r: Response) => void = () => {}
+    const impl = ((url: string, init: RequestInit = {}) => {
+      const u = new URL(url)
+      const path = u.pathname.replace('/index.php/apps/prm/api/v1/', '')
+      const who = u.searchParams.get('contact') ?? ''
+      if (path === 'tasks' && (init.method ?? 'GET') === 'POST') {
+        return new Promise<Response>((r) => {
+          release = r
+        })
+      }
+      if (path === 'tasks') {
+        return Promise.resolve(
+          reply(200, [
+            who === 'uid-2'
+              ? { id: 7, title: 'de uid-2', completed_at: null }
+              : { id: 4, title: 'call back', completed_at: null }
+          ])
+        )
+      }
+      if (path === 'timeline') return Promise.resolve(reply(200, { entries: [], next: null }))
+      if (path === 'summary') return Promise.resolve(reply(200, {}))
+      return Promise.resolve(reply(200, []))
+    }) as unknown as typeof fetch
+    return { impl, release: (r: Response) => release(r) }
+  }
+
+  it('says the write landed, and leaves the contact now in view alone', async () => {
+    const { impl, release } = holdingThePost()
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+
+    const pending = prm.addTask({ title: 'nueva', due_at: null })
+    await prm.load(HREF, 'uid-2')
+    release(reply(201, { id: 9 }))
+
+    // It was written, so saying it failed would be a lie - and the panel on
+    // screen belongs to somebody else now, so refreshing it from this write
+    // would put one contact's task under another contact's name.
+    await expect(pending).resolves.toBe(true)
+    expect(prm.tasks.value.map((t) => t.title)).toEqual(['de uid-2'])
+    expect(prm.error.value).toBeNull()
+  })
+
+  it('does not call a refused write landed, and says nothing in the new panel', async () => {
+    const { impl, release } = holdingThePost()
+    vi.stubGlobal('fetch', impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+
+    const pending = prm.addTask({ title: 'nueva', due_at: null })
+    await prm.load(HREF, 'uid-2')
+    release(reply(500, { message: 'boom' }))
+
+    await expect(pending).resolves.toBe(false)
+    // A failure that belongs to a panel the user has left is not an error to
+    // put in front of the one they are looking at.
+    expect(prm.error.value).toBeNull()
   })
 })
