@@ -917,11 +917,18 @@ export function useCardDAV() {
   }
 
   /**
-   * The outcome of moving one card, which has four shapes rather than two.
+   * The outcome of moving one card, which has five shapes rather than two.
    *
-   * `exists` is the destination already holding that uid, which is not an
-   * error: nothing was written and nothing was deleted, and the right thing to
-   * tell the user is that the contact is already there.
+   * `exists` is the destination book being the source book: nothing was asked
+   * of the server, nothing changed, and the contact is where it was asked to
+   * be. A no-op.
+   *
+   * `duplicate` is the PUT coming back 412, which looks like the same thing and
+   * is not: the uid is at the destination AND the original is still here, so
+   * the card is in two books. It used to be reported as `exists` and that cost
+   * a permanent duplicate (#185) - the retry of a `copied` move lands here, and
+   * calling it "already there" told the user the problem had resolved itself
+   * while the stale original stayed put.
    *
    * `copied` is the dangerous one: the card reached the destination and the
    * source would not go away. The user now has two, which is why the order is
@@ -931,6 +938,7 @@ export function useCardDAV() {
     href: string
     toHref?: string
     exists?: boolean
+    duplicate?: boolean
     copied?: boolean
     conflict?: boolean
     error?: unknown
@@ -1016,7 +1024,12 @@ export function useCardDAV() {
       return { href, error: err }
     }
 
-    if (response.status === 412) return { href, toHref, exists: true }
+    // 412 is the destination already holding that uid. The source is NOT
+    // deleted and must not be: the card over there may be an older copy, or a
+    // different person sharing the uid, and deleting this one is the only
+    // unrecoverable mistake on offer. So the card stays in both books, which is
+    // what `duplicate` says and `exists` did not.
+    if (response.status === 412) return { href, toHref, duplicate: true }
     if (!response.ok && response.status !== 201 && response.status !== 204) {
       evictTokenOnAuthFailure(response.status)
       return { href, error: davFailure('PUT', response, uid) }

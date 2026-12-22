@@ -74,6 +74,10 @@
       "1 contacto se ha movido, pero sus notas y su historial se han quedado en la libreta antigua. Al moverlo otra vez deberían ir con él.",
       "%{n} contactos se han movido, pero sus notas y su historial se han quedado en la libreta antigua. Al moverlos otra vez deberían ir con ellos."
     ],
+    "1 contact is in both address books: a copy was already at the destination, so the original was not removed.": [
+      "1 contacto está en las dos libretas: ya había una copia en el destino, así que no se ha eliminado el original.",
+      "%{n} contactos están en las dos libretas: ya había una copia en el destino, así que no se han eliminado los originales."
+    ],
     "1 contact was already in that address book.": [
       "Ya había 1 contacto en esa libreta.",
       "Ya había %{n} contactos en esa libreta."

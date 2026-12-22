@@ -132,8 +132,27 @@ describe('useCardDAV.moveContactsBatch', () => {
 
     const results = await moveContactsBatch([ada()], HOME)
 
-    expect(results).toEqual([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf`, exists: true }])
+    expect(results).toEqual([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf`, duplicate: true }])
     expect(dav(calls).map((c) => c.method)).toEqual(['PUT'])
+  })
+
+  it('tells a 412 apart from the book it is already in, which is the same word for two states', async () => {
+    // #185: both used to answer `exists: true`. One is a no-op and the other is
+    // a card sitting in two books, which is the state a retry of a half-done
+    // move lands in - and it was being reported as "nothing to do" while the
+    // stale original stayed where it was, for good.
+    const { moveContactsBatch } = useCardDAV()
+
+    stubFetch()
+    const noop = await moveContactsBatch([ada()], WORK)
+
+    stubFetch({ put: { '/carddav/user-1/home/ada.vcf': 412 } })
+    const inBoth = await moveContactsBatch([ada()], HOME)
+
+    expect(noop[0].exists).toBe(true)
+    expect(noop[0].duplicate).toBeUndefined()
+    expect(inBoth[0].duplicate).toBe(true)
+    expect(inBoth[0].exists).toBeUndefined()
   })
 
   it('does not touch the server at all when the destination is the book it is in', async () => {

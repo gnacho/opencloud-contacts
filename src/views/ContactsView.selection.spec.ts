@@ -766,21 +766,23 @@ describe('ContactsView - moving contacts to another address book', () => {
   })
 
   it('reports each outcome of a mixed batch separately', async () => {
-    // Three states at once is not three degrees of one thing, and one summary
-    // line would hide the only one that needs a human.
+    // Four states at once is not four degrees of one thing, and one summary
+    // line would hide the ones that need a human.
     withBooks([
       { href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf` },
       { href: `${WORK}c2.vcf`, toHref: `${HOME}c2.vcf`, exists: true },
       { href: `${WORK}c3.vcf`, toHref: `${HOME}c3.vcf`, copied: true },
-      { href: `${WORK}c4.vcf`, error: new Error('nope') }
+      { href: `${WORK}c4.vcf`, error: new Error('nope') },
+      { href: `${WORK}c5.vcf`, toHref: `${HOME}c5.vcf`, duplicate: true }
     ])
     const wrapper = await openMove(mountView())
     await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
     await wrapper.vm.$nextTick()
 
     const notices = wrapper.findAll('.delete-error').map((n) => n.text())
-    expect(notices).toHaveLength(3)
+    expect(notices).toHaveLength(4)
     expect(notices.join(' ')).toContain('already in that address book')
+    expect(notices.join(' ')).toContain('in both address books')
     expect(notices.join(' ')).toContain('copied but could not be removed')
     expect(notices.join(' ')).toContain('could not be moved')
   })
@@ -842,6 +844,52 @@ describe('ContactsView - moving contacts to another address book', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.text()).toContain('1 contact selected')
+  })
+
+  // #185: the retry of a half-done move gets a 412, because the copy really is
+  // at the destination already. That used to be reported with the same words as
+  // "it was already in that book" and deselected, so the user was told twice
+  // that nothing was wrong and lost the only handle on the duplicate.
+  it('says a card is in both books when the destination already held it', async () => {
+    withBooks([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf`, duplicate: true }])
+    const wrapper = await openMove(mountView())
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    const text = wrapper.text()
+    expect(text).toContain('in both address books')
+    // The no-op wording would be the lie: nothing resolved itself here.
+    expect(text).not.toContain('was already in that address book')
+  })
+
+  it('keeps a card that is in both books selected, which is the only trace of it', async () => {
+    withBooks([
+      { href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf`, duplicate: true },
+      { href: `${WORK}charles.vcf`, toHref: `${HOME}charles.vcf` }
+    ])
+    store.setContacts([card('ada', 'work'), card('charles', 'work')])
+    const wrapper = mountView()
+    await wrapper.find('thead input[type="checkbox"]').trigger('click')
+    const button = wrapper
+      .findAll('.selection-bar button')
+      .find((b) => b.html().includes('folder-transfer'))!
+    await button.trigger('click')
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    // The clean one is done with, the duplicated one is not.
+    expect(wrapper.text()).toContain('1 contact selected')
+  })
+
+  it('leaves the original href alone when the card is in both books', async () => {
+    // The card at the destination is not necessarily this card, so the store
+    // keeps pointing at the copy this app is sure about.
+    withBooks([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf`, duplicate: true }])
+    const wrapper = await openMove(mountView())
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(store.contacts.value.find((c) => c.uid === 'ada')!.href).toBe(`${WORK}ada.vcf`)
   })
 
   it('reports a batch that could not start at all as an error', async () => {

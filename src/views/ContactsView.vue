@@ -847,11 +847,13 @@ async function moveSelected() {
 
     const movedHrefs = new Map<string, string>()
     const exists: string[] = []
+    const duplicate: string[] = []
     const copied: string[] = []
     const failed: string[] = []
 
     for (const r of results) {
       if (r.exists) exists.push(r.href)
+      else if (r.duplicate) duplicate.push(r.href)
       else if (r.copied) copied.push(r.href)
       else if (r.error) failed.push(r.href)
       else movedHrefs.set(r.href, r.toHref!)
@@ -916,6 +918,21 @@ async function moveSelected() {
         )
       )
     }
+    // The 412 half of a move. Deliberately not folded into the `exists` notice
+    // above: that one means "nothing to do", and this one means the original is
+    // still here next to a copy over there. The wording says where both halves
+    // are, because removing one of them is the only thing the user can do about
+    // it and the app will not do it for them (#185).
+    if (duplicate.length) {
+      moveNotices.value.push(
+        $ngettext(
+          '1 contact is in both address books: a copy was already at the destination, so the original was not removed.',
+          '%{n} contacts are in both address books: a copy was already at the destination, so the originals were not removed.',
+          duplicate.length,
+          { n: duplicate.length }
+        )
+      )
+    }
     if (copied.length) {
       moveNotices.value.push(
         $ngettext(
@@ -938,9 +955,13 @@ async function moveSelected() {
     }
 
     // Keep the ones that need attention selected, and only those: a clean move
-    // is done with, a card that was already there needs nothing, and the other
-    // two are what a retry or a reload is for.
-    const unresolved = new Set([...copied, ...failed])
+    // is done with, a card that was already in that book needs nothing, and the
+    // rest are what a retry, a reload or a hand-deletion is for.
+    //
+    // `duplicate` belongs here even though a retry cannot fix it: the selection
+    // is the only trace of which cards are in two places, and dropping it left
+    // the user with a duplicate and no way to find it again (#185).
+    const unresolved = new Set([...duplicate, ...copied, ...failed])
     selectedUids.value = selectedUids.value.filter((uid) => {
       const c = contacts.value.find((cc) => cc.uid === uid)
       return c && c.href && unresolved.has(c.href)
