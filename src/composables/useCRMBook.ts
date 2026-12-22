@@ -134,5 +134,27 @@ export function useCRMBook() {
     }
   }
 
-  return { book, books, bookName, people, peopleList, nameOf, ready, call }
+  /**
+   * Run a write against the module.
+   *
+   * Unlike `call`, this never answers whether the module is there. A request
+   * that did not go through cannot: `prm-client` raises PRMUnavailableError
+   * for a 404 on the namespace, for 501-504 (the backend there but not
+   * serving, and RFC 9110 §15.6.4 calls 503 temporary) and for a rejected
+   * fetch, where nothing was heard from the server at all. `call`, which the
+   * loads go through, is what answers it.
+   *
+   * It matters here because `CRMPage` swaps its whole body - the create form
+   * included - for "The relationship features are off." as soon as the flag
+   * goes false. A 503 while saving a pet took the typed name away and said the
+   * features were off, which was not true (#227). A write that did go through
+   * does prove the module is there, so that direction stays.
+   */
+  async function write<T>(op: (client: PRMClient) => Promise<T>): Promise<T> {
+    const out = await op(api())
+    crm.available.value = true
+    return out
+  }
+
+  return { book, books, bookName, people, peopleList, nameOf, ready, call, write }
 }

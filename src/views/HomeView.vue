@@ -278,7 +278,7 @@ import { APP_ID } from '../config'
 const { $gettext, $ngettext, current: locale } = useGettext()
 const router = useRouter()
 const crm = useCRM()
-const { book, books, bookName, people, peopleList, nameOf, ready, call } = useCRMBook()
+const { book, books, bookName, people, peopleList, nameOf, ready, call, write } = useCRMBook()
 const { recent } = useRecentContacts()
 
 const loading = ref(true)
@@ -384,7 +384,7 @@ function attentionContact(a: AttentionItem): string {
 async function dismiss(id: number): Promise<void> {
   busy.value = true
   try {
-    await call((api) => api.dismissReminder(id))
+    await write((api) => api.dismissReminder(id))
     await load()
   } catch (err) {
     error.value = err instanceof Error ? err.message : String(err)
@@ -396,7 +396,7 @@ async function dismiss(id: number): Promise<void> {
 async function complete(task: PRMTask): Promise<void> {
   busy.value = true
   try {
-    await call((api) =>
+    await write((api) =>
       api.updateTask(task.id, {
         title: task.title,
         description: task.description,

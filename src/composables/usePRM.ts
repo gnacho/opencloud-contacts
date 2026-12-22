@@ -393,16 +393,17 @@ export function usePRM() {
       return { landed: true, out }
     } catch (err) {
       if (mine !== epoch) return { landed: false }
-      if (err instanceof PRMUnavailableError) {
-        // No module, no network, no token: the change was not written. The
-        // panel empties itself as it does for a read, but the caller is still
-        // told the write failed, because it did.
-        available.value = false
-        reportCRMAvailability(false)
-        error.value = null
-        reset()
-        return { landed: false }
-      }
+      // A write that did not go through cannot answer whether the module is
+      // there, and it used to answer "no": every PRMUnavailableError emptied
+      // the panel, and `PRMPanel` is rendered on that flag, so a 503 or a
+      // blink of the network unmounted the section with the text the user had
+      // just typed inside it - with `error.value = null`, so not even a
+      // sentence was left (#227). `prm-client` raises that error for three
+      // different things and says so itself: 404 on the namespace is the
+      // module being off, 501-504 is the backend there but not serving (RFC
+      // 9110 §15.6.4 calls 503 temporary), and a rejected fetch means nothing
+      // was heard at all. `guard`, the read path, is what answers this on
+      // every load, which is the same split `useJournal` settled on.
       error.value = err
       return { landed: false }
     }
