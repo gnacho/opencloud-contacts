@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.8] - 2026-12-22
+
+### Fixed
+- An import that failed outright no longer reports itself as completed with a
+  green tick, directly under the error that stopped it. A fresh account with no
+  address book is the usual way to meet this. When nothing was written the
+  summary says so; when something was, it reads as before (#177)
+- The number of imported contacts is taken from the server's own answer instead
+  of being inferred by subtracting the errors from the progress counter, which
+  could go negative when a run failed before its first request (#177)
+
 ## [0.18.7] - 2026-12-22
 
 ### Fixed
