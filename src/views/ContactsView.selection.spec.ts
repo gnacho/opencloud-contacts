@@ -765,6 +765,42 @@ describe('ContactsView - moving contacts to another address book', () => {
     expect(wrapper.text()).toContain('already in that address book')
   })
 
+  it('says a card refused at the destination is in both books, not that it is done', async () => {
+    // The continuation of the copied case, not of the no-op one: the card is
+    // at the destination and the original is still here. Calling that "already
+    // in that address book" tells the user the move finished, which is how a
+    // duplicate becomes permanent - the retry of a half-done move lands here
+    // every time, because the PUT carries If-None-Match: * (#185).
+    withBooks([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf`, inBoth: true }])
+    const wrapper = await openMove(mountView())
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('in both address books')
+    expect(wrapper.text()).not.toContain('already in that address book')
+  })
+
+  it('keeps a card that is in both books selected, so it can be dealt with', async () => {
+    // Two outcomes, one selection: the clean move is finished with and the
+    // duplicate is the only thing left to do. Losing the selection here loses
+    // the only mark of which card needs a human.
+    withBooks([
+      { href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf` },
+      { href: `${WORK}charles.vcf`, toHref: `${HOME}charles.vcf`, inBoth: true }
+    ])
+    store.setContacts([card('ada', 'work'), card('charles', 'work')])
+    const wrapper = mountView()
+    await wrapper.find('thead input[type="checkbox"]').trigger('click')
+    const button = wrapper
+      .findAll('.selection-bar button')
+      .find((b) => b.html().includes('folder-transfer'))!
+    await button.trigger('click')
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('1 contact selected')
+  })
+
   it('reports each outcome of a mixed batch separately', async () => {
     // Three states at once is not three degrees of one thing, and one summary
     // line would hide the only one that needs a human.

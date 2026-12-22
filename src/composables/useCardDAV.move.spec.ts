@@ -132,8 +132,26 @@ describe('useCardDAV.moveContactsBatch', () => {
 
     const results = await moveContactsBatch([ada()], HOME)
 
-    expect(results).toEqual([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf`, exists: true }])
+    expect(results).toEqual([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf`, inBoth: true }])
     expect(dav(calls).map((c) => c.method)).toEqual(['PUT'])
+  })
+
+  it('tells a refused write apart from a move to the book the card is in', async () => {
+    // Both of these used to answer `exists`, and the view reads that as
+    // "nothing to do here". It is true of one of them and the opposite of the
+    // truth for the other: a 412 leaves the card in two books, with the
+    // original still at the source, because nothing here deletes it (#185).
+    stubFetch({ put: { '/carddav/user-1/home/ada.vcf': 412 } })
+    const { moveContactsBatch } = useCardDAV()
+    const refused = await moveContactsBatch([ada()], HOME)
+
+    stubFetch()
+    const sameBook = await moveContactsBatch([ada()], WORK)
+
+    expect(refused[0].inBoth).toBe(true)
+    expect(refused[0].exists).toBeUndefined()
+    expect(sameBook[0].exists).toBe(true)
+    expect(sameBook[0].inBoth).toBeUndefined()
   })
 
   it('does not touch the server at all when the destination is the book it is in', async () => {

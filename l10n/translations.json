@@ -70,6 +70,10 @@
       "1 contacto seleccionado",
       "%{n} contactos seleccionados"
     ],
+    "1 contact is in both address books. Check which copy to keep and remove the other.": [
+      "Hay 1 contacto en las dos libretas. Comprueba qu\u00e9 copia quieres conservar y borra la otra.",
+      "Hay %{n} contactos en las dos libretas. Comprueba qu\u00e9 copias quieres conservar y borra las otras."
+    ],
     "1 contact moved, but its notes and history stayed in the old address book. Moving it again should bring them across.": [
       "1 contacto se ha movido, pero sus notas y su historial se han quedado en la libreta antigua. Al moverlo otra vez deberían ir con él.",
       "%{n} contactos se han movido, pero sus notas y su historial se han quedado en la libreta antigua. Al moverlos otra vez deberían ir con ellos."
