@@ -202,6 +202,14 @@ export function usePRM() {
   let book = ''
   let contact = ''
 
+  // The detail view keeps the panel alive while navigating between contacts,
+  // so a reply for the contact the user just left can land after the next one
+  // has already loaded. Every load takes a number; anything coming back with
+  // an old one is dropped instead of written. Without this a late reply
+  // overwrites the contact on screen, appends to the wrong timeline, or (on a
+  // 404, which means "no module") wipes a panel that answered fine.
+  let epoch = 0
+
   function reset() {
     notes.value = []
     dates.value = []
@@ -232,12 +240,17 @@ export function usePRM() {
    * complete, so callers can skip their follow-up work.
    */
   async function guard<T>(op: () => Promise<T>): Promise<T | undefined> {
+    const mine = epoch
     try {
       const out = await op()
+      // A reply for a contact the user already left says nothing about the
+      // panel in front of them, not even that the module is there.
+      if (mine !== epoch) return undefined
       available.value = true
       reportCRMAvailability(true)
       return out
     } catch (err) {
+      if (mine !== epoch) return undefined
       if (err instanceof PRMUnavailableError) {
         available.value = false
         reportCRMAvailability(false)
@@ -256,6 +269,11 @@ export function usePRM() {
    * state by the collection the contact lives in.
    */
   async function load(href: string | undefined, uid: string): Promise<void> {
+    // Taken before the early return too: navigating to a contact with no href
+    // has to invalidate whatever is still in flight just the same.
+    const mine = ++epoch
+    // Any page still on its way belongs to the contact being left behind.
+    timelineLoading.value = false
     const derived = bookFromHref(href)
     if (!derived || !uid) {
       // A contact that was never stored has nowhere to attach state to.
@@ -295,6 +313,7 @@ export function usePRM() {
           api().timeline(book, contact, null, TIMELINE_PAGE),
           api().contactSummary(book, contact)
         ])
+        if (mine !== epoch) return
         notes.value = n
         dates.value = d
         reminders.value = r
@@ -306,24 +325,32 @@ export function usePRM() {
         summary.value = s
       })
     } finally {
-      loading.value = false
+      // The newest load owns the spinner: an old one finishing must not say
+      // the panel is ready while the current contact is still loading.
+      if (mine === epoch) loading.value = false
     }
   }
 
   /** Append the next timeline page. No-op once the cursor is exhausted. */
   async function loadMoreTimeline(): Promise<void> {
     if (!timelineCursor.value || timelineLoading.value) return
+    const mine = epoch
     timelineLoading.value = true
     try {
       const page = await guard(() =>
         api().timeline(book, contact, timelineCursor.value, TIMELINE_PAGE)
       )
-      if (page) {
+      // `guard` already drops a stale reply, so `page` is undefined when the
+      // user moved on, and dropping `mine === epoch` here measurably kills no
+      // test: it is kept as a second lock on the cursor, because taking the
+      // cursor from another contact's page silently ends paging for the one in
+      // view and nothing else in this function would notice.
+      if (page && mine === epoch) {
         timeline.value = [...timeline.value, ...page.entries]
         timelineCursor.value = page.next
       }
     } finally {
-      timelineLoading.value = false
+      if (mine === epoch) timelineLoading.value = false
     }
   }
 

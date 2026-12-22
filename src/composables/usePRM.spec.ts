@@ -804,3 +804,283 @@ describe('usePRMMove', () => {
     spy.mockRestore()
   })
 })
+
+/**
+ * The detail view keeps `PRMPanel` alive while navigating between contacts, so
+ * every one of these starts a load for A, moves to B, and only then lets A's
+ * reply land. What A says must not reach the panel B is showing.
+ */
+describe('usePRM, replies that land after the user moved on', () => {
+  const HREF_B = 'https://cloud.example.com/carddav/u-1/contacts/zzz.vcf'
+
+  const reply = (status: number, body: unknown): Response => {
+    const payload = JSON.stringify(body)
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      json: () => Promise.resolve(JSON.parse(payload)),
+      text: () => Promise.resolve(payload)
+    } as Response
+  }
+
+  /**
+   * Answers everything at once except one endpoint of one contact, whose reply
+   * is handed to the test to fire whenever it wants.
+   */
+  function holding(
+    hold: { contact: string; path: string; skip?: number },
+    bodies: Record<string, unknown> = {}
+  ): { impl: typeof fetch; held: Array<(r: Response) => void> } {
+    const held: Array<(r: Response) => void> = []
+    let seen = 0
+    const impl = ((url: string): Promise<Response> => {
+      const u = new URL(url)
+      const path = u.pathname.replace('/index.php/apps/prm/api/v1/', '')
+      const who = u.searchParams.get('contact') ?? ''
+      const match = who === hold.contact && path === hold.path && !u.searchParams.has('cursor_at')
+      // `skip` lets a test hold, say, only the second timeline read of a
+      // contact: the first one belongs to the initial load.
+      if (match && seen++ < (hold.skip ?? 0)) {
+        return Promise.resolve(reply(200, bodies[`${who}:${path}`] ?? { entries: [], next: null }))
+      }
+      if (match) {
+        return new Promise<Response>((resolve) => {
+          held.push(resolve)
+        })
+      }
+      const key = `${who}:${path}`
+      if (key in bodies) return Promise.resolve(reply(200, bodies[key]))
+      if (path === 'timeline') return Promise.resolve(reply(200, { entries: [], next: null }))
+      if (path === 'summary') return Promise.resolve(reply(200, {}))
+      return Promise.resolve(reply(200, []))
+    }) as unknown as typeof fetch
+    return { impl, held }
+  }
+
+  async function until(done: () => boolean) {
+    for (let i = 0; i < 100; i++) {
+      if (done()) return
+      await new Promise((r) => setTimeout(r, 0))
+    }
+    throw new Error('condition never held')
+  }
+
+  it('does not overwrite the contact on screen with the previous one', async () => {
+    const { impl, held } = holding(
+      { contact: 'uid-A', path: 'notes' },
+      { 'uid-B:notes': [{ id: 9, title: 'B note' }] }
+    )
+    vi.stubGlobal('fetch', impl)
+
+    const prm = usePRM()
+    const first = prm.load(HREF, 'uid-A')
+    await until(() => held.length === 1)
+    await prm.load(HREF_B, 'uid-B')
+    expect(prm.notes.value.map((n) => n.title)).toEqual(['B note'])
+
+    held[0](reply(200, [{ id: 1, title: 'A note' }]))
+    await first
+
+    expect(prm.notes.value.map((n) => n.title)).toEqual(['B note'])
+  })
+
+  it('does not append a stale timeline page to another contact, nor take its cursor', async () => {
+    const { impl, held } = holding(
+      { contact: 'nobody', path: 'nothing' },
+      {
+        'uid-A:timeline': {
+          entries: [{ kind: 'note', id: 1, at: 20, title: 'A-newer' }],
+          next: { at: 20, kind: 'note', id: 1 }
+        },
+        'uid-B:timeline': {
+          entries: [{ kind: 'note', id: 9, at: 90, title: 'B-only' }],
+          next: { at: 90, kind: 'note', id: 9 }
+        }
+      }
+    )
+    // The held reply is the paged one, which `holding` lets through by cursor.
+    const paged: Array<(r: Response) => void> = []
+    const withPages = ((url: string): Promise<Response> => {
+      if (new URL(url).searchParams.has('cursor_at')) {
+        return new Promise<Response>((resolve) => {
+          paged.push(resolve)
+        })
+      }
+      return impl(url) as Promise<Response>
+    }) as unknown as typeof fetch
+    vi.stubGlobal('fetch', withPages)
+    void held
+
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-A')
+    const more = prm.loadMoreTimeline()
+    await until(() => paged.length === 1)
+
+    await prm.load(HREF_B, 'uid-B')
+    expect(prm.timeline.value.map((e) => e.title)).toEqual(['B-only'])
+
+    paged[0](
+      reply(200, { entries: [{ kind: 'note', id: 2, at: 10, title: 'A-older' }], next: null })
+    )
+    await more
+
+    expect(prm.timeline.value.map((e) => e.title)).toEqual(['B-only'])
+    // B's own cursor survives, so the user can still page the contact in view.
+    expect(prm.hasMoreTimeline()).toBe(true)
+  })
+
+  it('does not report a stale failure on the panel of a healthy contact', async () => {
+    const { impl, held } = holding(
+      { contact: 'uid-A', path: 'notes' },
+      { 'uid-B:notes': [{ id: 9, title: 'B note' }] }
+    )
+    vi.stubGlobal('fetch', impl)
+
+    const prm = usePRM()
+    const first = prm.load(HREF, 'uid-A')
+    await until(() => held.length === 1)
+    await prm.load(HREF_B, 'uid-B')
+
+    held[0](reply(500, { error: 'boom' }))
+    await first
+
+    expect(prm.error.value).toBeNull()
+    expect(prm.notes.value.map((n) => n.title)).toEqual(['B note'])
+  })
+
+  it('does not declare the module missing because the previous contact 404ed', async () => {
+    const { impl, held } = holding(
+      { contact: 'uid-A', path: 'notes' },
+      { 'uid-B:notes': [{ id: 9, title: 'B note' }] }
+    )
+    vi.stubGlobal('fetch', impl)
+
+    const prm = usePRM()
+    const first = prm.load(HREF, 'uid-A')
+    await until(() => held.length === 1)
+    await prm.load(HREF_B, 'uid-B')
+
+    held[0](reply(404, {}))
+    await first
+
+    // A 404 means "no prm module", which is true for the whole server. It is
+    // the wiping of a panel that answered fine that must not happen.
+    expect(prm.notes.value.map((n) => n.title)).toEqual(['B note'])
+    expect(prm.available.value).toBe(true)
+  })
+
+  it('does not let the refresh after a mutation land on the next contact', async () => {
+    // A mutation ends in a timeline and summary refresh. Those reads leave
+    // with the contact being edited, so they can come back after the user has
+    // already opened another one.
+    const { impl, held } = holding(
+      { contact: 'uid-A', path: 'timeline', skip: 1 },
+      {
+        'uid-A:timeline': {
+          entries: [{ kind: 'note', id: 1, at: 10, title: 'A-first' }],
+          next: null
+        },
+        'uid-B:timeline': {
+          entries: [{ kind: 'note', id: 9, at: 90, title: 'B-only' }],
+          next: null
+        }
+      }
+    )
+    vi.stubGlobal('fetch', impl)
+
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-A')
+    expect(prm.timeline.value.map((e) => e.title)).toEqual(['A-first'])
+
+    const edit = prm.addNote({ title: 'n', body: 'b' })
+    await until(() => held.length === 1)
+    await prm.load(HREF_B, 'uid-B')
+    expect(prm.timeline.value.map((e) => e.title)).toEqual(['B-only'])
+
+    held[0](
+      reply(200, { entries: [{ kind: 'note', id: 2, at: 11, title: 'A-refresh' }], next: null })
+    )
+    await edit
+
+    expect(prm.timeline.value.map((e) => e.title)).toEqual(['B-only'])
+  })
+
+  it('does not clear the spinner of the contact that is loading now', async () => {
+    const { impl, held } = holding({ contact: 'uid-A', path: 'notes' })
+    vi.stubGlobal('fetch', impl)
+
+    const prm = usePRM()
+    const first = prm.load(HREF, 'uid-A')
+    await until(() => held.length === 1)
+
+    // B starts loading and has not finished; A finishing must not say the
+    // panel is ready, because what is on screen is still on its way.
+    const { impl: slowB, held: heldB } = holding({ contact: 'uid-B', path: 'notes' })
+    vi.stubGlobal('fetch', slowB)
+    const second = prm.load(HREF_B, 'uid-B')
+    await until(() => heldB.length === 1)
+
+    held[0](reply(200, []))
+    await first
+    expect(prm.loading.value).toBe(true)
+
+    heldB[0](reply(200, []))
+    await second
+    expect(prm.loading.value).toBe(false)
+  })
+
+  it('leaves the next contact able to page even if a page was in flight', async () => {
+    const paged: Array<(r: Response) => void> = []
+    const base = holding(
+      { contact: 'nobody', path: 'nothing' },
+      {
+        'uid-A:timeline': {
+          entries: [{ kind: 'note', id: 1, at: 20, title: 'A-newer' }],
+          next: { at: 20, kind: 'note', id: 1 }
+        },
+        'uid-B:timeline': {
+          entries: [{ kind: 'note', id: 9, at: 90, title: 'B-only' }],
+          next: { at: 90, kind: 'note', id: 9 }
+        }
+      }
+    )
+    vi.stubGlobal('fetch', ((url: string): Promise<Response> => {
+      if (new URL(url).searchParams.has('cursor_at')) {
+        return new Promise<Response>((resolve) => {
+          paged.push(resolve)
+        })
+      }
+      return base.impl(url) as Promise<Response>
+    }) as unknown as typeof fetch)
+
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-A')
+    void prm.loadMoreTimeline()
+    await until(() => paged.length === 1)
+
+    // Leaving with a page in flight must not leave paging locked for good.
+    await prm.load(HREF_B, 'uid-B')
+    expect(prm.timelineLoading.value).toBe(false)
+
+    void prm.loadMoreTimeline()
+    await until(() => paged.length === 2)
+    expect(prm.timelineLoading.value).toBe(true)
+
+    // A's page arrives while B's is still out: it must not unlock the flag,
+    // which is what stops a second concurrent page from duplicating entries.
+    paged[0](
+      reply(200, { entries: [{ kind: 'note', id: 2, at: 10, title: 'A-older' }], next: null })
+    )
+    // Give the stale page every chance to be processed before asserting that
+    // it changed nothing: a bare `await` would check too early to see it.
+    for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0))
+    expect(prm.timelineLoading.value).toBe(true)
+    expect(prm.timeline.value.map((e) => e.title)).toEqual(['B-only'])
+
+    paged[1](
+      reply(200, { entries: [{ kind: 'note', id: 8, at: 80, title: 'B-older' }], next: null })
+    )
+    await until(() => prm.timelineLoading.value === false)
+    expect(prm.timeline.value.map((e) => e.title)).toEqual(['B-only', 'B-older'])
+  })
+})
