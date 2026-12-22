@@ -78,6 +78,8 @@ function harness(
     itemHrefs?: string[]
     /** Status a DELETE on this href answers with, instead of succeeding. */
     refuseDelete?: { href: string; status: number }
+    /** Status a PUT on this href answers with, instead of succeeding. */
+    refusePut?: { href: string; status: number }
     /** Milliseconds a successful DELETE takes. A refusal always answers at
      *  once, which is what makes the sliding window observable: on a real
      *  network a rejection comes back while the other workers are still busy. */
@@ -105,6 +107,12 @@ function harness(
     if (path === '/auth-app/tokens')
       return method === 'GET' ? reply('[]', []) : reply('', { token: 'app-tok' })
     if (method === 'PUT') {
+      if (opts.refusePut && path === opts.refusePut.href)
+        return reply('', {}, {
+          ok: false,
+          status: opts.refusePut.status,
+          statusText: 'Refused'
+        } as Partial<Response>)
       const etag = opts.putETag ?? null
       return reply('', {}, {
         ok: true,
@@ -290,6 +298,53 @@ describe('useCardDAV.updateContactsBatch', () => {
     ])
 
     expect(results.map((r) => r.etag)).toEqual(['"fresh"', '"fresh"'])
+  })
+})
+
+describe('useCardDAV.putContactsBatch', () => {
+  it('reports a 412 as already there, not as an error', async () => {
+    // The PUT carries `If-None-Match: *`, so a 412 means the server already
+    // holds that uid. Reported as an error it reaches the user as "it was
+    // changed on the server or on another device. Reload and try again",
+    // which is the If-Match meaning, is not true here, and sends them round a
+    // loop that answers 412 again (#200).
+    const { fetchMock, seen } = harness({
+      refusePut: { href: '/carddav/u-1/b1/b.vcf', status: 412 }
+    })
+    globalThis.fetch = fetchMock
+
+    const progress: number[] = []
+    const results = await useCardDAV().putContactsBatch(
+      [
+        { uid: 'a', vcard: 'A' },
+        { uid: 'b', vcard: 'B' }
+      ],
+      (done) => progress.push(done),
+      '/carddav/u-1/b1/'
+    )
+
+    expect(seen.filter((s) => s.method === 'PUT')).toHaveLength(2)
+    // A card already there answered like any other request, so it counts
+    // towards the progress: otherwise re-importing 500 cards stops the bar at
+    // however many were new and looks stuck halfway.
+    expect(progress).toEqual([1, 2])
+    expect(results.find((r) => r.uid === 'b')).toMatchObject({ exists: true })
+    expect(results.find((r) => r.uid === 'b')!.error).toBeUndefined()
+    expect(results.find((r) => r.uid === 'a')!.exists).toBeUndefined()
+  })
+
+  it('still reports any other refusal as an error', async () => {
+    const { fetchMock } = harness({ refusePut: { href: '/carddav/u-1/b1/b.vcf', status: 507 } })
+    globalThis.fetch = fetchMock
+
+    const results = await useCardDAV().putContactsBatch(
+      [{ uid: 'b', vcard: 'B' }],
+      undefined,
+      '/carddav/u-1/b1/'
+    )
+
+    expect(results[0].error).toBeTruthy()
+    expect(results[0].exists).toBeUndefined()
   })
 })
 

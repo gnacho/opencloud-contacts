@@ -125,7 +125,7 @@
              picked for this one case could not be verified and an unknown name
              renders as an empty hole. The text and the error list above say
              it. -->
-        <p>
+        <p v-if="importedCount || errors.length">
           {{
             importedCount
               ? $gettext('Import completed: %{ok} imported, %{err} errors', {
@@ -133,6 +133,20 @@
                   err: errors.length
                 })
               : $gettext('Nothing was imported. %{err} errors', { err: errors.length })
+          }}
+        </p>
+        <!-- Its own line, and the string is the one the move path already uses
+             for the same server answer (#185). A run where everything was
+             already present is not a failed import, so it does not get the
+             "nothing was imported, N errors" sentence above (#200). -->
+        <p v-if="alreadyCount" class="import-already">
+          {{
+            $ngettext(
+              '1 contact was already in that address book.',
+              '%{n} contacts were already in that address book.',
+              alreadyCount,
+              { n: alreadyCount }
+            )
           }}
         </p>
         <p v-if="skippedCount">
@@ -179,6 +193,11 @@ const doneCount = ref(0)
  * item by item, so nothing has to be inferred (#177).
  */
 const importedCount = ref(0)
+// Cards the server already held: a 412 from a PUT that carries
+// `If-None-Match: *`. Counted apart from both the writes and the errors,
+// because re-importing a backup is the normal way to produce a batch of
+// them and none of it went wrong (#200).
+const alreadyCount = ref(0)
 const errors = ref<string[]>([])
 const defaultGroup = ref('')
 const destination = ref<string>(defaultBook.value?.href ?? '')
@@ -279,11 +298,13 @@ async function startImport() {
   importing.value = true
   done.value = false
   doneCount.value = 0
-  // Reset for symmetry with the other two, not because a stale value can be
+  // Reset for symmetry with the others, not because a stale value can be
   // observed: the confirm button is disabled once `done` is set and there is no
   // way back to the picker from the done state, so this function runs at most
-  // once per mount - measured, dropping this line leaves the whole suite green.
+  // once per mount - measured, dropping either line leaves the whole suite
+  // green, and a test that pretended otherwise would be testing nothing.
   importedCount.value = 0
+  alreadyCount.value = 0
   errors.value = []
 
   const bookUrl = destination.value || undefined
@@ -291,32 +312,31 @@ async function startImport() {
   try {
     if (!parsed.value) return
 
+    // The two kinds differ in how a card is built and how it is named, and in
+    // nothing else. They used to carry a copy each of the upload and the
+    // report, and only the CSV copy was ever tested - measured: counting every
+    // result as imported in the vCard branch left the whole suite green (#200).
+    let items: { uid: string; vcard: string }[]
+    let names: string[]
     if (parsed.value.kind === 'csv') {
       const group = defaultGroup.value.trim() || undefined
-      const items = parsed.value.contacts.map((csvContact) =>
+      items = parsed.value.contacts.map((csvContact) =>
         csvContactToVCard(csvContact, group, $gettext)
       )
-      const results = await putContactsBatch(items, (done) => (doneCount.value = done), bookUrl)
-      importedCount.value = results.filter((r) => !r.error).length
-      for (let i = 0; i < results.length; i++) {
-        if (results[i].error) {
-          errors.value.push(
-            `${displayName(parsed.value.contacts[i])}: ${cardDAVMessage(results[i].error, $gettext)}`
-          )
-        }
-      }
+      names = parsed.value.contacts.map((csvContact) => displayName(csvContact))
     } else {
       // vCard 4.0 is normalised to the 3.0 this app writes by rebuilding each
       // parsed card through the shared builder, so the stored format is uniform.
-      const items = parsed.value.contacts.map((c) => ({ uid: c.uid, vcard: contactToVCard(c) }))
-      const results = await putContactsBatch(items, (done) => (doneCount.value = done), bookUrl)
-      importedCount.value = results.filter((r) => !r.error).length
-      for (let i = 0; i < results.length; i++) {
-        if (results[i].error) {
-          errors.value.push(
-            `${parsed.value.contacts[i].displayName}: ${cardDAVMessage(results[i].error, $gettext)}`
-          )
-        }
+      items = parsed.value.contacts.map((c) => ({ uid: c.uid, vcard: contactToVCard(c) }))
+      names = parsed.value.contacts.map((c) => c.displayName)
+    }
+
+    const results = await putContactsBatch(items, (done) => (doneCount.value = done), bookUrl)
+    importedCount.value = results.filter((r) => !r.error && !r.exists).length
+    alreadyCount.value = results.filter((r) => r.exists).length
+    for (let i = 0; i < results.length; i++) {
+      if (results[i].error) {
+        errors.value.push(`${names[i]}: ${cardDAVMessage(results[i].error, $gettext)}`)
       }
     }
   } catch (err) {
