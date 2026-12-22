@@ -76,8 +76,8 @@
             :entries="journal.entries.value"
             :contacts="contactOptions"
             :busy="journal.loading.value"
-            @add="journal.addEntry"
-            @edit="journal.editEntry"
+            :save="journal.addEntry"
+            :update="journal.editEntry"
             @remove="journal.removeEntry"
             @navigate="goToContact"
           />

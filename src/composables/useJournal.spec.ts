@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { JournalInput } from '../types/prm'
 
 // Same reason as usePRM's test: the composable only needs the access token,
 // and the real package drags the whole web runtime in.
@@ -8,6 +9,7 @@ vi.mock('@opencloud-eu/web-pkg', () => ({
 
 const { useJournal } = await import('./useJournal')
 const { PRMRequestError } = await import('../utils/prm-client')
+const { StaleAfterWriteError } = await import('../utils/prm-error')
 
 const BOOK = '/carddav/u-1/contacts/'
 
@@ -28,6 +30,14 @@ const entry = (id: number, over: Record<string, unknown> = {}) => ({
   ...over
 })
 
+/** A valid entry, since what these tests measure is never its contents. */
+const entryInput = (): JournalInput => ({
+  date: { year: 2026, month: 3, day: 14 },
+  title: 'nueva',
+  body: '',
+  mentions: []
+})
+
 /** Records every request and answers per endpoint, ignoring the query. */
 function route(replies: Record<string, Reply>, fallback: Reply = { status: 200, body: [] }) {
   const calls: string[] = []
@@ -38,7 +48,9 @@ function route(replies: Record<string, Reply>, fallback: Reply = { status: 200, 
     calls.push(`${init.method ?? 'GET'} ${path}`)
     urls.push(url)
     if (init.body) bodies.push(init.body as string)
-    const reply = replies[path] ?? fallback
+    // A key can name the method ("GET journal") when a test needs the write and
+    // the read of one endpoint to answer differently.
+    const reply = replies[`${init.method ?? 'GET'} ${path}`] ?? replies[path] ?? fallback
     const payload = reply.body === undefined ? '' : JSON.stringify(reply.body)
     return Promise.resolve({
       ok: reply.status >= 200 && reply.status < 300,
@@ -261,5 +273,84 @@ describe('useJournal', () => {
     // or with nothing, neither of which is the answer.
     expect(calls).toHaveLength(0)
     expect(journal.available.value).toBe(false)
+  })
+})
+
+describe('useJournal, a write is judged by the write', () => {
+  const page: Record<string, Reply> = {
+    journal: { status: 200, body: [entry(1)] },
+    'journal/periods': { status: 200, body: [] }
+  }
+
+  async function opened() {
+    vi.stubGlobal('fetch', route(page).impl)
+    const j = useJournal()
+    await j.open(BOOK)
+    return j
+  }
+
+  it('answers that the entry was written even when the reload fails', async () => {
+    const j = await opened()
+    vi.stubGlobal(
+      'fetch',
+      route({
+        ...page,
+        'POST journal': { status: 201, body: entry(9) },
+        'GET journal': { status: 500, body: { message: 'boom' } }
+      }).impl
+    )
+
+    await expect(j.addEntry(entryInput())).resolves.toBe(true)
+    // The entry is on the server. Saying the server never answered would ask
+    // for a retry that writes the same day twice.
+    expect(j.error.value).toBeInstanceOf(StaleAfterWriteError)
+  })
+
+  it('reports nothing at all when everything worked', async () => {
+    const j = await opened()
+    vi.stubGlobal('fetch', route({ ...page, 'POST journal': { status: 201, body: entry(9) } }).impl)
+
+    await expect(j.addEntry(entryInput())).resolves.toBe(true)
+    expect(j.error.value).toBeNull()
+  })
+
+  it('still reports an entry the server refused', async () => {
+    const j = await opened()
+    vi.stubGlobal('fetch', route({ ...page, 'POST journal': { status: 400, body: {} } }).impl)
+
+    await expect(j.addEntry(entryInput())).resolves.toBe(false)
+    expect(j.error.value).toBeInstanceOf(PRMRequestError)
+  })
+
+  it('does not hide the journal because one entry could not be written', async () => {
+    const j = await opened()
+    vi.stubGlobal('fetch', route({ ...page, 'POST journal': { status: 503 } }).impl)
+
+    await expect(j.addEntry(entryInput())).resolves.toBe(false)
+    // A 503 is maintenance, not a module uninstalled while somebody was
+    // writing. Emptying the view takes the text with it, and tells the user
+    // the journal does not exist instead of that the entry did not save.
+    expect(j.available.value).toBe(true)
+    expect(j.entries.value).toHaveLength(1)
+    expect(j.error.value).not.toBeNull()
+  })
+
+  it('does not hide the journal when the write never left the browser', async () => {
+    const j = await opened()
+    vi.stubGlobal('fetch', (() => Promise.reject(new TypeError('Failed to fetch'))) as never)
+
+    await expect(j.addEntry(entryInput())).resolves.toBe(false)
+    expect(j.available.value).toBe(true)
+    expect(j.error.value).not.toBeNull()
+  })
+
+  it('lets a read decide the module is gone', async () => {
+    const j = await opened()
+    vi.stubGlobal('fetch', route({}, { status: 404 }).impl)
+
+    // The other half of the rule: whether the module is there is a question
+    // the reads answer, and they still answer it.
+    await j.reload()
+    expect(j.available.value).toBe(false)
   })
 })

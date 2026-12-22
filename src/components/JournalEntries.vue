@@ -152,13 +152,24 @@ const props = withDefaults(
     /** Contacts of this address book, to turn stored UIDs into names. */
     contacts?: Array<{ uid: string; displayName: string }>
     busy?: boolean
+    /**
+     * Write the entry, answering whether it reached the server.
+     *
+     * A prop and not an event because the answer is the point: `emit` cannot
+     * carry one back, and this form used to clear itself on submit without
+     * one. The entry here is the only place in the app where somebody writes
+     * at length, there is no other copy of that text, and a write can fail
+     * with the server unreachable - so emptying the form before knowing threw
+     * away a page of writing and said nothing about it.
+     */
+    save: (input: JournalInput) => Promise<boolean>
+    /** Same contract as `save`, for an entry that already exists. */
+    update: (id: number, input: JournalInput) => Promise<boolean>
   }>(),
   { contacts: () => [], busy: false }
 )
 
 const emit = defineEmits<{
-  add: [input: JournalInput]
-  edit: [id: number, input: JournalInput]
   remove: [id: number]
   navigate: [uid: string]
 }>()
@@ -239,7 +250,7 @@ function cancel() {
   formError.value = ''
 }
 
-function submit() {
+async function submit() {
   const parts = form.date.split('-').map(Number)
   if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n) || n === 0)) {
     formError.value = $gettext('An entry needs the day it is about.')
@@ -259,9 +270,12 @@ function submit() {
     mood: form.mood,
     mentions: [...form.mentions]
   }
-  if (editingId.value !== null) emit('edit', editingId.value, input)
-  else emit('add', input)
-  cancel()
+  const landed =
+    editingId.value !== null ? await props.update(editingId.value, input) : await props.save(input)
+  // Only a write that got through may empty the form. When it did not, the
+  // text stays exactly as it was typed and the view says why above it, so the
+  // next attempt is one button press rather than writing the entry again.
+  if (landed) cancel()
 }
 
 async function remove(entry: PRMJournalEntry) {
