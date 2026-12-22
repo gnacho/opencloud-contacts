@@ -505,8 +505,12 @@ async function setDefaultGroup() {
       contacts.value.map((c) => {
         const u = byHref.get(c.href!)
         if (!u) return c
-        // Keep the fresh ETag so the next edit is protected too.
-        return { ...u, etag: etagByHref.get(c.href!) ?? u.etag }
+        // The fresh ETag, so the next edit is protected too - and nothing at
+        // all when the server gave none, never the one read before the write.
+        // That stale validator no longer identifies the card the server now
+        // holds, so the next save would fail with 412 and be reported as a
+        // conflict with the user's own previous action (#171).
+        return { ...u, etag: etagByHref.get(c.href!) }
       })
     )
     if (conflicts.length) {

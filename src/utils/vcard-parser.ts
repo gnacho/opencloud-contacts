@@ -527,7 +527,7 @@ export function parseVCard(raw: string, uid: string): Contact {
  * normalisation). Without decoding, folded vCard lines are not unfolded correctly
  * and binary fields like PHOTO get &#13; injected into their base64 data.
  */
-function decodeXmlEntities(text: string): string {
+export function decodeXmlEntities(text: string): string {
   return (
     text
       .replace(/&#13;/g, '\r')

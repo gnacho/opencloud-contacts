@@ -1,0 +1,284 @@
+// @vitest-environment jsdom
+//
+// The write paths, kept apart from the other useCardDAV specs for the reason
+// given at the top of useCardDAV.batch.spec.ts: each harness needs its own
+// routing, and merging them makes the stubs fight over the same global.
+//
+// What is covered here is not the happy path - a reply that carries a fresh,
+// strong ETag needs no help - but what the app does when the reply is less
+// than ideal, which is where #171 lived.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@opencloud-eu/web-pkg', () => ({
+  useAuthStore: () => ({ accessToken: 'bearer-token' }),
+  useUserStore: () => ({ user: { id: 'u-1' } })
+}))
+vi.mock('./useContactStore', () => ({
+  useContactStore: () => ({ setContacts: () => {} })
+}))
+
+const { useCardDAV, ContactConflictError } = await import('./useCardDAV')
+
+const ORIGIN = 'http://localhost:3000'
+const HREF = '/carddav/u-1/b1/a.vcf'
+
+const BOOKS_XML = `<?xml version="1.0" encoding="utf-8"?>
+<d:multistatus xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav">
+  <d:response><d:href>/carddav/u-1/b1/</d:href><d:propstat><d:prop>
+    <d:displayname>B1</d:displayname>
+    <d:resourcetype><d:collection/><card:addressbook/></d:resourcetype>
+  </d:prop></d:propstat></d:response>
+</d:multistatus>`
+
+/** A book listing with two contacts in it, for the delete-everything path. */
+const ITEMS_XML = `<?xml version="1.0" encoding="utf-8"?>
+<d:multistatus xmlns:d="DAV:">
+  <d:response><d:href>/carddav/u-1/b1/</d:href></d:response>
+  <d:response><d:href>/carddav/u-1/b1/a.vcf</d:href></d:response>
+  <d:response><d:href>/carddav/u-1/b1/b.vcf</d:href></d:response>
+</d:multistatus>`
+
+/**
+ * A PROPFIND reply for one card. The validator is wrapped in whitespace and its
+ * quotes are escaped on purpose: both are what a real server sends - XML is
+ * indented, and `"` inside an element is commonly written `&quot;` even though
+ * it need not be - and an ETag kept with either of those in it matches nothing.
+ */
+const etagReply = (href: string, etag: string) => `<?xml version="1.0" encoding="utf-8"?>
+<d:multistatus xmlns:d="DAV:">
+  <d:response><d:href>${href}</d:href><d:propstat>
+    <d:prop>
+      <d:getetag>
+        ${etag.replace(/"/g, '&quot;')}
+      </d:getetag>
+    </d:prop>
+    <d:status>HTTP/1.1 200 OK</d:status>
+  </d:propstat></d:response>
+</d:multistatus>`
+
+type Seen = { method: string; path: string; headers: Record<string, string> }
+
+/**
+ * Routes by method. `putETag` is what the PUT reply carries (null for none),
+ * `storedETag` what a PROPFIND on a single card reports.
+ */
+function harness(
+  opts: {
+    putETag?: string | null
+    storedETag?: string | null
+    etagFails?: 'network' | 'status'
+  } = {}
+) {
+  const seen: Seen[] = []
+  const reply = (body: string, json: unknown = {}, extra: Partial<Response> = {}) =>
+    Promise.resolve({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      headers: { get: (): string | null => null },
+      text: () => Promise.resolve(body),
+      json: () => Promise.resolve(json),
+      ...extra
+    } as unknown as Response)
+
+  const fetchMock = vi.fn((input: string, init: RequestInit = {}) => {
+    const url = input.startsWith('http') ? input : `${ORIGIN}${input}`
+    const path = new URL(url).pathname
+    const method = init.method ?? 'GET'
+    seen.push({ method, path, headers: (init.headers ?? {}) as Record<string, string> })
+
+    if (path === '/auth-app/tokens')
+      return method === 'GET' ? reply('[]', []) : reply('', { token: 'app-tok' })
+    if (method === 'PUT') {
+      const etag = opts.putETag ?? null
+      return reply('', {}, {
+        ok: true,
+        status: 204,
+        headers: { get: (k: string) => (k.toLowerCase() === 'etag' ? etag : null) }
+      } as Partial<Response>)
+    }
+    if (method === 'PROPFIND') {
+      if (path === '/carddav/u-1/b1/') return reply(ITEMS_XML)
+      if (path.endsWith('.vcf')) {
+        if (opts.etagFails === 'network') return Promise.reject(new TypeError('Failed to fetch'))
+        if (opts.etagFails === 'status')
+          return reply('', {}, { ok: false, status: 503 } as Partial<Response>)
+        return reply(opts.storedETag ? etagReply(path, opts.storedETag) : BOOKS_XML)
+      }
+      return reply(BOOKS_XML)
+    }
+    return reply('')
+  })
+  return { fetchMock: fetchMock as unknown as typeof fetch, seen }
+}
+
+const realFetch = globalThis.fetch
+beforeEach(() => {
+  Object.defineProperty(window, 'location', {
+    value: new URL(ORIGIN) as unknown as Location,
+    writable: true
+  })
+})
+afterEach(() => {
+  globalThis.fetch = realFetch
+})
+
+describe('useCardDAV.updateContact', () => {
+  it('answers with the ETag the reply carries', async () => {
+    const { fetchMock, seen } = harness({ putETag: '"v2"' })
+    globalThis.fetch = fetchMock
+
+    const etag = await useCardDAV().updateContact(HREF, 'BEGIN:VCARD\r\nEND:VCARD', '"v1"')
+
+    expect(etag).toBe('"v2"')
+    // The known ETag guards the write, so a change made meanwhile surfaces as a
+    // conflict instead of being overwritten.
+    expect(seen.find((s) => s.method === 'PUT')!.headers['If-Match']).toBe('"v1"')
+    // Nothing to resolve: no extra request on the card.
+    expect(seen.filter((s) => s.method === 'PROPFIND' && s.path.endsWith('.vcf'))).toHaveLength(0)
+  })
+
+  it('asks the server when the reply carries no ETag', async () => {
+    // RFC 6352 §6.3.2.1 only has the server send one when the stored card is
+    // exactly what was sent, and tells the client to fetch it otherwise. The
+    // app used to answer undefined, which is what the store then kept.
+    const { fetchMock, seen } = harness({ putETag: null, storedETag: '"v2"' })
+    globalThis.fetch = fetchMock
+
+    const etag = await useCardDAV().updateContact(HREF, 'X', '"v1"')
+
+    expect(etag).toBe('"v2"')
+    expect(seen.filter((s) => s.method === 'PROPFIND' && s.path === HREF)).toHaveLength(1)
+  })
+
+  it('keeps protecting the next save after a reply with no ETag', async () => {
+    // The regression itself: EditContactDialog stores whatever comes back and
+    // ContactDetailView does not reload, so an undefined here switched conflict
+    // detection off for the rest of the session - measured, the second PUT went
+    // out with no If-Match at all.
+    const { fetchMock, seen } = harness({ putETag: null, storedETag: '"v2"' })
+    globalThis.fetch = fetchMock
+    const { updateContact } = useCardDAV()
+
+    const first = await updateContact(HREF, 'X', '"v1"')
+    await updateContact(HREF, 'Y', first)
+
+    const puts = seen.filter((s) => s.method === 'PUT')
+    expect(puts).toHaveLength(2)
+    expect(puts[1].headers['If-Match']).toBe('"v2"')
+  })
+
+  it('refuses a weak ETag, which no If-Match can ever match', async () => {
+    // RFC 9110 §13.1.1: the origin server MUST compare If-Match with the strong
+    // function, and §8.8.3.2 defines that as "both are not weak". Sending a
+    // weak validator back is a guaranteed 412, which reads to the user as a
+    // conflict they cannot resolve.
+    const { fetchMock, seen } = harness({ putETag: 'W/"v2"', storedETag: '"v3"' })
+    globalThis.fetch = fetchMock
+
+    const etag = await useCardDAV().updateContact(HREF, 'X', '"v1"')
+
+    expect(etag).toBe('"v3"')
+    expect(seen.filter((s) => s.method === 'PROPFIND' && s.path === HREF)).toHaveLength(1)
+  })
+
+  it('answers with nothing rather than with a validator it cannot use', async () => {
+    // Both the reply and the card report a weak one: there is no precondition
+    // to be had. Answering undefined leaves the next save unprotected, which is
+    // bad; answering the weak one would make every later save fail with 412,
+    // which leaves the user no way to save at all.
+    const { fetchMock } = harness({ putETag: 'W/"v2"', storedETag: 'W/"v3"' })
+    globalThis.fetch = fetchMock
+
+    expect(await useCardDAV().updateContact(HREF, 'X', '"v1"')).toBeUndefined()
+  })
+
+  it('never answers with the ETag the caller came in with', async () => {
+    // The card on the server has changed, so the validator read before the
+    // write no longer identifies it. Handing it back - which ContactsView did
+    // with `?? u.etag` - makes the next save fail with 412 by definition.
+    const { fetchMock } = harness({ putETag: null, storedETag: null })
+    globalThis.fetch = fetchMock
+
+    expect(await useCardDAV().updateContact(HREF, 'X', '"v1"')).toBeUndefined()
+  })
+
+  it('turns a 412 into a conflict the dialog can recognise', async () => {
+    // What If-Match is for: the card changed since it was read, so the write is
+    // refused instead of overwriting someone else's edit. EditContactDialog
+    // keys its whole conflict message off this error type.
+    const { fetchMock } = harness()
+    globalThis.fetch = fetchMock
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = ((input: string, init: RequestInit = {}) =>
+      (init.method ?? 'GET') === 'PUT'
+        ? Promise.resolve({
+            ok: false,
+            status: 412,
+            headers: { get: (): string | null => null },
+            text: () => Promise.resolve('')
+          } as unknown as Response)
+        : (originalFetch as typeof fetch)(input, init)) as typeof fetch
+
+    await expect(useCardDAV().updateContact(HREF, 'X', '"v1"')).rejects.toSatisfy(
+      (err: unknown) => err instanceof ContactConflictError
+    )
+  })
+
+  it.each([
+    ['the request fails', 'network'],
+    ['the server refuses it', 'status']
+  ] as const)('still reports the save as done when %s', async (_name, etagFails) => {
+    // The PUT already succeeded. Letting a failure of the follow-up surface
+    // would tell the user their edit was lost when it was not, and they would
+    // type it again. Unprotected is the same state as before the resolution
+    // existed; losing the edit is worse.
+    const { fetchMock } = harness({ putETag: null, etagFails })
+    globalThis.fetch = fetchMock
+
+    await expect(useCardDAV().updateContact(HREF, 'X', '"v1"')).resolves.toBeUndefined()
+  })
+})
+
+describe('useCardDAV.updateContactsBatch', () => {
+  it('resolves a missing ETag for every item', async () => {
+    const { fetchMock } = harness({ putETag: null, storedETag: '"fresh"' })
+    globalThis.fetch = fetchMock
+
+    const results = await useCardDAV().updateContactsBatch([
+      { href: '/carddav/u-1/b1/a.vcf', vcard: 'A', etag: '"1"' },
+      { href: '/carddav/u-1/b1/b.vcf', vcard: 'B', etag: '"2"' }
+    ])
+
+    expect(results.map((r) => r.etag)).toEqual(['"fresh"', '"fresh"'])
+  })
+})
+
+describe('useCardDAV.deleteAllContacts', () => {
+  it('reports how many it deleted when nobody is watching the progress', async () => {
+    // `onProgress?.(++done, total)` short-circuits with no callback, and an
+    // optional call does not evaluate its arguments - so the counter never
+    // moved and the function reported 0 after deleting everything.
+    const { fetchMock, seen } = harness()
+    globalThis.fetch = fetchMock
+
+    const deleted = await useCardDAV().deleteAllContacts()
+
+    expect(seen.filter((s) => s.method === 'DELETE').map((s) => s.path)).toEqual([
+      '/carddav/u-1/b1/a.vcf',
+      '/carddav/u-1/b1/b.vcf'
+    ])
+    expect(deleted).toBe(2)
+  })
+
+  it('reports the same count whether or not a callback is passed', async () => {
+    const { fetchMock } = harness()
+    globalThis.fetch = fetchMock
+    const seenProgress: number[] = []
+
+    const deleted = await useCardDAV().deleteAllContacts((done) => seenProgress.push(done))
+
+    expect(deleted).toBe(2)
+    expect(seenProgress).toEqual([0, 1, 2])
+  })
+})
