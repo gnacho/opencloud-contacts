@@ -756,6 +756,26 @@ describe('ContactsView - moving contacts to another address book', () => {
     expect(store.contacts.value.find((c) => c.uid === 'ada')!.href).toBe(`${WORK}ada.vcf`)
   })
 
+  it('leaves the card pointing at the source when it is in both books', async () => {
+    // The same reason as the copied case next to it: the card really is in two
+    // places, and the old href is the half of the truth the store can hold.
+    // Rewriting it to the destination would hand the app's only handle to the
+    // copy it is least sure about - the one it did not write and cannot read.
+    //
+    // Measured: this does not catch a mutant nothing else catches. Rewriting
+    // the href fails the selection tests too, because the filter keys on href
+    // and a rewritten one stops matching. That is exactly as true of the
+    // copied case next door, which is pinned here anyway and deliberately: it
+    // states the guarantee instead of leaning on where the selection filter
+    // happens to look.
+    withBooks([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf`, inBoth: true }])
+    const wrapper = await openMove(mountView())
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(store.contacts.value.find((c) => c.uid === 'ada')!.href).toBe(`${WORK}ada.vcf`)
+  })
+
   it('says a card was already there, which is not a failure', async () => {
     withBooks([{ href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf`, exists: true }])
     const wrapper = await openMove(mountView())
@@ -802,22 +822,26 @@ describe('ContactsView - moving contacts to another address book', () => {
   })
 
   it('reports each outcome of a mixed batch separately', async () => {
-    // Three states at once is not three degrees of one thing, and one summary
-    // line would hide the only one that needs a human.
+    // Four states at once is not four degrees of one thing, and one summary
+    // line would hide the ones that need a human. The two that do - a card in
+    // both books and a card that would not leave - are also the two that read
+    // most like the harmless one, which is what makes the collapsing tempting.
     withBooks([
       { href: `${WORK}ada.vcf`, toHref: `${HOME}ada.vcf` },
       { href: `${WORK}c2.vcf`, toHref: `${HOME}c2.vcf`, exists: true },
       { href: `${WORK}c3.vcf`, toHref: `${HOME}c3.vcf`, copied: true },
-      { href: `${WORK}c4.vcf`, error: new Error('nope') }
+      { href: `${WORK}c4.vcf`, toHref: `${HOME}c4.vcf`, inBoth: true },
+      { href: `${WORK}c5.vcf`, error: new Error('nope') }
     ])
     const wrapper = await openMove(mountView())
     await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
     await wrapper.vm.$nextTick()
 
     const notices = wrapper.findAll('.delete-error').map((n) => n.text())
-    expect(notices).toHaveLength(3)
+    expect(notices).toHaveLength(4)
     expect(notices.join(' ')).toContain('already in that address book')
     expect(notices.join(' ')).toContain('copied but could not be removed')
+    expect(notices.join(' ')).toContain('in both address books')
     expect(notices.join(' ')).toContain('could not be moved')
   })
 
