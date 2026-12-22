@@ -175,7 +175,16 @@ const COLUMN_MAP: Record<string, keyof CsvContact> = {
   Notes: 'notes'
 }
 
-/** Strip UTF-8 BOM and surrounding whitespace from a header cell */
+/**
+ * Strip UTF-8 BOM and surrounding whitespace from a header cell.
+ *
+ * The two halves overlap on purpose-ish: `trim()` already removes U+FEFF,
+ * since ECMAScript counts it as whitespace (`'\uFEFF'.trim() === ''`). The
+ * explicit strip is kept because it says what the input is - Thunderbird
+ * writes a BOM - but it means neither half can be tested on its own, and a
+ * mutation sweep that deletes either one stays green. What the tests do hold
+ * down is the trimming itself, through a header padded with spaces.
+ */
 function normalizeHeader(s: string): string {
   return s.replace(/^\uFEFF/, '').trim()
 }
