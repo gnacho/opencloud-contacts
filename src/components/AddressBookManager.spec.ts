@@ -16,6 +16,8 @@ const api = vi.hoisted(() => {
     renameAddressBook: ReturnType<typeof vi.fn>
     deleteAddressBook: ReturnType<typeof vi.fn>
     loadContacts: ReturnType<typeof vi.fn>
+    loading: { value: boolean }
+    error: { value: unknown }
   } = {
     addressBooks: [
       { href: 'https://cloud.example/carddav/u-1/a/', displayName: 'Personal' },
@@ -26,7 +28,11 @@ const api = vi.hoisted(() => {
     createAddressBook: vi.fn().mockResolvedValue('https://cloud.example/carddav/u-1/a/family/'),
     renameAddressBook: vi.fn().mockResolvedValue(undefined),
     deleteAddressBook: vi.fn().mockResolvedValue(undefined),
-    loadContacts: vi.fn().mockResolvedValue(undefined)
+    loadContacts: vi.fn().mockResolvedValue(undefined),
+    // Whether the cards are known at all, which is not the same question as
+    // how many there are (#194).
+    loading: { value: false },
+    error: { value: null }
   }
   return state
 })
@@ -39,7 +45,9 @@ vi.mock('../composables/useCardDAV', () => ({
     createAddressBook: api.createAddressBook,
     renameAddressBook: api.renameAddressBook,
     deleteAddressBook: api.deleteAddressBook,
-    loadContacts: api.loadContacts
+    loadContacts: api.loadContacts,
+    loading: api.loading,
+    error: api.error
   })
 }))
 
@@ -70,6 +78,8 @@ beforeEach(() => {
   api.renameAddressBook.mockClear()
   api.deleteAddressBook.mockClear()
   api.loadContacts.mockClear()
+  api.loading.value = false
+  api.error.value = null
   stored.contacts.value = []
 })
 
@@ -244,5 +254,177 @@ describe('AddressBookManager - the card count of a book', () => {
   it('says zero in the plural, which is right in both languages', () => {
     expect(countOf(0)).toBe('0 contacts')
     expect(countOf(0, 'es')).toBe('0 contactos')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Issue #194. Discovery and listing are two requests. A REPORT that fails
+// leaves the books in the store with no cards behind them, and `loading` back
+// to false - so "this book holds nothing" and "nobody knows what this book
+// holds" look identical to every path that reads the count.
+// ---------------------------------------------------------------------------
+
+describe('AddressBookManager - when the contacts are not known', () => {
+  /** Books discovered, cards never listed: the state a failed REPORT leaves. */
+  function unloaded() {
+    stored.contacts.value = []
+    api.error.value = new Error('REPORT failed')
+  }
+
+  const deleteButtonFor = (wrapper: ReturnType<typeof mountWithGettext>, i: number) =>
+    wrapper.findAll('.abm-row').at(i)!.find('.abm-delete')
+
+  it('does not call a book empty when its contacts were never loaded', () => {
+    unloaded()
+    const wrapper = mountWithGettext(AddressBookManager)
+
+    expect(textsOf(wrapper, '.abm-count')).not.toContain('0 contacts')
+  })
+
+  it('does not count while the contacts are still loading either', () => {
+    // The other half of "known": a reload in flight is not an empty book.
+    // Without this, dropping `loading` from the check changes nothing visible.
+    stored.contacts.value = []
+    api.loading.value = true
+    const wrapper = mountWithGettext(AddressBookManager)
+
+    expect(textsOf(wrapper, '.abm-count')).toEqual([])
+  })
+
+  it('still says a delete cannot be undone when the count is unknown', async () => {
+    // The warning used to hang off `n > 0`, so an unknown count was asked
+    // about as if the book were empty: a question that sounds harmless about
+    // the one operation that cannot be taken back.
+    unloaded()
+    const wrapper = mountWithGettext(AddressBookManager)
+
+    await deleteButtonFor(wrapper, 0).trigger('click')
+    await wrapper.vm.$nextTick()
+
+    const asked = confirmation(wrapper)
+    expect(asked?.detail).toBeTruthy()
+    expect(asked?.detail).toContain('cannot be undone')
+  })
+
+  it('puts no number in a warning it cannot count', async () => {
+    unloaded()
+    const wrapper = mountWithGettext(AddressBookManager)
+
+    await deleteButtonFor(wrapper, 0).trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(confirmation(wrapper)?.detail).not.toMatch(/\d/)
+  })
+
+  it('refuses to export a book instead of handing back an empty file', async () => {
+    // Export is what a careful user does right before deleting. An empty .vcf
+    // is worse than an error: it looks like a backup.
+    unloaded()
+    const createObjectURL = vi.fn().mockReturnValue('blob:mock')
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL: vi.fn() })
+    const wrapper = mountWithGettext(AddressBookManager)
+
+    await buttonByText(wrapper, 'Export').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(createObjectURL).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Could not load contacts')
+    vi.unstubAllGlobals()
+  })
+
+  it('counts and exports normally once the contacts are there', async () => {
+    // The control: nothing above may cost the working case.
+    stored.contacts.value = [cardIn(A, 'c1'), cardIn(A, 'c2')]
+    const createObjectURL = vi.fn().mockReturnValue('blob:mock')
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL: vi.fn() })
+    const wrapper = mountWithGettext(AddressBookManager)
+
+    expect(textsOf(wrapper, '.abm-count')).toEqual(['2 contacts', '0 contacts'])
+    await buttonByText(wrapper, 'Export').trigger('click')
+    expect(createObjectURL).toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Issue #194, second half. Five mutants of `exportBook` - export nothing,
+// export everything, export the other books, fix the file name, drop the file
+// name sanitiser - all survived the full suite. The only test there asserted
+// that `URL.createObjectURL` had been called, never what was in the blob.
+// ---------------------------------------------------------------------------
+
+describe('AddressBookManager - what an export actually contains', () => {
+  let exported = ''
+
+  /**
+   * Captures the blob and the anchor the export builds. `createElement` is
+   * delegated for every tag but the anchor: replacing it wholesale breaks
+   * mounting, which needs real elements to append.
+   */
+  function captureExport() {
+    exported = ''
+    const link = { href: '', download: '', click: vi.fn() }
+    class FakeBlob {
+      constructor(parts: string[]) {
+        exported = parts.join('')
+      }
+    }
+    vi.stubGlobal('Blob', FakeBlob)
+    vi.stubGlobal('URL', { ...URL, createObjectURL: () => 'blob:mock', revokeObjectURL: vi.fn() })
+    const real = document.createElement.bind(document)
+    vi.spyOn(document, 'createElement').mockImplementation((tag: string) =>
+      tag === 'a' ? (link as unknown as HTMLElement) : real(tag)
+    )
+    return link
+  }
+
+  /** The Export button of one row, by its label rather than its position. */
+  const exportButtonFor = (wrapper: ReturnType<typeof mountWithGettext>, i: number) =>
+    wrapper
+      .findAll('.abm-row')
+      .at(i)!
+      .findAll('button')
+      .find((b) => b.text().replace(/\s+/g, ' ').trim() === 'Export')!
+
+  it('exports the cards of that book and none of the others', async () => {
+    stored.contacts.value = [cardIn(A, 'mine-1'), cardIn(A, 'mine-2'), cardIn(B, 'theirs')]
+    const wrapper = mountWithGettext(AddressBookManager)
+    captureExport()
+
+    await exportButtonFor(wrapper, 0).trigger('click')
+
+    expect(exported).toContain('mine-1')
+    expect(exported).toContain('mine-2')
+    expect(exported).not.toContain('theirs')
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('names the file after the book it exported', async () => {
+    stored.contacts.value = [cardIn(B, 'c1')]
+    const wrapper = mountWithGettext(AddressBookManager)
+    const anchor = captureExport()
+
+    await exportButtonFor(wrapper, 1).trigger('click')
+
+    expect(anchor.download).toBe('Work.vcf')
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('keeps a book name with a slash in it out of the file name', async () => {
+    api.addressBooks = [
+      { href: A, displayName: 'Home/Work: "mixed"' },
+      { href: B, displayName: 'Work' }
+    ]
+    stored.contacts.value = [cardIn(A, 'c1')]
+    const wrapper = mountWithGettext(AddressBookManager)
+    const anchor = captureExport()
+
+    await exportButtonFor(wrapper, 0).trigger('click')
+
+    expect(anchor.download).toBe('Home_Work_ _mixed_.vcf')
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 })

@@ -34,7 +34,7 @@
               <span v-if="book.href === defaultBook?.href" class="abm-default">{{
                 $gettext('Default')
               }}</span>
-              <span class="abm-count">{{ countLabel(book) }}</span>
+              <span v-if="countLabel(book)" class="abm-count">{{ countLabel(book) }}</span>
             </div>
 
             <div v-if="renaming?.href === book.href" class="abm-rename">
@@ -84,7 +84,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { useConfirm } from '../composables/useConfirm'
 import ConfirmDialog from './ConfirmDialog.vue'
@@ -111,7 +111,9 @@ const {
   createAddressBook,
   renameAddressBook,
   deleteAddressBook,
-  loadContacts
+  loadContacts,
+  loading,
+  error: loadError
 } = useCardDAV()
 const { contacts } = useContactStore()
 
@@ -121,13 +123,24 @@ const error = ref('')
 const renaming = ref<AddressBook | null>(null)
 const renameValue = ref('')
 
+/**
+ * Whether the cards are known at all, which is a different question from how
+ * many there are. Discovery and listing are two requests: a REPORT that fails
+ * leaves the books in the store with nothing behind them and `loading` back to
+ * false, so an empty store reads as "every book is empty" to anything that
+ * only counts. The counting is right; believing it is what went wrong (#194).
+ */
+const contactsKnown = computed(() => !loading.value && !loadError.value)
+
 function countIn(book: AddressBook): number {
   return contacts.value.filter((c) => c.href && collectionHrefOf(c.href) === book.href).length
 }
 
-/** How many cards the book holds. An empty book is normal here, and gettext
- *  answers zero with the plural form, which is what both languages want. */
+/** How many cards the book holds, or nothing when that is not known. An empty
+ *  book is normal here, and gettext answers zero with the plural form, which is
+ *  what both languages want. */
 function countLabel(book: AddressBook): string {
+  if (!contactsKnown.value) return ''
   const n = countIn(book)
   return $ngettext('1 contact', '%{n} contacts', n, { n })
 }
@@ -173,6 +186,25 @@ async function rename(book: AddressBook) {
   }
 }
 
+/**
+ * The second half of the question: what goes with the book. Three cases, not
+ * two - an unknown count used to fall in with "empty" and lose the warning
+ * altogether, which is the half that must never go missing (#194).
+ */
+function detailFor(n: number): string | undefined {
+  if (!contactsKnown.value)
+    return $gettext(
+      'Its contacts could not be loaded, so how many go with it is unknown. This cannot be undone.'
+    )
+  if (n === 0) return undefined
+  return $ngettext(
+    '%{n} contact will be deleted with it. This cannot be undone.',
+    '%{n} contacts will be deleted with it. This cannot be undone.',
+    n,
+    { n }
+  )
+}
+
 async function remove(book: AddressBook) {
   const n = countIn(book)
   // The guard in deleteAddressBook refuses the home/out-of-scope books; the
@@ -182,15 +214,7 @@ async function remove(book: AddressBook) {
   // contacts" got written: a count crammed into a sentence with no plural.
   const confirmed = await askConfirm({
     question: $gettext('Delete the address book "%{name}"?', { name: book.displayName }),
-    detail:
-      n > 0
-        ? $ngettext(
-            '%{n} contact will be deleted with it. This cannot be undone.',
-            '%{n} contacts will be deleted with it. This cannot be undone.',
-            n,
-            { n }
-          )
-        : undefined
+    detail: detailFor(n)
   })
   if (!confirmed) return
 
@@ -211,6 +235,12 @@ function setDefault(book: AddressBook) {
 }
 
 function exportBook(book: AddressBook) {
+  // Refuse rather than hand back an empty file. Export is what a careful user
+  // does right before deleting, and an empty .vcf looks like a backup (#194).
+  if (!contactsKnown.value) {
+    error.value = $gettext('Could not load contacts')
+    return
+  }
   const inBook = contacts.value.filter((c) => c.href && collectionHrefOf(c.href) === book.href)
   const vcf = contactsToVCardFile(inBook)
   const blob = new Blob([vcf], { type: 'text/vcard;charset=utf-8' })
