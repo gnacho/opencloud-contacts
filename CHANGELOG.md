@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.21] - 2026-12-23
+
+### Fixed
+- The journal no longer tells you this instance does not run it when the server
+  simply did not answer that request. A 503, or a moment without network, while
+  reading - clicking a year, for instance - printed that sentence over the
+  composer and whatever had been typed into it. Only a module that really is
+  absent says so now; the rest is reported as the failed request it is, with a
+  retry, and nothing on screen is cleared (#230)
+- The relationship panel and the Pets, Reminders and Home pages stay up for the
+  same reason, instead of announcing that the features are off (#230)
+- A journal whose very first read failed now shows that failure. It used to draw
+  an empty page: no entries, no composer, no error (#230)
+
 ## [0.18.20] - 2026-12-23
 
 ### Fixed
