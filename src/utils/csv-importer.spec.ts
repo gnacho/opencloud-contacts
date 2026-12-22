@@ -267,3 +267,98 @@ describe('csvContactToVCard - an unusable year is not an unknown one (issue #155
     expect(vcard).not.toContain('BDAY')
   })
 })
+
+describe('parseThunderbirdCSV - the lines a mutation sweep found nothing holding down (issue #156)', () => {
+  it('reads a file that starts with the BOM Thunderbird writes', () => {
+    // Characterisation rather than a guard: `trim()` treats U+FEFF as
+    // whitespace, so the explicit strip in normalizeHeader and the trim cover
+    // each other and neither can be mutated away on its own. Measured:
+    // `'\uFEFFVorname'.trim() === 'Vorname'`. The test is here for the input,
+    // not for the line.
+    const csv = ['\uFEFFVorname;Nachname;Anzeigename', 'Ada;Lovelace;Ada Lovelace'].join('\r\n')
+    const [c] = parseThunderbirdCSV(csv)
+
+    expect(c.firstName).toBe('Ada')
+    expect(c.lastName).toBe('Lovelace')
+  })
+
+  it('reads a header whose column names were padded with spaces', () => {
+    // This is what actually holds the trimming down, on the first column and
+    // on the rest: a hand-edited export with a space after the separator
+    // otherwise matches nothing in the column map and imports as nothing.
+    const csv = [' Vorname ; Nachname ; Anzeigename ', 'Ada;Lovelace;Ada Lovelace'].join('\r\n')
+    const [c] = parseThunderbirdCSV(csv)
+
+    expect(c.firstName).toBe('Ada')
+    expect(c.lastName).toBe('Lovelace')
+  })
+
+  it('reads a comma-separated file whose header also contains a semicolon', () => {
+    // The separator is decided by counting, and on a tie it must stay with the
+    // comma: a `>=` here reads the whole header as one unmapped column and the
+    // file imports as nothing.
+    const csv = ['Display Name,Tags;old', 'Ada Lovelace,x'].join('\r\n')
+    const [c] = parseThunderbirdCSV(csv)
+
+    expect(c?.displayName).toBe('Ada Lovelace')
+  })
+
+  it('refuses a file with an unclosed quote instead of importing half of it', () => {
+    // A truncated export otherwise comes in silently, with the contacts after
+    // the break missing and nothing said.
+    const csv = ['Display Name,Notes', 'Ada,"note that never ends'].join('\r\n')
+
+    expect(() => parseThunderbirdCSV(csv)).toThrow(/unclosed quote/i)
+  })
+
+  it('ignores the elements of the categories column that are not strings', () => {
+    const csv = ['Display Name,Categories', 'Ada,"[""Friends"",42,null]"'].join('\r\n')
+    const [c] = parseThunderbirdCSV(csv)
+
+    expect(c.categories).toEqual(['Friends'])
+  })
+})
+
+describe('csvContactToVCard - the two injection guards (issue #156)', () => {
+  const vcardOf = (csv: string): string =>
+    csvContactToVCard(parseThunderbirdCSV(csv)[0], undefined, id).vcard
+
+  it('sanitises the phone type, so a crafted cell cannot add a property', () => {
+    // The comment above the sanitiser says this is what it is for. Deleting it
+    // left the whole suite green.
+    const csv = [
+      'Display Name,Other Phones',
+      'Ada,"[{""value"":""+34600111222"",""type"":""WORK\\r\\nX-EVIL:1""}]"'
+    ].join('\r\n')
+    const vcard = vcardOf(csv)
+
+    // Asserted as a line, not as a substring: the sanitiser keeps `-`, so
+    // `X-EVIL` survives inside the type text. What must not happen is it
+    // becoming a property of its own.
+    expect(vcard).not.toMatch(/^X-EVIL/m)
+    expect(vcard.split('\r\n').filter((l) => l.startsWith('TEL'))).toHaveLength(1)
+    expect(vcard).toContain('+34600111222')
+  })
+
+  it('escapes a newline inside a field, so a quoted multiline cell cannot either', () => {
+    // CSV allows a field to span lines when quoted, so the input really can
+    // carry a CRLF; unescaped it would end the NOTE line and start another
+    // property.
+    const csv = ['Display Name,Notes', 'Ada,"first line\r\nX-EVIL:1"'].join('\r\n')
+    const vcard = vcardOf(csv)
+
+    expect(vcard).not.toMatch(/^X-EVIL:1$/m)
+    expect(vcard).toContain('NOTE:first line\\nX-EVIL:1')
+  })
+
+  it('folds a line of 76 octets, which is one too many', () => {
+    // RFC 6350 §3.2 puts the limit at 75. Off by one it is not a round-trip
+    // failure here but a line other clients may reject.
+    const note = 'n'.repeat(76 - 'NOTE:'.length)
+    const vcard = vcardOf(['Display Name,Notes', `Ada,${note}`].join('\r\n'))
+    const noteLine = vcard.split('\r\n').find((l) => l.startsWith('NOTE:'))!
+
+    expect(new TextEncoder().encode(noteLine).length).toBeLessThanOrEqual(75)
+    expect(vcard).toContain('\r\n ')
+  })
+})
