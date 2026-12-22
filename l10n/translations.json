@@ -580,6 +580,7 @@
     "The server failed to answer (%{detail}). Try again in a moment.": "El servidor no ha podido responder (%{detail}). Inténtalo de nuevo en un momento.",
     "The server failed to answer. Try again in a moment.": "El servidor no ha podido responder. Inténtalo de nuevo en un momento.",
     "The server is out of space.": "El servidor se ha quedado sin espacio.",
+    "The server refused that because it conflicts with what is already there. Change it and try again.": "El servidor lo ha rechazado porque entra en conflicto con lo que ya hay. Cámbialo e inténtalo de nuevo.",
     "The server refused: you do not have permission for that.": "El servidor lo ha rechazado: no tienes permiso para eso.",
     "The server rejected it as too large.": "El servidor lo ha rechazado por tamaño.",
     "The server rejected it as too large. A smaller photo may help.": "El servidor lo ha rechazado por tamaño. Una foto más pequeña puede ayudar.",
