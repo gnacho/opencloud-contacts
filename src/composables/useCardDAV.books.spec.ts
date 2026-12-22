@@ -138,6 +138,79 @@ describe('address book management', () => {
     expect(proppatch.body).toContain('<D:displayname>Friends</D:displayname>')
   })
 
+  // -------------------------------------------------------------------------
+  // Issue #203. RFC 4918 section 9.2: a PROPPATCH that gets as far as
+  // processing the body MUST answer Multi-Status. So the normal shape of a
+  // refusal is a 207 - which is `ok` - carrying the real status inside
+  // propstat, and `if (!response.ok) throw` read that as a rename that worked.
+  // -------------------------------------------------------------------------
+
+  /** A Multi-Status body whose single propstat carries `status`. */
+  const multiStatus = (status: string) => `<?xml version="1.0" encoding="utf-8"?>
+<d:multistatus xmlns:d="DAV:">
+  <d:response>
+    <d:href>/carddav/u-1/b/</d:href>
+    <d:propstat>
+      <d:prop><d:displayname/></d:prop>
+      <d:status>HTTP/1.1 ${status}</d:status>
+    </d:propstat>
+  </d:response>
+</d:multistatus>`
+
+  const proppatchAnswering = (status: number, body: string) =>
+    makeFetch((method) =>
+      method === 'PROPPATCH'
+        ? // `null` rather than `''` for a 204: the Response constructor
+          // rejects a body on a status that cannot carry one.
+          (new Response(body || null, { status, statusText: 'Multi-Status' }) as Response)
+        : (undefined as unknown as Response)
+    )
+
+  it('treats a refusal inside a 207 as the refusal it is', async () => {
+    const { impl } = proppatchAnswering(207, multiStatus('403 Forbidden'))
+    vi.stubGlobal('fetch', impl)
+
+    await expect(useCardDAV().renameAddressBook(BOOK_B, 'Friends')).rejects.toThrow()
+  })
+
+  it('carries the status from the propstat, not the 207 of the envelope', async () => {
+    // The message the user reads comes off this status. A 207 would fall
+    // through to the generic text and say nothing about permission.
+    const { impl } = proppatchAnswering(207, multiStatus('403 Forbidden'))
+    vi.stubGlobal('fetch', impl)
+
+    await expect(useCardDAV().renameAddressBook(BOOK_B, 'Friends')).rejects.toMatchObject({
+      status: 403
+    })
+  })
+
+  it('accepts a 207 that really did succeed', async () => {
+    // A server following the RFC answers Multi-Status on the happy path too,
+    // so treating every 207 as a failure would break every rename.
+    const { impl, calls } = proppatchAnswering(207, multiStatus('200 OK'))
+    vi.stubGlobal('fetch', impl)
+
+    await expect(useCardDAV().renameAddressBook(BOOK_B, 'Friends')).resolves.toBeUndefined()
+    expect(calls.find((c) => c.method === 'PROPPATCH')).toBeTruthy()
+  })
+
+  it('accepts a 207 whose body says nothing it can read', async () => {
+    // An empty or unparseable Multi-Status is not evidence of a failure, and
+    // guessing failure there would break renames against a server whose body
+    // this app does not understand.
+    const { impl } = proppatchAnswering(207, '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"/>')
+    vi.stubGlobal('fetch', impl)
+
+    await expect(useCardDAV().renameAddressBook(BOOK_B, 'Friends')).resolves.toBeUndefined()
+  })
+
+  it('still accepts a plain 204, which is what a server may answer instead', async () => {
+    const { impl } = proppatchAnswering(204, '')
+    vi.stubGlobal('fetch', impl)
+
+    await expect(useCardDAV().renameAddressBook(BOOK_B, 'Friends')).resolves.toBeUndefined()
+  })
+
   it('refuses to delete the addressbook home itself', async () => {
     const { impl, calls } = makeFetch()
     vi.stubGlobal('fetch', impl)

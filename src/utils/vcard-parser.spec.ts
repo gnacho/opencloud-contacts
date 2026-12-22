@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { parseAddressBookPropfind, parseCardDAVReport, parseVCard } from './vcard-parser'
+import {
+  firstFailedPropstatStatus,
+  parseAddressBookPropfind,
+  parseCardDAVReport,
+  parseVCard
+} from './vcard-parser'
 import { contactToVCard } from './vcard-builder'
 
 describe('parseVCard', () => {
@@ -603,6 +608,81 @@ END:VCARD</cr:address-data>
     `
 
     expect(parseCardDAVReport(xml)[0].vcardRaw).toContain('NOTE:&lt;b&gt;')
+  })
+})
+
+describe('firstFailedPropstatStatus', () => {
+  const body = (...statuses: string[]) => `<?xml version="1.0" encoding="utf-8"?>
+<d:multistatus xmlns:d="DAV:">
+  <d:response>
+    <d:href>/carddav/u-1/b/</d:href>
+${statuses
+  .map(
+    (st) => `    <d:propstat>
+      <d:prop><d:displayname/></d:prop>
+      <d:status>HTTP/1.1 ${st}</d:status>
+    </d:propstat>`
+  )
+  .join('\n')}
+  </d:response>
+</d:multistatus>`
+
+  it('finds the refusal a 207 is carrying', () => {
+    expect(firstFailedPropstatStatus(body('403 Forbidden'))).toBe(403)
+  })
+
+  it('says nothing when every property was set', () => {
+    expect(firstFailedPropstatStatus(body('200 OK'))).toBeNull()
+  })
+
+  it('reports the failure rather than the success beside it', () => {
+    // RFC 4918 section 9.2: the instructions either all run or none do, so one
+    // 424 next to a 200 is a request that did nothing.
+    expect(firstFailedPropstatStatus(body('200 OK', '424 Failed Dependency'))).toBe(424)
+  })
+
+  it('reads any refusal code, not just the one it was written for', () => {
+    expect(firstFailedPropstatStatus(body('409 Conflict'))).toBe(409)
+    expect(firstFailedPropstatStatus(body('423 Locked'))).toBe(423)
+  })
+
+  it('says nothing about a body it cannot read', () => {
+    // Not evidence of a failure: guessing one here would break renames against
+    // a server whose Multi-Status this app does not understand.
+    expect(
+      firstFailedPropstatStatus('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"/>')
+    ).toBeNull()
+    expect(firstFailedPropstatStatus('')).toBeNull()
+    expect(firstFailedPropstatStatus('not xml at all')).toBeNull()
+  })
+
+  it('reads a propstat whichever namespace prefix it wears', () => {
+    const prefixed = `<D:multistatus xmlns:D="DAV:"><D:response><D:propstat>
+      <D:status>HTTP/1.1 403 Forbidden</D:status>
+    </D:propstat></D:response></D:multistatus>`
+    expect(firstFailedPropstatStatus(prefixed)).toBe(403)
+    const bare = `<multistatus><response><propstat>
+      <status>HTTP/1.1 403 Forbidden</status>
+    </propstat></response></multistatus>`
+    expect(firstFailedPropstatStatus(bare)).toBe(403)
+  })
+
+  it('keeps looking past a propstat that has no status', () => {
+    // Measured: skipping the first one by returning instead of continuing kept
+    // the whole suite green, so a refusal behind a statusless propstat went
+    // unseen and the rename was reported as done again.
+    const mixed = `<d:multistatus xmlns:d="DAV:"><d:response>
+      <d:propstat><d:prop><d:displayname/></d:prop></d:propstat>
+      <d:propstat><d:status>HTTP/1.1 403 Forbidden</d:status></d:propstat>
+    </d:response></d:multistatus>`
+    expect(firstFailedPropstatStatus(mixed)).toBe(403)
+  })
+
+  it('ignores a propstat with no status at all', () => {
+    const noStatus = `<d:multistatus xmlns:d="DAV:"><d:response><d:propstat>
+      <d:prop><d:displayname/></d:prop>
+    </d:propstat></d:response></d:multistatus>`
+    expect(firstFailedPropstatStatus(noStatus)).toBeNull()
   })
 })
 

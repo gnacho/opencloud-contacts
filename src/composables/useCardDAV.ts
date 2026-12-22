@@ -3,6 +3,7 @@ import { useAuthStore, useUserStore } from '@opencloud-eu/web-pkg'
 import {
   parseVCard,
   parseCardDAVReport,
+  firstFailedPropstatStatus,
   parseAddressBookPropfind,
   decodeXmlEntities
 } from '../utils/vcard-parser'
@@ -868,6 +869,20 @@ export function useCardDAV() {
     if (!response.ok) {
       evictTokenOnAuthFailure(response.status)
       throw davFailure('PROPPATCH', response)
+    }
+
+    // A 207 is `ok` and is the answer the RFC requires for any PROPPATCH that
+    // reached the body, refusals included: the outcome lives in the propstat,
+    // not in the envelope. Trusting the envelope closed the rename field and
+    // reloaded the list, which brought the old name back with no message at
+    // all - the only reading of that screen being that the app lost the
+    // keystrokes (#203).
+    if (response.status === 207) {
+      const failed = firstFailedPropstatStatus(await response.text())
+      if (failed !== null) {
+        evictTokenOnAuthFailure(failed)
+        throw davFailure('PROPPATCH', { status: failed, statusText: response.statusText })
+      }
     }
   }
 
