@@ -282,6 +282,25 @@ describe('createPRMClient', () => {
     expect(calls).toHaveLength(0)
   })
 
+  // `getToken` is typed `string | null | undefined` because the host app hands
+  // over whatever its auth store currently holds, which before a session is
+  // established is not always null. All three mean the same thing, and sending
+  // `Bearer ` instead would come back a 401 and reach the panel as a rejected
+  // request rather than as the silence an unauthenticated state deserves.
+  it.each([
+    ['an empty string', ''],
+    ['undefined', undefined]
+  ])('treats %s as no token at all', async (_label, token) => {
+    const { impl, calls } = fakeFetch([{ status: 200, body: [] }])
+    const prm = createPRMClient({
+      origin: 'https://cloud.example.com',
+      getToken: () => token,
+      fetchImpl: impl
+    })
+    await expect(prm.listNotes('b', 'uid-1')).rejects.toBeInstanceOf(PRMUnavailableError)
+    expect(calls).toHaveLength(0)
+  })
+
   // A rejected request is a different thing: the module answered, the input was
   // wrong, and the message belongs on screen.
   it('surfaces the error message of a rejected request', async () => {
@@ -289,6 +308,18 @@ describe('createPRMClient', () => {
     await expect(
       prm.createDate('b', 'uid-1', { label: 'x', month: 2, day: 29, year: 2023 })
     ).rejects.toThrow('2023-02 has no day 29')
+  })
+
+  // Both fields are the server's own words, so neither is wrong on screen, but
+  // the order is a choice: `error` is what the module sets deliberately for a
+  // rejection, `message` is what a framework fills in on its way out.
+  it('prefers the error field over the message field when both are there', async () => {
+    const { prm } = client([
+      { status: 400, body: { error: 'day 29 is not in February 2023', message: 'Bad Request' } }
+    ])
+    await expect(
+      prm.createDate('b', 'uid-1', { label: 'x', month: 2, day: 29, year: 2023 })
+    ).rejects.toThrow('day 29 is not in February 2023')
   })
 
   it('keeps the status and the explanation of a rejected request', async () => {
