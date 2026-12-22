@@ -752,7 +752,7 @@ export function usePRM() {
             title: task.title,
             description: task.description,
             due_at: task.due_at,
-            completed_at: task.completed_at ? null : Math.floor(Date.now() / 1000)
+            completed: !task.completed_at
           }),
         reloadTasks
       )

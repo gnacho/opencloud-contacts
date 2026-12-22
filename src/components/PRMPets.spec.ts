@@ -155,7 +155,10 @@ describe('PRMPets', () => {
           name: 'Nube',
           species: 'cat',
           breed: 'siamese',
-          born: { year: null, month: 5, day: 4 }
+          born: { year: null, month: 5, day: 4 },
+          // No field in this form, and the endpoint replaces the row: editing
+          // the breed deleted what another client had written here (#234).
+          note: 'Le da miedo la aspiradora'
         })
       ],
       species: served('dog', 'cat')
@@ -172,7 +175,8 @@ describe('PRMPets', () => {
     // Saving it back must not invent the year the date input had to show.
     await wrapper.find('form').trigger('submit')
     expect(wrapper.emitted('edit')?.[0]?.[1]).toMatchObject({
-      born: { year: null, month: 5, day: 4 }
+      born: { year: null, month: 5, day: 4 },
+      note: 'Le da miedo la aspiradora'
     })
   })
 

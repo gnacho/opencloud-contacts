@@ -401,7 +401,7 @@ async function complete(task: PRMTask): Promise<void> {
         title: task.title,
         description: task.description,
         due_at: task.due_at,
-        completed_at: now()
+        completed: true
       })
     )
     await load()

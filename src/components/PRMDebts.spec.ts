@@ -144,6 +144,25 @@ describe('PRMDebts', () => {
     expect(wrapper.emitted('add')).toBeUndefined()
   })
 
+  it('keeps a settled debt settled when the amount is corrected', async () => {
+    // Measured against the backend: the endpoint replaces the row, an absent
+    // status normalises to 'outstanding', and the settlement date goes with it.
+    // Correcting 45.00 to 50.00 reopened a debt that had been paid and put the
+    // money back into the balance (#234).
+    const wrapper = mountWithGettext(PRMDebts, {
+      debts: [debt({ status: 'settled', settled_at: 1700000000, amount: 4500 })],
+      balances: []
+    })
+
+    await wrapper.find('[aria-label="Edit"]').trigger('click')
+    await wrapper.find('.prm-amount').setValue('50.00')
+    await wrapper.find('form').trigger('submit')
+
+    const sent = wrapper.emitted('edit')?.[0]?.[1] as { amount: number; status?: string }
+    expect(sent.amount).toBe(5000)
+    expect(sent.status).toBe('settled')
+  })
+
   it('loads a debt back into the form unchanged and emits it as an edit', async () => {
     const wrapper = mountWithGettext(PRMDebts, {
       debts: [debt({ amount: 1999, currency: 'EUR', direction: 'i_owe', reason: 'taxi' })],
@@ -162,7 +181,7 @@ describe('PRMDebts', () => {
     await wrapper.find('form').trigger('submit')
     expect(wrapper.emitted('edit')?.[0]).toEqual([
       1,
-      { direction: 'i_owe', amount: 1999, currency: 'EUR', reason: 'taxi' }
+      { direction: 'i_owe', amount: 1999, currency: 'EUR', reason: 'taxi', status: 'outstanding' }
     ])
 
     // And the form goes back to being an add form.

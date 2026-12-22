@@ -136,7 +136,10 @@ describe('PRMGifts', () => {
           occasion: 'Birthday',
           status: 'given',
           amount: 1999,
-          currency: 'EUR'
+          currency: 'EUR',
+          // This form has no field for the note, and the endpoint replaces the
+          // row, so "unchanged" has to include what the form cannot see (#234).
+          note: 'Lo vio en la libreria de la esquina'
         })
       ]
     })
@@ -148,7 +151,14 @@ describe('PRMGifts', () => {
     await wrapper.find('form').trigger('submit')
     expect(wrapper.emitted('edit')?.[0]).toEqual([
       1,
-      { name: 'A record', occasion: 'Birthday', status: 'given', amount: 1999, currency: 'EUR' }
+      {
+        name: 'A record',
+        occasion: 'Birthday',
+        status: 'given',
+        amount: 1999,
+        currency: 'EUR',
+        note: 'Lo vio en la libreria de la esquina'
+      }
     ])
   })
 
