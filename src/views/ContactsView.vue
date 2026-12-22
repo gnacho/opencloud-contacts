@@ -134,8 +134,8 @@
             <span v-if="settingGroup" class="group-progress">
               {{ $gettext('Updating…') }} {{ groupDone }} / {{ groupTotal }}
             </span>
-            <span v-if="groupError" class="group-error">
-              {{ groupError }}
+            <span v-for="note in groupNotices" :key="note" class="group-error">
+              {{ note }}
             </span>
 
             <!-- Find duplicates -->
@@ -467,7 +467,11 @@ const errorMessage = computed(() => (error.value ? cardDAVMessage(error.value, $
 const settingGroup = ref(false)
 const groupDone = ref(0)
 const groupTotal = ref(0)
-const groupError = ref<string | null>(null)
+// One notice per outcome, not one notice for the batch. A conflict used to be
+// reported with `else if (failed.length)` behind it, so a mixed batch said
+// "1 contact was changed on the server" while a second card had come back
+// unwritten for an unrelated reason and went unmentioned (#197).
+const groupNotices = ref<string[]>([])
 // Empty, for the same reason as the new-contact form: the button next to it
 // stays disabled until the user types or picks a group from the datalist.
 const bulkGroup = ref('')
@@ -480,7 +484,7 @@ async function setDefaultGroup() {
   settingGroup.value = true
   groupDone.value = 0
   groupTotal.value = contactsWithoutGroup.value.length
-  groupError.value = null
+  groupNotices.value = []
 
   try {
     const updated = contactsWithoutGroup.value.map((c) => ({
@@ -514,20 +518,31 @@ async function setDefaultGroup() {
       })
     )
     if (conflicts.length) {
-      groupError.value = $ngettext(
-        '1 contact was changed on the server or on another device. Reload the contacts to get its current version.',
-        '%{n} contacts were changed on the server or on another device. Reload the contacts to get their current version.',
-        conflicts.length,
-        { n: conflicts.length }
-      )
-    } else if (failed.length) {
-      groupError.value = $ngettext(
-        '1 contact could not be updated.',
-        '%{n} contacts could not be updated.',
-        failed.length,
-        { n: failed.length }
+      groupNotices.value.push(
+        $ngettext(
+          '1 contact was changed on the server or on another device. Reload the contacts to get its current version.',
+          '%{n} contacts were changed on the server or on another device. Reload the contacts to get their current version.',
+          conflicts.length,
+          { n: conflicts.length }
+        )
       )
     }
+    if (failed.length) {
+      groupNotices.value.push(
+        $ngettext(
+          '1 contact could not be updated.',
+          '%{n} contacts could not be updated.',
+          failed.length,
+          { n: failed.length }
+        )
+      )
+    }
+  } catch (err) {
+    // A batch refused before it produced any result - a revoked token, no
+    // network - used to stop the spinner, re-enable the button and say
+    // nothing, with an unhandled rejection as the only trace. Silence on
+    // total failure is the outcome a user cannot recover from alone (#197).
+    groupNotices.value.push(cardDAVMessage(err, $gettext))
   } finally {
     settingGroup.value = false
   }

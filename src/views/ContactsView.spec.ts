@@ -306,6 +306,128 @@ describe('ContactsView bulk group', () => {
     expect(saved.etag).toBeUndefined()
   })
 
+  // -------------------------------------------------------------------------
+  // Issue #197. This batch reported at most one outcome - `if (conflicts) …
+  // else if (failed)` - and nothing at all when the batch itself was refused,
+  // because the try had a finally and no catch. The move path accumulates one
+  // notice per outcome; this one is the same kind of batch.
+  // -------------------------------------------------------------------------
+
+  /** A contact with no group, which is what this action looks for. */
+  const groupless = (uid: string) =>
+    ({
+      uid,
+      displayName: uid,
+      href: `/carddav/u-1/b1/${uid}.vcf`,
+      etag: '"stale"',
+      emails: [],
+      phones: [],
+      addresses: [],
+      websites: []
+    }) as unknown as Contact
+
+  async function pressSetGroup(wrapper: ReturnType<typeof mountWithGettext>) {
+    await wrapper.find('.bulk-group-input').setValue('Friends')
+    await wrapper
+      .findAll('button')
+      .find((b) => b.attributes('aria-label') === 'Set group for contacts without group')!
+      .trigger('click')
+    await flushPromises()
+  }
+
+  it('reports the conflicts and the failures of one batch, not just the conflicts', async () => {
+    const { useContactStore } = await import('../composables/useContactStore')
+    const store = useContactStore()
+    store.setContacts([groupless('ok'), groupless('conf'), groupless('bad')])
+    updateContactsBatch.mockResolvedValueOnce([
+      { href: '/carddav/u-1/b1/ok.vcf', etag: '"fresh"' },
+      { href: '/carddav/u-1/b1/conf.vcf', conflict: true },
+      { href: '/carddav/u-1/b1/bad.vcf', error: 'boom' }
+    ])
+
+    const ContactsView = (await import('./ContactsView.vue')).default
+    const wrapper = mountWithGettext(ContactsView)
+    await pressSetGroup(wrapper)
+
+    // Two contacts came back without the group. Hearing about one of them is
+    // worse than hearing about neither: it reads as the whole story.
+    expect(wrapper.text()).toContain('changed on the server')
+    expect(wrapper.text()).toContain('could not be updated')
+  })
+
+  it('says so when the whole batch is refused', async () => {
+    // A revoked token or no network rejects before any result exists. This
+    // used to stop the spinner, re-enable the button and say nothing, leaving
+    // an unhandled rejection in the console as the only trace.
+    const { useContactStore } = await import('../composables/useContactStore')
+    const store = useContactStore()
+    store.setContacts([groupless('u-1')])
+    updateContactsBatch.mockRejectedValueOnce(new Error('no token'))
+
+    const ContactsView = (await import('./ContactsView.vue')).default
+    const wrapper = mountWithGettext(ContactsView)
+    await pressSetGroup(wrapper)
+
+    expect(wrapper.findAll('.group-error').length).toBeGreaterThan(0)
+    expect(store.contacts.value[0].categories).toBeUndefined()
+  })
+
+  it('says nothing when every contact took the group', async () => {
+    // The control: a clean run must stay quiet, or the notices mean nothing.
+    const { useContactStore } = await import('../composables/useContactStore')
+    const store = useContactStore()
+    store.setContacts([groupless('a'), groupless('b')])
+    updateContactsBatch.mockResolvedValueOnce([
+      { href: '/carddav/u-1/b1/a.vcf', etag: '"1"' },
+      { href: '/carddav/u-1/b1/b.vcf', etag: '"2"' }
+    ])
+
+    const ContactsView = (await import('./ContactsView.vue')).default
+    const wrapper = mountWithGettext(ContactsView)
+    await pressSetGroup(wrapper)
+
+    expect(wrapper.findAll('.group-error')).toHaveLength(0)
+  })
+
+  it('does not show a group the server refused to write', async () => {
+    // The card the server rejected must not come back wearing the group: the
+    // list would then disagree with the server about a card the user is about
+    // to edit again, and the next save would be built on it.
+    const { useContactStore } = await import('../composables/useContactStore')
+    const store = useContactStore()
+    store.setContacts([groupless('ok'), groupless('conf')])
+    updateContactsBatch.mockResolvedValueOnce([
+      { href: '/carddav/u-1/b1/ok.vcf', etag: '"fresh"' },
+      { href: '/carddav/u-1/b1/conf.vcf', conflict: true }
+    ])
+
+    const ContactsView = (await import('./ContactsView.vue')).default
+    const wrapper = mountWithGettext(ContactsView)
+    await pressSetGroup(wrapper)
+
+    expect(store.contacts.value.find((c) => c.uid === 'ok')!.categories).toEqual(['Friends'])
+    expect(store.contacts.value.find((c) => c.uid === 'conf')!.categories).toBeUndefined()
+  })
+
+  it('clears the notices of the previous run before the next one', async () => {
+    // Otherwise a run that worked still shows the last one's complaint, which
+    // is the same lie as reporting a failure that did not happen.
+    const { useContactStore } = await import('../composables/useContactStore')
+    const store = useContactStore()
+    store.setContacts([groupless('a')])
+    updateContactsBatch
+      .mockResolvedValueOnce([{ href: '/carddav/u-1/b1/a.vcf', error: 'boom' }])
+      .mockResolvedValueOnce([{ href: '/carddav/u-1/b1/a.vcf', etag: '"fresh"' }])
+
+    const ContactsView = (await import('./ContactsView.vue')).default
+    const wrapper = mountWithGettext(ContactsView)
+    await pressSetGroup(wrapper)
+    expect(wrapper.text()).toContain('could not be updated')
+
+    await pressSetGroup(wrapper)
+    expect(wrapper.findAll('.group-error')).toHaveLength(0)
+  })
+
   it('keeps the fresh ETag the server did give', async () => {
     const { useContactStore } = await import('../composables/useContactStore')
     const store = useContactStore()
