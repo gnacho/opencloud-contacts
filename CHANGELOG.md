@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.19] - 2026-12-23
+
+### Fixed
+- The groups page no longer reports fewer people than a group card lists. It
+  dropped every member it could not match to a contact and then printed the
+  length of what was left, so a card with four members read "1 person" with
+  nothing on screen saying where the others went. Such a member now keeps its
+  place and shows its bare uid, which is what the group's own page and the
+  contact's groups section already did (#223)
+- A group member addressed by email (`MEMBER:mailto:...`, one of RFC 6350's own
+  examples) is now shown by name when a contact in the book has that address,
+  instead of as a bare URI (#223)
+
 ## [0.18.18] - 2026-12-22
 
 ### Fixed
