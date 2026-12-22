@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.9] - 2026-12-22
+
+### Fixed
+- Deleting all contacts no longer stops at the first card the server refuses. It
+  now deletes the rest, says how many were refused, and reloads the list, which
+  until now kept showing contacts that were already gone from the server while
+  an error sat next to them (#180)
+- The run also used to carry on in the background after reporting that it had
+  failed: the first refusal rejected the batch while the other workers kept
+  deleting. Measured at five further contacts deleted after the error appeared
+  (#180)
+
 ## [0.18.8] - 2026-12-22
 
 ### Fixed
