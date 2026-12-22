@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.3] - 2026-12-22
+
+### Fixed
+- The CRM panel no longer shows the previous contact's data, errors or
+  emptiness. The detail view keeps the panel alive while navigating, so every
+  read started for one contact could come back after another was on screen, and
+  nothing checked which contact had asked. Five losses were measured: a late
+  first page overwrote the contact in view with the previous one; a late "load
+  more" page was appended to the wrong timeline and replaced its cursor, so the
+  contact on screen could no longer page; a late failure was reported on the
+  panel of a healthy contact; a late 404, which means "no module", wiped a
+  panel that had answered fine and announced the feature does not exist on a
+  server that has it; and the refresh closing an edit landed on whatever
+  contact had been opened meanwhile. Every load now takes a number and a reply
+  carrying an old one is dropped instead of written. Leaving a contact also
+  releases the paging lock, which a page nobody wants any more would otherwise
+  keep held (#160)
+
 ## [0.18.2] - 2026-12-22
 
 ### Fixed
