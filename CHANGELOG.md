@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.14] - 2026-12-22
+
+### Fixed
+- Importing a file whose contacts are already on the server now says they were
+  already in that address book, instead of reporting them as errors that claim
+  the contacts changed elsewhere and advising a reload and retry that answers
+  the same way (#200)
+
 ## [0.18.13] - 2026-12-22
 
 ### Fixed
