@@ -3,8 +3,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
 import { mountWithGettext } from '../test-utils/mount'
 
+// Mirrors the composable's return type, `exists` included: a mock whose shape
+// has drifted from the real one makes every test about it meaningless.
 const putContactsBatch = vi.fn(() =>
-  Promise.resolve([] as { uid: string; href: string; error?: unknown }[])
+  Promise.resolve([] as { uid: string; href: string; error?: unknown; exists?: true }[])
 )
 
 // The dialog talks to the server through useCardDAV. Mocking the composable
@@ -34,8 +36,13 @@ const CSV = [
   '"Bea","Ruiz","Bea Ruiz","bea@example.com"'
 ].join('\n')
 
-async function pickFile(wrapper: ReturnType<typeof mountWithGettext>, text: string) {
-  const file = new File([text], 'contacts.csv', { type: 'text/csv' })
+async function pickFile(
+  wrapper: ReturnType<typeof mountWithGettext>,
+  text: string,
+  name = 'contacts.csv',
+  type = 'text/csv'
+) {
+  const file = new File([text], name, { type })
   const input = wrapper.find('input[type="file"]')
   Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
   await input.trigger('change')
@@ -188,7 +195,108 @@ describe('ImportDialog', () => {
     const doneBlock = wrapper.find('.import-done')
     expect(doneBlock.text()).toContain('1 imported')
     expect(doneBlock.text()).toContain('1 errors')
+    // Named, and named right: the list is built by index against the parsed
+    // cards, so a report that pairs them up wrongly blames the contact that
+    // went through and leaves the user looking at the wrong card.
+    expect(wrapper.find('.import-errors').text()).toContain('Bea Ruiz')
+    expect(wrapper.find('.import-errors').text()).not.toContain('Ana Pérez')
     expect(doneBlock.html()).toContain('checkbox-circle')
+  })
+
+  // -------------------------------------------------------------------------
+  // Issue #200. `putContactsBatch` sends `If-None-Match: *`, so a 412 from it
+  // means something is already there - not that the copy you read has moved
+  // on, which is what `cardDAVMessage` says for a 412 and what it means for an
+  // edit. Re-importing a backup is the normal way to reach this.
+  // -------------------------------------------------------------------------
+
+  it('says the contacts were already there instead of calling them errors', async () => {
+    putContactsBatch.mockResolvedValueOnce([
+      { uid: 'a', href: '/b/a.vcf', exists: true },
+      { uid: 'b', href: '/b/b.vcf', exists: true }
+    ])
+    const wrapper = mountWithGettext(ImportDialog)
+    await pickFile(wrapper, CSV)
+
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await vi.waitUntil(() => wrapper.find('.import-done').exists(), { timeout: 2000 })
+    await wrapper.vm.$nextTick()
+
+    const text = wrapper.find('.import-done').text().replace(/\s+/g, ' ')
+    expect(text).toContain('already in that address book')
+    expect(text).not.toContain('errors')
+    // And nothing that sends the user round a loop that cannot help.
+    expect(wrapper.text()).not.toContain('Reload the contacts and try again')
+  })
+
+  it('counts the ones already there apart from the ones it wrote', async () => {
+    putContactsBatch.mockResolvedValueOnce([
+      { uid: 'a', href: '/b/a.vcf' },
+      { uid: 'b', href: '/b/b.vcf', exists: true }
+    ])
+    const wrapper = mountWithGettext(ImportDialog)
+    await pickFile(wrapper, CSV)
+
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await vi.waitUntil(() => wrapper.find('.import-done').exists(), { timeout: 2000 })
+    await wrapper.vm.$nextTick()
+
+    const text = wrapper.find('.import-done').text().replace(/\s+/g, ' ')
+    expect(text).toContain('1 imported, 0 errors')
+    expect(text).toContain('1 contact was already in that address book')
+  })
+
+  it('still reports a real failure as an error, next to the ones already there', async () => {
+    const { CardDAVError } = await import('../utils/carddav-error')
+    putContactsBatch.mockResolvedValueOnce([
+      { uid: 'a', href: '/b/a.vcf', exists: true },
+      { uid: 'b', href: '/b/b.vcf', error: new CardDAVError('PUT', 507, 'Insufficient Storage') }
+    ])
+    const wrapper = mountWithGettext(ImportDialog)
+    await pickFile(wrapper, CSV)
+
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await vi.waitUntil(() => wrapper.find('.import-done').exists(), { timeout: 2000 })
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('out of space')
+    expect(wrapper.find('.import-done').text()).toContain('already in that address book')
+  })
+
+  it('reports a vCard file the same way it reports a CSV one', async () => {
+    // The vCard branch was a copy of the CSV one and nothing exercised it, so
+    // a miscount there was invisible: counting every result as imported left
+    // the whole suite green. Both kinds now share one report (#200).
+    const { CardDAVError } = await import('../utils/carddav-error')
+    putContactsBatch.mockResolvedValueOnce([
+      { uid: 'ada', href: '/b/ada.vcf' },
+      { uid: 'bea', href: '/b/bea.vcf', exists: true },
+      {
+        uid: 'cid',
+        href: '/b/cid.vcf',
+        error: new CardDAVError('PUT', 507, 'Insufficient Storage')
+      }
+    ])
+    const wrapper = mountWithGettext(ImportDialog)
+    await pickFile(
+      wrapper,
+      ['ada', 'bea', 'cid']
+        .map((n) => `BEGIN:VCARD\r\nVERSION:3.0\r\nUID:${n}\r\nFN:${n}\r\nEND:VCARD`)
+        .join('\r\n'),
+      'contacts.vcf',
+      'text/vcard'
+    )
+
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await vi.waitUntil(() => wrapper.find('.import-done').exists(), { timeout: 2000 })
+    await wrapper.vm.$nextTick()
+
+    const text = wrapper.find('.import-done').text().replace(/\s+/g, ' ')
+    expect(text).toContain('1 imported, 1 errors')
+    expect(text).toContain('1 contact was already in that address book')
+    // Named, so the user knows which card to go and look at.
+    expect(wrapper.text()).toContain('cid: ')
+    expect(wrapper.text()).toContain('out of space')
   })
 
   it('counts what the server took rather than subtracting the errors from the progress', async () => {

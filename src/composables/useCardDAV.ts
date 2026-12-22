@@ -645,14 +645,26 @@ export function useCardDAV() {
    * Upload multiple vCards in parallel batches to the chosen (or default) book.
    * Fetches app token and address book URL only once for the entire batch.
    */
+  /**
+   * Write a set of new cards. A 412 comes back as `exists`, not as an error:
+   * these PUTs carry `If-None-Match: *`, so that status means the server
+   * already holds this uid - not that a validator went stale, which is the
+   * If-Match meaning and the only one `cardDAVMessage` knows. Reported as an
+   * error it reached the user as "it was changed on the server or on another
+   * device. Reload the contacts and try again": untrue, since the card came
+   * out of a file and was never read, and a loop, since the retry answers 412
+   * again. `moveOne` has told the two apart since #185 (#200).
+   */
   async function putContactsBatch(
     items: { uid: string; vcard: string }[],
     onProgress?: (done: number, total: number) => void,
     bookUrl?: string
-  ): Promise<{ uid: string; href: string; error?: unknown }[]> {
+  ): Promise<{ uid: string; href: string; error?: unknown; exists?: true }[]> {
     const appToken = await getAppToken()
     const book = await resolveTargetBook(appToken, bookUrl)
-    const results: { uid: string; href: string; error?: unknown }[] = new Array(items.length)
+    const results: { uid: string; href: string; error?: unknown; exists?: true }[] = new Array(
+      items.length
+    )
     let completed = 0
 
     // Sliding window concurrency: keeps CONCURRENCY requests in-flight at all times.
@@ -674,6 +686,12 @@ export function useCardDAV() {
             },
             body: vcard
           })
+          if (response.status === 412) {
+            results[index] = { uid, href: url, exists: true }
+            completed++
+            onProgress?.(completed, items.length)
+            continue
+          }
           if (!response.ok && response.status !== 201 && response.status !== 204) {
             evictTokenOnAuthFailure(response.status)
             throw davFailure('PUT', response)
