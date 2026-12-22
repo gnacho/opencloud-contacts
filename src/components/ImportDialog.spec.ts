@@ -3,7 +3,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
 import { mountWithGettext } from '../test-utils/mount'
 
-const putContactsBatch = vi.fn(() => Promise.resolve([] as { uid: string; href: string }[]))
+const putContactsBatch = vi.fn(() =>
+  Promise.resolve([] as { uid: string; href: string; error?: unknown }[])
+)
 
 // The dialog talks to the server through useCardDAV. Mocking the composable
 // keeps the test about the dialog: what it sends, when it sends it, and what
@@ -146,5 +148,66 @@ describe('ImportDialog', () => {
     await cancel.trigger('click')
 
     expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('does not call a failed import completed, nor show a tick for it', async () => {
+    // #177. The error that stopped the run is listed right above this block, so
+    // a tick and the word "completed" under it have the dialog contradicting
+    // itself on one screen. A fresh account with no address book is the way
+    // most people meet this.
+    const { NoAddressBookError } = await import('../utils/carddav-error')
+    putContactsBatch.mockRejectedValueOnce(new NoAddressBookError())
+    const wrapper = mountWithGettext(ImportDialog)
+    await pickFile(wrapper, CSV)
+
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await vi.waitUntil(() => wrapper.find('.import-done').exists(), { timeout: 2000 })
+    await wrapper.vm.$nextTick()
+
+    const doneBlock = wrapper.find('.import-done')
+    expect(doneBlock.text()).not.toContain('completed')
+    expect(doneBlock.html()).not.toContain('checkbox-circle')
+    // The reason stays on screen: this is about the summary, not the error.
+    expect(wrapper.find('.import-errors').text()).toContain('No address book found')
+  })
+
+  it('reports a partial failure as the partial success it is', async () => {
+    // Two contacts, one of them refused. Something was written, so the run did
+    // complete - the count is what carries the bad news.
+    putContactsBatch.mockResolvedValueOnce([
+      { uid: 'a', href: '/b/a.vcf' },
+      { uid: 'b', href: '/b/b.vcf', error: new Error('refused') }
+    ])
+    const wrapper = mountWithGettext(ImportDialog)
+    await pickFile(wrapper, CSV)
+
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await vi.waitUntil(() => wrapper.find('.import-done').exists(), { timeout: 2000 })
+    await wrapper.vm.$nextTick()
+
+    const doneBlock = wrapper.find('.import-done')
+    expect(doneBlock.text()).toContain('1 imported')
+    expect(doneBlock.text()).toContain('1 errors')
+    expect(doneBlock.html()).toContain('checkbox-circle')
+  })
+
+  it('counts what the server took rather than subtracting the errors from the progress', async () => {
+    // The count used to be `doneCount - errors.length`, wrapped in a Math.max
+    // because that subtraction can go negative. Both numbers are on hand in the
+    // results, so nothing has to be inferred: a global failure adds an error
+    // without adding progress, and that is exactly when the old arithmetic
+    // broke.
+    putContactsBatch.mockResolvedValueOnce([
+      { uid: 'a', href: '/b/a.vcf' },
+      { uid: 'b', href: '/b/b.vcf' }
+    ])
+    const wrapper = mountWithGettext(ImportDialog)
+    await pickFile(wrapper, CSV)
+
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await vi.waitUntil(() => wrapper.find('.import-done').exists(), { timeout: 2000 })
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('.import-done').text()).toContain('2 imported, 0 errors')
   })
 })
