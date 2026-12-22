@@ -111,16 +111,61 @@ describe('useJournal', () => {
     expect(journal.entries.value).toHaveLength(0)
   })
 
-  it('also hides itself when the network is down, which #135 did not change', async () => {
-    // The move dialog now tells a dead network from a missing module, and a
-    // panel must not start doing the same: there is nothing to show either
-    // way, and an error where a hidden panel belongs is a regression.
+  /**
+   * This used to hide the journal as well, on the grounds that "there is
+   * nothing to show either way". That premise was measured and does not hold
+   * (#230): hiding it is not silence, `JournalView` prints "The journal needs
+   * the relationship module, which this instance does not run." over whatever
+   * was in the composer, and the rest of the app says "Could not load contacts"
+   * to the same dropped connection. One feature claiming it was never
+   * installed, while the app around it reports a failed request, is the
+   * incoherence rather than the error being shown.
+   */
+  it('does not claim the instance has no journal when the network is down', async () => {
     vi.stubGlobal('fetch', (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch)
+    const journal = useJournal()
+    await journal.open(BOOK)
+
+    expect(journal.available.value).not.toBe(false)
+    expect(journal.error.value).not.toBeNull()
+  })
+
+  it('does not claim it either when the backend answers 503', async () => {
+    // RFC 9110 §15.6.4: a temporary condition, with the server expected back.
+    const { impl } = route({}, { status: 503 })
+    vi.stubGlobal('fetch', impl)
+    const journal = useJournal()
+    await journal.open(BOOK)
+
+    expect(journal.available.value).not.toBe(false)
+    expect(journal.error.value).not.toBeNull()
+  })
+
+  it('keeps the entries it had when a later read answers 503', async () => {
+    const { impl } = route(filled)
+    vi.stubGlobal('fetch', impl)
+    const journal = useJournal()
+    await journal.open(BOOK)
+    expect(journal.entries.value).toHaveLength(2)
+
+    // Navigating to a year, with the composer holding whatever was typed.
+    vi.stubGlobal('fetch', route({}, { status: 503 }).impl)
+    await journal.applyFilter({ year: 2025 })
+
+    expect(journal.available.value).not.toBe(false)
+    expect(journal.entries.value).toHaveLength(2)
+  })
+
+  it('still hides itself when the module is not installed, 404 and all', async () => {
+    // The common case, unchanged: the module ships disabled.
+    const { impl } = route({}, { status: 404, body: { error: 'not found' } })
+    vi.stubGlobal('fetch', impl)
     const journal = useJournal()
     await journal.open(BOOK)
 
     expect(journal.available.value).toBe(false)
     expect(journal.error.value).toBeNull()
+    expect(journal.entries.value).toHaveLength(0)
   })
 
   it('reports a real failure instead of hiding', async () => {

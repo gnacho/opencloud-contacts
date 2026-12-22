@@ -252,7 +252,11 @@ export function usePRM() {
       return out
     } catch (err) {
       if (mine !== epoch) return undefined
-      if (err instanceof PRMUnavailableError) {
+      // Only an answer about the module itself hides the panel. A 5xx means it
+      // is installed and did not serve this read, and a rejected request means
+      // nothing was heard at all: both leave the panel up with an error to
+      // retry, rather than claiming the instance has no such feature (#230).
+      if (err instanceof PRMUnavailableError && err.reason === 'module') {
         available.value = false
         reportCRMAvailability(false)
         error.value = null
