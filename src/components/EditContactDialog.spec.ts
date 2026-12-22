@@ -104,6 +104,44 @@ describe('EditContactDialog', () => {
     expect(vcard).toContain('Sales')
   })
 
+  it('keeps an address that only has a post office box or a flat number', async () => {
+    const wrapper = mountWithGettext(EditContactDialog, {
+      contact: contact({
+        addresses: [
+          { poBox: 'Apartado 42', type: 'WORK' },
+          { extended: 'Piso 3 puerta B', type: 'HOME' },
+          { street: 'Calle Mayor 1', city: 'Madrid', postalCode: '28001', country: 'ES' }
+        ]
+      })
+    })
+
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    const [, vcard] = updateContact.mock.calls[0] as unknown as [string, string, string]
+    // This dialog has no address fields at all: it copies them in and writes
+    // them back. Two of these three used to be filtered out on the way back,
+    // so editing a phone number deleted addresses the user never saw (#218).
+    expect(vcard).toContain('Apartado 42')
+    expect(vcard).toContain('Piso 3 puerta B')
+    expect(vcard).toContain('Calle Mayor 1')
+    expect(vcard.split(/\r?\n/).filter((l) => l.startsWith('ADR'))).toHaveLength(3)
+  })
+
+  it('drops an address with nothing in it', async () => {
+    const wrapper = mountWithGettext(EditContactDialog, {
+      contact: contact({ addresses: [{ type: 'HOME' }, { street: 'Calle Mayor 1' }] })
+    })
+
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    const [, vcard] = updateContact.mock.calls[0] as unknown as [string, string, string]
+    // The other half: `ADR;TYPE=HOME:;;;;;;` says nothing and writing it back
+    // every time would grow the card with empty properties.
+    expect(vcard.split(/\r?\n/).filter((l) => l.startsWith('ADR'))).toHaveLength(1)
+  })
+
   it('reports a conflict instead of reporting a save', async () => {
     updateContact.mockRejectedValueOnce(new ContactConflictError())
     const wrapper = mountWithGettext(EditContactDialog, { contact: contact() })

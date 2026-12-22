@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { ref } from 'vue'
+import { ref, nextTick } from 'vue'
 import { mountWithGettext } from '../test-utils/mount'
 import { useContactStore } from '../composables/useContactStore'
 import type { Contact } from '../types/contact'
@@ -276,5 +276,44 @@ describe('ContactDetailView - calling a number', () => {
 
     expect(wrapper.text()).toContain('1-800-FLOWERS')
     expect(wrapper.find('.detail-row--link[href^="tel:"]').exists()).toBe(false)
+  })
+})
+
+describe('ContactDetailView - addresses', () => {
+  it('shows an address that only has a post office box or a flat number', async () => {
+    store.setContacts([
+      contact('a', {
+        displayName: 'Ana',
+        addresses: [
+          { poBox: 'Apartado 42', type: 'WORK' },
+          { extended: 'Piso 3 puerta B', type: 'HOME' }
+        ]
+      })
+    ])
+    goTo('a')
+    const wrapper = mountWithGettext(ContactDetailView)
+    await nextTick()
+
+    // The row was rendered either way, with its type label next to an empty
+    // value, which is why nobody noticed the editor was deleting these (#218).
+    const values = wrapper.findAll('.detail-row-value').map((n) => n.text())
+    expect(values).toContain('Apartado 42')
+    expect(values).toContain('Piso 3 puerta B')
+  })
+
+  it('does not print a row for an address with nothing in it', async () => {
+    store.setContacts([
+      contact('a', {
+        displayName: 'Ana',
+        addresses: [{ type: 'HOME' }, { street: 'Calle Mayor 1' }]
+      })
+    ])
+    goTo('a')
+    const wrapper = mountWithGettext(ContactDetailView)
+    await nextTick()
+
+    const labels = wrapper.findAll('.detail-row-label').map((n) => n.text())
+    expect(labels.filter((l) => l === 'HOME')).toHaveLength(0)
+    expect(wrapper.findAll('.detail-row-value').map((n) => n.text())).toContain('Calle Mayor 1')
   })
 })
