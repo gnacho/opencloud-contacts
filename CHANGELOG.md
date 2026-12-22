@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.13] - 2026-12-22
+
+### Fixed
+- Setting a group on every contact without one now reports each outcome of the
+  batch instead of hiding the plain failures behind a conflict, and says so
+  when the batch is refused outright rather than stopping the spinner in
+  silence (#197)
+
 ## [0.18.12] - 2026-12-22
 
 ### Fixed
