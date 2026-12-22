@@ -161,6 +161,92 @@ describe('DuplicatesDialog', () => {
     expect(wrapper.text()).toContain('The server failed to answer (PUT 500 Internal Server Error)')
   })
 
+  it('asks the parent to reload when the write landed and a delete did not', async () => {
+    // The merge writes first and deletes second, so a failed delete leaves the
+    // server already holding the merged card - the union of every duplicate's
+    // emails, phones and addresses. The list still shows the card as it was
+    // before, and nothing says otherwise unless the parent reloads (#191).
+    deleteContactEntry.mockRejectedValueOnce(new CardDAVError('DELETE', 403, 'Forbidden'))
+    const wrapper = mountWithGettext(DuplicatesDialog, { groups: groups() })
+    await wrapper.vm.$nextTick()
+
+    await groupMerge(wrapper, 0).trigger('click')
+    await settle(wrapper)
+    await confirm(wrapper).trigger('click')
+    await settle(wrapper)
+
+    expect(updateContact).toHaveBeenCalledTimes(1)
+    expect(wrapper.emitted('merged')).toHaveLength(1)
+  })
+
+  it('asks the parent to reload when Merge all wrote and a delete did not', async () => {
+    // The flag that decides this used to be set after the deletes, so it said
+    // "a group was merged" where the parent needs "the server was touched".
+    // Those differ in exactly this case, which is why the existing half-way
+    // test - a second group whose write failed - passes without it (#191).
+    deleteContactEntry.mockRejectedValueOnce(new CardDAVError('DELETE', 403, 'Forbidden'))
+    const wrapper = mountWithGettext(DuplicatesDialog, { groups: groups() })
+    await wrapper.vm.$nextTick()
+
+    await confirm(wrapper).trigger('click')
+    await settle(wrapper)
+    await confirm(wrapper).trigger('click')
+    await settle(wrapper)
+
+    expect(updateContact).toHaveBeenCalledTimes(1)
+    expect(wrapper.emitted('merged')).toHaveLength(1)
+  })
+
+  it('does not ask the parent to reload when the write never landed', async () => {
+    // The other half of the flag added in #191, and the half nothing observed:
+    // if the server was not touched, the list is still right and a reload is
+    // noise. Without this, "emit on the way out" and "emit always" are the
+    // same program.
+    updateContact.mockRejectedValueOnce(new CardDAVError('PUT', 500, 'Internal Server Error'))
+    const wrapper = mountWithGettext(DuplicatesDialog, { groups: groups() })
+    await wrapper.vm.$nextTick()
+
+    await groupMerge(wrapper, 0).trigger('click')
+    await settle(wrapper)
+    await confirm(wrapper).trigger('click')
+    await settle(wrapper)
+
+    expect(deleteContactEntry).not.toHaveBeenCalled()
+    expect(wrapper.emitted('merged')).toBeUndefined()
+  })
+
+  it('does not ask the parent to reload when Merge all wrote nothing', async () => {
+    // First group's write fails, so the run ends having changed nothing. The
+    // existing half-way test cannot see this: it fails the second group, by
+    // which time the first has already been merged.
+    updateContact.mockRejectedValueOnce(new CardDAVError('PUT', 500, 'Internal Server Error'))
+    const wrapper = mountWithGettext(DuplicatesDialog, { groups: groups() })
+    await wrapper.vm.$nextTick()
+
+    await confirm(wrapper).trigger('click')
+    await settle(wrapper)
+    await confirm(wrapper).trigger('click')
+    await settle(wrapper)
+
+    expect(deleteContactEntry).not.toHaveBeenCalled()
+    expect(wrapper.emitted('merged')).toBeUndefined()
+  })
+
+  it('asks the parent to reload exactly once when a merge goes through', async () => {
+    // One reload per merge: the count is the assertion, because emitting both
+    // inside the run and on the way out passes every test that only checks
+    // that something was emitted.
+    const wrapper = mountWithGettext(DuplicatesDialog, { groups: groups() })
+    await wrapper.vm.$nextTick()
+
+    await groupMerge(wrapper, 0).trigger('click')
+    await settle(wrapper)
+    await confirm(wrapper).trigger('click')
+    await settle(wrapper)
+
+    expect(wrapper.emitted('merged')).toHaveLength(1)
+  })
+
   it('goes back to the list instead of closing while confirming', async () => {
     const wrapper = mountWithGettext(DuplicatesDialog, { groups: groups() })
     await confirm(wrapper).trigger('click')
