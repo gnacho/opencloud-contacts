@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.16] - 2026-12-22
+
+### Fixed
+- A journal entry the server never took is no longer thrown away. The form
+  cleared itself on submit without waiting to hear whether the entry was
+  written, and with the backend unreachable the app answered that it had been
+  saved, so the title, the body, the mood and the mentions were wiped and the
+  view said nothing about it. What was typed now stays exactly as it was, and
+  the journal is no longer hidden because one entry could not be written
+  (#212)
+- A change made in the relationship panel or the journal that the server
+  accepted is no longer reported as a failure when the refresh after it fails.
+  It claimed the server had not answered and advised a retry, which wrote the
+  same note, task or entry twice; with only the overview failing, the new row
+  was visible in the list while the panel above it said the write had failed.
+  It now says the change was saved and what is shown may be out of date
+  (#210, #212)
+- A change the server never took is no longer reported as saved. A write sent
+  with the module unreachable, the connection dropped or the session expired
+  answered as if it had worked (#210, #212)
+
 ## [0.18.15] - 2026-12-22
 
 ### Fixed
