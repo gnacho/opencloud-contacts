@@ -203,3 +203,67 @@ describe('csvContactToVCard - extension columns', () => {
     expect(vcard).toContain('CATEGORIES:Import 2026')
   })
 })
+
+describe('csvContactToVCard - dates that cannot exist (issue #155)', () => {
+  const row = (over: Partial<Parameters<typeof csvContactToVCard>[0]>) =>
+    csvContactToVCard(
+      parseThunderbirdCSV(
+        [
+          'Display Name,Birth Year,Birth Month,Birth Day',
+          `Ada,${over.birthYear ?? ''},${over.birthMonth ?? ''},${over.birthDay ?? ''}`
+        ].join('\r\n')
+      )[0],
+      undefined,
+      id
+    ).vcard
+
+  it('does not write a 31st of February', () => {
+    expect(row({ birthYear: '2025', birthMonth: '2', birthDay: '31' })).not.toContain('BDAY')
+  })
+
+  it('does not write a 31st of a 30-day month', () => {
+    expect(row({ birthYear: '2025', birthMonth: '4', birthDay: '31' })).not.toContain('BDAY')
+  })
+
+  it('does not write a 29th of February of a year that had none', () => {
+    expect(row({ birthYear: '2025', birthMonth: '2', birthDay: '29' })).not.toContain('BDAY')
+  })
+
+  it('writes the 29th of February of a leap year', () => {
+    expect(row({ birthYear: '2024', birthMonth: '2', birthDay: '29' })).toContain('BDAY:20240229')
+  })
+
+  it('writes the 29th of February when no year is given', () => {
+    // Somebody born on a 29th of February has that birthday every year, and a
+    // row that does not name a year cannot be told it was not a leap one.
+    expect(row({ birthMonth: '2', birthDay: '29' })).toContain('BDAY:--0229')
+  })
+
+  it('writes the 31st of a month that has one', () => {
+    expect(row({ birthYear: '2025', birthMonth: '1', birthDay: '31' })).toContain('BDAY:20250131')
+  })
+
+  it('writes a yearless birthday rather than dropping it', () => {
+    expect(row({ birthMonth: '12', birthDay: '10' })).toContain('BDAY:--1210')
+  })
+
+  it('writes nothing when the month is out of range', () => {
+    expect(row({ birthYear: '2025', birthMonth: '13', birthDay: '1' })).not.toContain('BDAY')
+  })
+})
+
+describe('csvContactToVCard - an unusable year is not an unknown one (issue #155)', () => {
+  it('writes no date when the year is present but not four digits', () => {
+    // Distinct from an empty year, which means "unknown" and now yields
+    // `--MMDD`. A year of `19xx` means the row is wrong, and a wrong row gets
+    // no date rather than a plausible-looking one.
+    const { vcard } = csvContactToVCard(
+      parseThunderbirdCSV(
+        ['Display Name,Birth Year,Birth Month,Birth Day', 'Ada,19xx,12,10'].join('\r\n')
+      )[0],
+      undefined,
+      id
+    )
+    expect(vcard).not.toContain('BDAY')
+  })
+})

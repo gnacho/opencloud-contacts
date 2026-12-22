@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import type { Contact } from '../types/contact'
 import { exportContactsToCSV, neutralizeFormula } from './csv-exporter'
-import { parseThunderbirdCSV } from './csv-importer'
+import { parseThunderbirdCSV, csvContactToVCard } from './csv-importer'
+
+/** Identity translate, so the tests assert the English source strings. */
+const id = (msgid: string): string => msgid
 
 function makeContact(overrides: Partial<Contact> = {}): Contact {
   return {
@@ -104,5 +107,44 @@ describe('export/import round-trip fidelity', () => {
       { value: '+49 30 1', type: 'VOICE' },
       { value: '12345', type: 'X-UNKNOWN' }
     ])
+  })
+})
+
+describe('a birthday whose year is unknown (issue #155)', () => {
+  it('round-trips through the CSV instead of vanishing', () => {
+    // `--MMDD` is what this app's own vCard builder writes for a yearless
+    // birthday and what its parser reads back, so losing it on export loses a
+    // date the app otherwise keeps. A CSV export is the way out of here.
+    const csv = exportContactsToCSV([makeContact({ birthday: '--1210' })])
+    const [imported] = parseThunderbirdCSV(csv)
+
+    expect(imported.birthYear).toBe('')
+    expect(imported.birthMonth).toBe('12')
+    expect(imported.birthDay).toBe('10')
+    expect(csvContactToVCard(imported, undefined, id).vcard).toContain('BDAY:--1210')
+  })
+
+  it('still round-trips a full date', () => {
+    const csv = exportContactsToCSV([makeContact({ birthday: '1815-12-10' })])
+    const [imported] = parseThunderbirdCSV(csv)
+
+    expect(imported.birthYear).toBe('1815')
+    expect(csvContactToVCard(imported, undefined, id).vcard).toContain('BDAY:18151210')
+  })
+
+  it('accepts the dashed yearless form the parser also allows', () => {
+    const csv = exportContactsToCSV([makeContact({ birthday: '--12-10' })])
+    const [imported] = parseThunderbirdCSV(csv)
+
+    expect(imported.birthMonth).toBe('12')
+    expect(imported.birthDay).toBe('10')
+  })
+
+  it('leaves the cells empty for something that is not a date at all', () => {
+    const csv = exportContactsToCSV([makeContact({ birthday: 'sometime in spring' })])
+    const [imported] = parseThunderbirdCSV(csv)
+
+    expect(imported.birthMonth).toBe('')
+    expect(imported.birthDay).toBe('')
   })
 })

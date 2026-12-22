@@ -107,6 +107,18 @@ function parseBirthday(bday?: string): { year: string; month: string; day: strin
       day: String(parseInt(b.slice(6, 8), 10))
     }
   }
+  // A birthday whose year is unknown, which this app stores and displays:
+  // `vcard-builder` writes `--MMDD`, the parser reads it back and `prm-format`
+  // renders it. It used to leave all three cells empty, so exporting a contact
+  // whose birthday is "10 December, year unknown" simply dropped the date -
+  // and a CSV export is the way out of here, a backup or a move elsewhere.
+  //
+  // The three columns are separate, so an empty year beside a filled month and
+  // day is exactly the shape a yearless birthday has in this layout.
+  const yearless = /^--(\d{2})-?(\d{2})$/.exec(bday)
+  if (yearless) {
+    return { year: '', month: String(Number(yearless[1])), day: String(Number(yearless[2])) }
+  }
   return { year: '', month: '', day: '' }
 }
 
