@@ -847,11 +847,13 @@ async function moveSelected() {
 
     const movedHrefs = new Map<string, string>()
     const exists: string[] = []
+    const inBoth: string[] = []
     const copied: string[] = []
     const failed: string[] = []
 
     for (const r of results) {
       if (r.exists) exists.push(r.href)
+      else if (r.inBoth) inBoth.push(r.href)
       else if (r.copied) copied.push(r.href)
       else if (r.error) failed.push(r.href)
       else movedHrefs.set(r.href, r.toHref!)
@@ -916,6 +918,21 @@ async function moveSelected() {
         )
       )
     }
+    // Grouped with `copied` rather than with `exists`, which is the point of
+    // telling them apart: the destination refused the write because it already
+    // holds that uid, so the card is over there and still here. Nothing in the
+    // app can safely resolve that - the two cards may not be the same card -
+    // so it says which way round it is and leaves the user able to look.
+    if (inBoth.length) {
+      moveNotices.value.push(
+        $ngettext(
+          '1 contact is in both address books. Check which copy to keep and remove the other.',
+          '%{n} contacts are in both address books. Check which copies to keep and remove the others.',
+          inBoth.length,
+          { n: inBoth.length }
+        )
+      )
+    }
     if (copied.length) {
       moveNotices.value.push(
         $ngettext(
@@ -938,9 +955,9 @@ async function moveSelected() {
     }
 
     // Keep the ones that need attention selected, and only those: a clean move
-    // is done with, a card that was already there needs nothing, and the other
-    // two are what a retry or a reload is for.
-    const unresolved = new Set([...copied, ...failed])
+    // is done with, a card that was already in that book needs nothing, and the
+    // rest are what a retry, a reload or a look by hand is for.
+    const unresolved = new Set([...inBoth, ...copied, ...failed])
     selectedUids.value = selectedUids.value.filter((uid) => {
       const c = contacts.value.find((cc) => cc.uid === uid)
       return c && c.href && unresolved.has(c.href)
