@@ -2,6 +2,7 @@ import { ref, readonly } from 'vue'
 import { reportCRMAvailability } from './useCRM'
 import { useAuthStore } from '@opencloud-eu/web-pkg'
 import { createPRMClient, PRMUnavailableError, type PRMClient } from '../utils/prm-client'
+import { StaleAfterWriteError } from '../utils/prm-error'
 import type { JournalInput, JournalPeriod, JournalQuery, PRMJournalEntry } from '../types/prm'
 
 /**
@@ -140,18 +141,59 @@ export function useJournal() {
   }
 
   /**
+   * Run a write and say whether it landed.
+   *
+   * Two things `guard` does are right for a read and wrong here.
+   *
+   * It reports the outcome through the value, and `undefined` is also what a
+   * successful `DELETE` resolves to, so a write cannot be judged by it.
+   *
+   * And it hides the module when the request does not reach it, which for a
+   * write means throwing away the entry the user just typed along with the
+   * view it was typed into. Whether the module is installed is a question the
+   * reads answer; a write that did not get through answers "not now", which is
+   * a different thing. A 503 is maintenance by definition (RFC 9110 §15.6.4)
+   * and a rejected connection is the network, and neither is grounds for
+   * telling somebody mid-sentence that the journal does not exist. The next
+   * read settles it if the module really is gone. This is the caller
+   * `PRMUnavailableError.reason` was written for: one that has something in
+   * hand and is reporting whether it got through (#135).
+   */
+  async function guardWrite<T>(op: () => Promise<T>): Promise<{ landed: boolean; out?: T }> {
+    try {
+      const out = await op()
+      available.value = true
+      reportCRMAvailability(true)
+      return { landed: true, out }
+    } catch (err) {
+      // Kept as an error with a sentence of its own instead of emptying the
+      // view: the text is still in the form, and the user has to be told it is
+      // not on the server yet.
+      error.value = err
+      return { landed: false }
+    }
+  }
+
+  /**
    * Run a mutation and reload the page in view.
    *
    * The periods are reloaded with it: writing the first entry of a year adds a
    * year to the index, and deleting the last one takes it away, so a stale
    * index would offer a period with nothing in it.
+   *
+   * A read that fails after a write that landed cannot turn it into a write
+   * that did not: the entry is on the server either way. It becomes
+   * `StaleAfterWriteError` so what the user reads says the change is safe and
+   * the list may be behind, rather than claiming the server never answered and
+   * asking for a retry that would write the entry twice.
    */
   async function mutate<T>(op: () => Promise<T>): Promise<boolean> {
     error.value = null
-    const out = await guard(op)
-    if (out === undefined && error.value) return false
+    const { landed } = await guardWrite(op)
+    if (!landed) return false
     await reload()
-    return error.value === null
+    if (error.value) error.value = new StaleAfterWriteError(error.value)
+    return true
   }
 
   return {

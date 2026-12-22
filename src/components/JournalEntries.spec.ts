@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import JournalEntries from './JournalEntries.vue'
+import { flushPromises } from '@vue/test-utils'
 import { mountWithGettext, textsOf, confirmation } from '../test-utils/mount'
 import type { JournalInput, PRMJournalEntry } from '../types/prm'
 
@@ -22,19 +23,46 @@ const people = [
   { uid: 'uid-2', displayName: 'Bruno' }
 ]
 
-function added(wrapper: ReturnType<typeof mountWithGettext>): JournalInput {
-  const events = wrapper.emitted('add')
-  expect(events).toHaveLength(1)
-  return events![0][0] as JournalInput
+/**
+ * What the form was asked to write. `save` and `update` are props rather than
+ * events because the form may only clear itself once the write got through,
+ * and an event cannot answer (#212), so the calls are collected here instead
+ * of read off `emitted()`.
+ */
+let saved: JournalInput[] = []
+let updated: Array<[number, JournalInput]> = []
+/** What the writes answer. False is "it never reached the server". */
+let landed = true
+
+function mountJ(props: Record<string, unknown>) {
+  return mountWithGettext(JournalEntries, {
+    save: (input: JournalInput) => {
+      saved.push(input)
+      return Promise.resolve(landed)
+    },
+    update: (id: number, input: JournalInput) => {
+      updated.push([id, input])
+      return Promise.resolve(landed)
+    },
+    ...props
+  })
+}
+
+function added(): JournalInput {
+  expect(saved).toHaveLength(1)
+  return saved[0]
 }
 
 beforeEach(() => {
   vi.restoreAllMocks()
+  saved = []
+  updated = []
+  landed = true
 })
 
 describe('JournalEntries', () => {
   it('starts with no mood chosen', () => {
-    const wrapper = mountWithGettext(JournalEntries, { entries: [], contacts: people })
+    const wrapper = mountJ({ entries: [], contacts: people })
 
     // An entry written without a mood is not an "ok" day: it is a day nobody
     // rated, and preselecting the middle of the scale would invent a rating.
@@ -43,7 +71,7 @@ describe('JournalEntries', () => {
   })
 
   it('offers the five moods best to worst, so the row reads as a scale', () => {
-    const wrapper = mountWithGettext(JournalEntries, { entries: [] })
+    const wrapper = mountJ({ entries: [] })
 
     expect(wrapper.findAll('.jr-mood').map((b) => b.attributes('aria-label'))).toEqual([
       'Great',
@@ -55,7 +83,7 @@ describe('JournalEntries', () => {
   })
 
   it('sends the chosen mood and takes it back when it is clicked again', async () => {
-    const wrapper = mountWithGettext(JournalEntries, { entries: [] })
+    const wrapper = mountJ({ entries: [] })
 
     await wrapper.find('.oc-textarea').setValue('A day')
     await wrapper.findAll('.jr-mood')[3].trigger('click')
@@ -65,42 +93,42 @@ describe('JournalEntries', () => {
     await wrapper.find('form').trigger('submit')
 
     // Unrating a day has to be possible, and it is not "ok" either.
-    expect(added(wrapper).mood).toBe('')
+    expect(added().mood).toBe('')
   })
 
   it('sends the day as the three parts, read from the local calendar', async () => {
-    const wrapper = mountWithGettext(JournalEntries, { entries: [] })
+    const wrapper = mountJ({ entries: [] })
 
     await wrapper.find('input[type="date"]').setValue('2026-03-14')
     await wrapper.find('.oc-textarea').setValue('A day')
     await wrapper.findAll('.jr-mood')[0].trigger('click')
     await wrapper.find('form').trigger('submit')
 
-    const input = added(wrapper)
+    const input = added()
     expect(input.date).toEqual({ year: 2026, month: 3, day: 14 })
     expect(input.mood).toBe('great')
   })
 
   it('refuses an entry that says nothing', async () => {
-    const wrapper = mountWithGettext(JournalEntries, { entries: [] })
+    const wrapper = mountJ({ entries: [] })
 
     await wrapper.find('form').trigger('submit')
 
-    expect(wrapper.emitted('add')).toBeUndefined()
+    expect(saved).toHaveLength(0)
     expect(wrapper.find('.jr-error').text()).toBe('Write a title or something in the entry.')
   })
 
   it('takes an entry with a title and no body', async () => {
-    const wrapper = mountWithGettext(JournalEntries, { entries: [] })
+    const wrapper = mountJ({ entries: [] })
 
     await wrapper.find('.jr-grow').setValue('Moved the piano')
     await wrapper.find('form').trigger('submit')
 
-    expect(added(wrapper).title).toBe('Moved the piano')
+    expect(added().title).toBe('Moved the piano')
   })
 
   it('sends mentions as UIDs and shows them by name', async () => {
-    const wrapper = mountWithGettext(JournalEntries, { entries: [], contacts: people })
+    const wrapper = mountJ({ entries: [], contacts: people })
 
     await wrapper.find('.jr-mentions select').setValue('uid-2')
     expect(textsOf(wrapper, '.jr-form .jr-mention')).toEqual(['Bruno'])
@@ -108,11 +136,11 @@ describe('JournalEntries', () => {
     await wrapper.find('.oc-textarea').setValue('Lunch')
     await wrapper.find('form').trigger('submit')
 
-    expect(added(wrapper).mentions).toEqual(['uid-2'])
+    expect(added().mentions).toEqual(['uid-2'])
   })
 
   it('does not offer a contact who is already mentioned', async () => {
-    const wrapper = mountWithGettext(JournalEntries, { entries: [], contacts: people })
+    const wrapper = mountJ({ entries: [], contacts: people })
 
     expect(textsOf(wrapper, '.jr-mentions option')).toEqual(['Mention a contact', 'Ana', 'Bruno'])
 
@@ -122,7 +150,7 @@ describe('JournalEntries', () => {
   })
 
   it('shows a mention whose contact is not on hand rather than dropping it', () => {
-    const wrapper = mountWithGettext(JournalEntries, {
+    const wrapper = mountJ({
       entries: [entry({ body: 'Lunch', mentions: ['uid-gone'] })],
       contacts: people
     })
@@ -132,7 +160,7 @@ describe('JournalEntries', () => {
   })
 
   it('shows no mood glyph for an entry written without one', () => {
-    const wrapper = mountWithGettext(JournalEntries, {
+    const wrapper = mountJ({
       entries: [entry({ body: 'A day' }), entry({ id: 2, body: 'Another', mood: 'down' })]
     })
 
@@ -140,7 +168,7 @@ describe('JournalEntries', () => {
   })
 
   it('prefills the editor from the entry and saves it by id', async () => {
-    const wrapper = mountWithGettext(JournalEntries, {
+    const wrapper = mountJ({
       entries: [
         entry({
           id: 9,
@@ -164,10 +192,9 @@ describe('JournalEntries', () => {
 
     await wrapper.find('form').trigger('submit')
 
-    const edits = wrapper.emitted('edit')
-    expect(edits).toHaveLength(1)
-    expect(edits![0][0]).toBe(9)
-    expect(edits![0][1]).toMatchObject({
+    expect(updated).toHaveLength(1)
+    expect(updated[0][0]).toBe(9)
+    expect(updated[0][1]).toMatchObject({
       date: { year: 2025, month: 12, day: 31 },
       title: 'New year',
       body: 'Quiet one',
@@ -177,7 +204,7 @@ describe('JournalEntries', () => {
   })
 
   it('leaves the editor empty again after a cancel', async () => {
-    const wrapper = mountWithGettext(JournalEntries, {
+    const wrapper = mountJ({
       entries: [entry({ id: 9, title: 'New year' })]
     })
 
@@ -187,12 +214,12 @@ describe('JournalEntries', () => {
     await cancel.trigger('click')
 
     expect((wrapper.find('.jr-grow').element as HTMLInputElement).value).toBe('')
-    expect(wrapper.emitted('edit')).toBeUndefined()
-    expect(wrapper.emitted('add')).toBeUndefined()
+    expect(updated).toHaveLength(0)
+    expect(saved).toHaveLength(0)
   })
 
   it('asks before deleting and names the entry', async () => {
-    const wrapper = mountWithGettext(JournalEntries, {
+    const wrapper = mountJ({
       entries: [entry({ id: 4, title: 'New year' })]
     })
 
@@ -206,7 +233,7 @@ describe('JournalEntries', () => {
   })
 
   it('keeps the entry when the confirmation is declined', async () => {
-    const wrapper = mountWithGettext(JournalEntries, { entries: [entry({ body: 'A day' })] })
+    const wrapper = mountJ({ entries: [entry({ body: 'A day' })] })
 
     await wrapper.find('.jr-entry [aria-label="Delete"]').trigger('click')
     await confirmation(wrapper).decline()
@@ -215,7 +242,7 @@ describe('JournalEntries', () => {
   })
 
   it('links a mention to its contact', async () => {
-    const wrapper = mountWithGettext(JournalEntries, {
+    const wrapper = mountJ({
       entries: [entry({ body: 'Lunch', mentions: ['uid-2'] })],
       contacts: people
     })
@@ -223,5 +250,57 @@ describe('JournalEntries', () => {
     await wrapper.find('.jr-entry .jr-mention button').trigger('click')
 
     expect(wrapper.emitted('navigate')).toEqual([['uid-2']])
+  })
+})
+
+describe('JournalEntries, a write that did not get through', () => {
+  it('keeps every word of an entry the server never took', async () => {
+    landed = false
+    const wrapper = mountJ({ entries: [], contacts: people })
+
+    await wrapper.find('input[type="date"]').setValue('2026-03-14')
+    await wrapper.find('.jr-grow').setValue('Moved the piano')
+    await wrapper.find('.oc-textarea').setValue('Took four of us and most of the afternoon.')
+    await wrapper.findAll('.jr-mood')[0].trigger('click')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(saved).toHaveLength(1)
+    // This is the one place in the app where somebody writes at length and
+    // there is no other copy of it. Clearing the form here threw the text away
+    // and said nothing about it.
+    expect((wrapper.find('.jr-grow').element as HTMLInputElement).value).toBe('Moved the piano')
+    expect((wrapper.find('.oc-textarea').element as HTMLTextAreaElement).value).toBe(
+      'Took four of us and most of the afternoon.'
+    )
+    expect((wrapper.find('input[type="date"]').element as HTMLInputElement).value).toBe(
+      '2026-03-14'
+    )
+    expect(wrapper.findAll('.jr-mood--on')).toHaveLength(1)
+  })
+
+  it('empties the form once the entry is on the server', async () => {
+    const wrapper = mountJ({ entries: [], contacts: people })
+
+    await wrapper.find('.jr-grow').setValue('Moved the piano')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    // The other half of the rule: a saved entry that stays in the form invites
+    // writing it twice.
+    expect((wrapper.find('.jr-grow').element as HTMLInputElement).value).toBe('')
+  })
+
+  it('keeps an edit in the editor when the update did not land', async () => {
+    landed = false
+    const wrapper = mountJ({ entries: [entry({ id: 9, title: 'New year' })], contacts: people })
+
+    await wrapper.find('.jr-entry [aria-label="Edit"]').trigger('click')
+    await wrapper.find('.jr-grow').setValue('New year, edited')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(updated).toHaveLength(1)
+    expect((wrapper.find('.jr-grow').element as HTMLInputElement).value).toBe('New year, edited')
   })
 })
