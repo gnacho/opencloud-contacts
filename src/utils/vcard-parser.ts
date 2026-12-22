@@ -171,15 +171,26 @@ function resolveType(params: Record<string, string>): string | undefined {
   // one thing the comment above PREF_KEY says must not happen, and
   // `TYPE=PREF, CELL` produced a type beginning with a space, which matches
   // nothing that compares type strings further down.
+  // Upper-cased as well as trimmed, because the type is matched against a
+  // fixed list of options in the edit dialogs and `TEL;type=cell:` is what
+  // plenty of clients write. A lower-case type matched nothing there and the
+  // dropdown went blank, telling the user the phone had no type at all (#167).
+  // Only the type is normalised: parameters this app does not model are
+  // re-emitted verbatim by the builder, so upper-casing those would rewrite
+  // somebody's `X-ABLABEL` value on the way back out.
   const fromType = params['TYPE']
     ? params['TYPE']
         .split(',')
-        .map((t) => t.trim())
-        .filter((t) => t && t.toUpperCase() !== PREF_KEY)
+        .map((t) => t.trim().toUpperCase())
+        .filter((t) => t && t !== PREF_KEY)
     : []
   if (fromType.length) return fromType.join(',')
+  // No upper-casing here: parseLine already stores every parameter key upper
+  // case, so a bare `TEL;cell:` arrives as the key `CELL`. Measured - adding a
+  // `.toUpperCase()` to this filter kills no test, because there is nothing
+  // left to normalise.
   const bareFlags = Object.keys(params).filter(
-    (k) => k !== 'TYPE' && k.toUpperCase() !== PREF_KEY && KNOWN_TYPES.has(k.toUpperCase())
+    (k) => k !== 'TYPE' && k !== PREF_KEY && KNOWN_TYPES.has(k)
   )
   return bareFlags.length ? bareFlags.join(',') : undefined
 }

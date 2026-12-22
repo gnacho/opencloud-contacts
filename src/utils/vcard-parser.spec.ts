@@ -862,4 +862,20 @@ describe('parseVCard, the edges a sweep found unguarded', () => {
   ])('keeps PREF and stray spaces out of the type label (%s)', (param, expected) => {
     expect(parseVCard(card(`TEL;${param}:+34600`), 'u').phones?.[0]?.type).toBe(expected)
   })
+
+  it.each([
+    ['TEL;type=cell:+34600', 'CELL'],
+    ['TEL;TYPE=Work:+34600', 'WORK'],
+    ['TEL;cell:+34600', 'CELL'],
+    ['TEL;TYPE=cell,pref:+34600', 'CELL']
+  ])('upper-cases the type so it matches the options the dialogs offer (%s)', (line, expected) => {
+    expect(parseVCard(card(line), 'u').phones?.[0]?.type).toBe(expected)
+  })
+
+  it('does not upper-case parameters it does not model', () => {
+    // Those are re-emitted verbatim by the builder, so normalising them would
+    // rewrite the user's own value on the way back out.
+    const contact = parseVCard(card('TEL;X-ABLABEL=Casa de Ana:+34600'), 'u')
+    expect(contact.phones?.[0]?.extraParams).toContain('X-ABLABEL=Casa de Ana')
+  })
 })
