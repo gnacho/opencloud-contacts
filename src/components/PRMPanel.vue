@@ -91,8 +91,8 @@
           v-else-if="filter === 'notes'"
           :notes="prm.notes.value"
           :busy="prm.loading.value"
-          @add="prm.addNote"
-          @edit="prm.editNote"
+          :save="prm.addNote"
+          :update="prm.editNote"
           @remove="prm.removeNote"
         />
         <PRMActivities
@@ -101,8 +101,8 @@
           :uid="uid"
           :contacts="contacts"
           :busy="prm.loading.value"
-          @add="prm.addActivity"
-          @edit="prm.editActivity"
+          :save="prm.addActivity"
+          :update="prm.editActivity"
           @remove="prm.removeActivity"
         />
         <PRMTasks
@@ -170,8 +170,8 @@
         :loading="prm.lifeEventsLoading.value"
         :loaded="prm.lifeEventsLoaded.value"
         :busy="prm.loading.value"
-        @add="prm.addLifeEvent"
-        @edit="prm.editLifeEvent"
+        :save="prm.addLifeEvent"
+        :update="prm.editLifeEvent"
         @remove="removeLifeEvent"
       />
 
