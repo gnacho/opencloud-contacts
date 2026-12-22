@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.20] - 2026-12-23
+
+### Fixed
+- A save that does not go through no longer takes the screen with it. A 503
+  from the server, or a moment without network, was read as "the module is not
+  installed": the relationship panel and the Pets, Reminders and Home pages are
+  rendered on that answer, so they vanished along with whatever had just been
+  typed into them, and no message was left behind. Such a failure now shows an
+  error and leaves everything else where it was (#227)
+
 ## [0.18.19] - 2026-12-23
 
 ### Fixed
