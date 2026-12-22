@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.12] - 2026-12-22
+
+### Fixed
+- The address book manager no longer reports every book as empty when the
+  contact list failed to load. Deleting a book in that state asked a question
+  with no warning that data would be lost, and exporting one handed back an
+  empty file (#194)
+
 ## [0.18.11] - 2026-12-22
 
 ### Fixed
