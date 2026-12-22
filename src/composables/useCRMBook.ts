@@ -6,6 +6,7 @@ import { useCRM } from './useCRM'
 import { bookLabel } from '../utils/book-label'
 import {
   bookFromHref,
+  collectionPathOf,
   createPRMClient,
   PRMUnavailableError,
   type PRMClient
@@ -27,7 +28,7 @@ const book = ref('')
 export function useCRMBook() {
   const authStore = useAuthStore()
   const { contacts } = useContactStore()
-  const { loadContacts, bookNames } = useCardDAV()
+  const { loadContacts, bookNames, defaultBook } = useCardDAV()
   const crm = useCRM()
 
   let client: PRMClient | null = null
@@ -70,6 +71,31 @@ export function useCRMBook() {
   }
 
   /**
+   * The book these pages should open on: the one the user chose as their
+   * default, when it is among the books that have contacts.
+   *
+   * The app honours that choice when it creates a contact and when it imports,
+   * so the pages that pick a book on the user's behalf honour it too. Picking
+   * `books[0]` instead meant picking by collection path - an identifier the
+   * user never sees and did not choose, which on a server that names
+   * collections by UUID is effectively arbitrary (#174).
+   *
+   * `collectionPathOf` rather than the href itself: a server is free to serve
+   * a collection href without a trailing slash, or as a full URL, while the key
+   * derived from a contact inside it always ends in one. Comparing the two
+   * directly would miss and fall back to the first book, which is the bug again
+   * with a narrower trigger.
+   */
+  function preferredBook(): string {
+    const wanted = collectionPathOf(defaultBook.value?.href)
+    if (wanted && books.value.some((b) => b.path === wanted)) return wanted
+    // The default may be empty, or belong to another user on a shared browser.
+    // The module keeps state per contact, so a book with no contacts has
+    // nothing to show: the first one beats an empty page.
+    return books.value[0]?.path ?? ''
+  }
+
+  /**
    * Make sure the contacts are there (a reload or a direct link lands here
    * with an empty store), pick a book if none is picked, and ask the module
    * whether it exists at all.
@@ -82,8 +108,12 @@ export function useCRMBook() {
         // The composable keeps its own error; an empty page says the rest.
       }
     }
+    // The first half is redundant and kept for the reader: `books` never holds
+    // an empty path, so an empty `book` fails the membership test anyway -
+    // measured, dropping `!book.value` leaves the whole suite green. It says
+    // "nothing picked yet, or what was picked is gone", which is the rule.
     if (!book.value || !books.value.some((b) => b.path === book.value)) {
-      book.value = books.value[0]?.path ?? ''
+      book.value = preferredBook()
     }
     await crm.probe(book.value, () => authStore.accessToken)
   }
