@@ -254,6 +254,28 @@ describe('createPRMClient', () => {
     await expect(prm.listNotes('b', 'uid-1')).rejects.toThrow(/offline/)
   })
 
+  // #135: the two situations stay one error type, because that is what every
+  // panel wants, but they no longer look identical to a caller that asks.
+  it('says a network failure was the network and not a missing module', async () => {
+    const impl = (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch
+    const prm = createPRMClient({
+      origin: 'https://cloud.example.com',
+      getToken: () => 'tok',
+      fetchImpl: impl
+    })
+    const err = await prm.listNotes('b', 'uid-1').catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(PRMUnavailableError)
+    expect((err as PRMUnavailableError).reason).toBe('network')
+  })
+
+  it('says a 404 was an answer, because the server gave one', async () => {
+    // An answer, even a negative one, is evidence about the module. Its absence
+    // is not, and the move dialog is the caller that needs the difference.
+    const { prm } = client([{ status: 404, text: 'not found' }])
+    const err = await prm.listNotes('b', 'uid-1').catch((e: unknown) => e)
+    expect((err as PRMUnavailableError).reason).toBe('module')
+  })
+
   it('does not even try without an access token', async () => {
     const { prm, calls } = client([{ status: 200, body: [] }], null)
     await expect(prm.listNotes('b', 'uid-1')).rejects.toBeInstanceOf(PRMUnavailableError)

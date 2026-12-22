@@ -107,7 +107,13 @@ export function usePRMMove() {
     } catch (err) {
       // 404 is the module not being installed, which is the default, and not
       // something to report: a user with no CRM has no history to carry.
-      if (err instanceof PRMUnavailableError) return 'unavailable'
+      //
+      // A network that died in between is the opposite case and shares the
+      // error type (#135): the card has already moved, the state request never
+      // arrived, and nobody can say whether there was history to carry. Calling
+      // that "unavailable" tells the user their history travelled when it may
+      // not have, so it falls through to 'failed' with the rest.
+      if (err instanceof PRMUnavailableError && err.reason === 'module') return 'unavailable'
       // Anything else is a real failure of a best-effort step. It is still
       // logged, because the console is where the cause is, but it no longer
       // stops there: the dialog now promises that the history travels, and a

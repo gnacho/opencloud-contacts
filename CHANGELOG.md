@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- Moving a contact while the connection drops no longer claims its history
+  travelled with it. A dead network and a module that is not installed arrived
+  as the same error, which is the right reading for a panel that has to decide
+  whether to draw itself, and the wrong one for a dialog reporting whether the
+  history followed the card: a request that never left says nothing about there
+  being history to carry. Every panel keeps hiding itself on either, as before
+  (#135)
+
 ## [0.18.1] - 2026-12-22
 
 ### Fixed
