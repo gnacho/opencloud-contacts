@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.4] - 2026-12-22
+
+### Fixed
+- A phone, email or address no longer shows `PREF` as part of its type. Two
+  functions reading the same parameter disagreed about trimming, so a space
+  after the comma was enough to undo the rule that `PREF` is a preference and
+  not a type: `TYPE=CELL, PREF` was labelled "CELL, PREF" and `TYPE=PREF, CELL`
+  came out as " CELL", with a leading space that matches nothing comparing type
+  strings. Saving never persisted it, because the builder normalises the type
+  on the way out, so this was only ever the label on screen (#165)
+
 ## [0.18.3] - 2026-12-22
 
 ### Fixed
