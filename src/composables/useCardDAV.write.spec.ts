@@ -56,6 +56,13 @@ const etagReply = (href: string, etag: string) => `<?xml version="1.0" encoding=
   </d:propstat></d:response>
 </d:multistatus>`
 
+/** The same listing as ITEMS_XML, for however many cards a test needs. */
+const itemsXml = (hrefs: string[]) => `<?xml version="1.0" encoding="utf-8"?>
+<d:multistatus xmlns:d="DAV:">
+  <d:response><d:href>/carddav/u-1/b1/</d:href></d:response>
+  ${hrefs.map((h) => `<d:response><d:href>${h}</d:href></d:response>`).join('\n  ')}
+</d:multistatus>`
+
 type Seen = { method: string; path: string; headers: Record<string, string> }
 
 /**
@@ -67,6 +74,14 @@ function harness(
     putETag?: string | null
     storedETag?: string | null
     etagFails?: 'network' | 'status'
+    /** Hrefs the book lists, when the default pair of cards is not enough. */
+    itemHrefs?: string[]
+    /** Status a DELETE on this href answers with, instead of succeeding. */
+    refuseDelete?: { href: string; status: number }
+    /** Milliseconds a successful DELETE takes. A refusal always answers at
+     *  once, which is what makes the sliding window observable: on a real
+     *  network a rejection comes back while the other workers are still busy. */
+    deleteDelay?: number
   } = {}
 ) {
   const seen: Seen[] = []
@@ -97,8 +112,32 @@ function harness(
         headers: { get: (k: string) => (k.toLowerCase() === 'etag' ? etag : null) }
       } as Partial<Response>)
     }
+    if (method === 'DELETE') {
+      if (opts.refuseDelete && path === opts.refuseDelete.href)
+        return reply('', {}, {
+          ok: false,
+          status: opts.refuseDelete.status,
+          statusText: 'Refused'
+        } as Partial<Response>)
+      if (opts.deleteDelay)
+        return new Promise<Response>((res) =>
+          setTimeout(
+            () =>
+              res({
+                ok: true,
+                status: 204,
+                statusText: 'No Content',
+                headers: { get: (): string | null => null },
+                text: () => Promise.resolve('')
+              } as unknown as Response),
+            opts.deleteDelay
+          )
+        )
+      return reply('', {}, { ok: true, status: 204 } as Partial<Response>)
+    }
     if (method === 'PROPFIND') {
-      if (path === '/carddav/u-1/b1/') return reply(ITEMS_XML)
+      if (path === '/carddav/u-1/b1/')
+        return reply(opts.itemHrefs ? itemsXml(opts.itemHrefs) : ITEMS_XML)
       if (path.endsWith('.vcf')) {
         if (opts.etagFails === 'network') return Promise.reject(new TypeError('Failed to fetch'))
         if (opts.etagFails === 'status')
@@ -262,7 +301,7 @@ describe('useCardDAV.deleteAllContacts', () => {
     const { fetchMock, seen } = harness()
     globalThis.fetch = fetchMock
 
-    const deleted = await useCardDAV().deleteAllContacts()
+    const { deleted } = await useCardDAV().deleteAllContacts()
 
     expect(seen.filter((s) => s.method === 'DELETE').map((s) => s.path)).toEqual([
       '/carddav/u-1/b1/a.vcf',
@@ -276,9 +315,78 @@ describe('useCardDAV.deleteAllContacts', () => {
     globalThis.fetch = fetchMock
     const seenProgress: number[] = []
 
-    const deleted = await useCardDAV().deleteAllContacts((done) => seenProgress.push(done))
+    const { deleted } = await useCardDAV().deleteAllContacts((done) => seenProgress.push(done))
 
     expect(deleted).toBe(2)
     expect(seenProgress).toEqual([0, 1, 2])
   })
+})
+
+it('deletes the rest when the server refuses one contact', async () => {
+  // #180. A read-only shared book, a lock, a 5xx or a dropped connection all
+  // land here; 404 is already swallowed, so this is not about cards that were
+  // gone anyway. Aborting the run on the first refusal left the user with an
+  // error, a list that still held everybody, and a server that held almost
+  // nobody.
+  const hrefs = Array.from({ length: 5 }, (_, i) => `/carddav/u-1/b1/c${i}.vcf`)
+  const { fetchMock, seen } = harness({
+    itemHrefs: hrefs,
+    refuseDelete: { href: '/carddav/u-1/b1/c1.vcf', status: 403 }
+  })
+  globalThis.fetch = fetchMock
+
+  const { deleted, failed } = await useCardDAV().deleteAllContacts()
+
+  // Every card was attempted, the refused one included.
+  expect(
+    seen
+      .filter((s) => s.method === 'DELETE')
+      .map((s) => s.path)
+      .sort()
+  ).toEqual(hrefs)
+  expect(deleted).toBe(4)
+  // The absolute URL that was asked for, not the path the listing carried:
+  // this is what was sent, so it is what identifies the card that refused.
+  expect(failed.map((f) => f.href)).toEqual([`${ORIGIN}/carddav/u-1/b1/c1.vcf`])
+})
+
+it('reports the count it reached rather than throwing it away', async () => {
+  // The number was always known - the progress callback saw it - and was lost
+  // with the exception, so the caller could not tell 0 deleted from 24.
+  const hrefs = Array.from({ length: 5 }, (_, i) => `/carddav/u-1/b1/c${i}.vcf`)
+  const { fetchMock } = harness({
+    itemHrefs: hrefs,
+    refuseDelete: { href: '/carddav/u-1/b1/c4.vcf', status: 423 }
+  })
+  globalThis.fetch = fetchMock
+  const progress: number[] = []
+
+  const result = await useCardDAV().deleteAllContacts((done) => progress.push(done))
+
+  // Progress counts attempts, so it reaches the total; the result says how
+  // many of those attempts the server actually took.
+  expect(progress[progress.length - 1]).toBe(5)
+  expect(result.deleted).toBe(4)
+  expect(result.failed).toHaveLength(1)
+})
+
+it('has stopped deleting by the time it returns', async () => {
+  // `Promise.all` rejects on the first worker that throws, but the other
+  // nineteen are already running and keep draining the queue: five more
+  // contacts were deleted after the caller had its error and the progress
+  // counter had stopped moving. Measured with the refusal answering at once
+  // and the real deletes taking 25 ms, which is what a network looks like.
+  const hrefs = Array.from({ length: 25 }, (_, i) => `/carddav/u-1/b1/c${i}.vcf`)
+  const { fetchMock, seen } = harness({
+    itemHrefs: hrefs,
+    refuseDelete: { href: '/carddav/u-1/b1/c3.vcf', status: 403 },
+    deleteDelay: 25
+  })
+  globalThis.fetch = fetchMock
+
+  await useCardDAV().deleteAllContacts()
+  const atReturn = seen.filter((s) => s.method === 'DELETE').length
+  await new Promise((r) => setTimeout(r, 300))
+
+  expect(seen.filter((s) => s.method === 'DELETE').length).toBe(atReturn)
 })

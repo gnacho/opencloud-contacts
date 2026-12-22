@@ -676,15 +676,33 @@ async function deleteAll() {
   deleteTotal.value = 0
   deleteError.value = null
   try {
-    await deleteAllContacts((done, total) => {
+    const { failed } = await deleteAllContacts((done, total) => {
       deleteDone.value = done
       deleteTotal.value = total
     })
-    // Only clear the store if the server operation completed without throwing
-    setContacts([])
-    showDeleteAll.value = false
+
+    if (failed.length) {
+      // Some went and some did not, so the list on screen is now wrong in the
+      // worst direction: it still shows contacts the server no longer has.
+      // Ask what is really there rather than guess, and keep the dialog open,
+      // since it holds the only account of what happened (#180).
+      await loadContacts()
+      deleteError.value = $ngettext(
+        '1 contact could not be deleted.',
+        '%{n} contacts could not be deleted.',
+        failed.length,
+        { n: failed.length }
+      )
+    } else {
+      // Emptying the store without a reload is only honest when the server
+      // confirmed every single delete.
+      setContacts([])
+      showDeleteAll.value = false
+    }
   } catch (err) {
-    // Do not clear local store - server state is uncertain
+    // A failure before the run got going - no token, a book that would not
+    // list - says nothing about what is on the server, so the store is left
+    // alone. Per-contact refusals no longer come through here.
     deleteError.value = cardDAVMessage(err, $gettext)
   } finally {
     deleting.value = false

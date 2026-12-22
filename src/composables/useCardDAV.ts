@@ -538,10 +538,19 @@ export function useCardDAV() {
     }
   }
 
-  /** Delete all contacts in all address books using a sliding window for speed. */
+  /**
+   * Delete all contacts in all address books using a sliding window for speed.
+   *
+   * Reports what happened rather than throwing on the first refusal, the way
+   * `deleteContactsBatch` does for a selection. Aborting mid-run used to lose
+   * the count of what had already gone - the caller could not tell 0 deleted
+   * from 24 - while `Promise.all` rejected and the other nineteen workers kept
+   * draining the queue, so the run carried on after reporting that it had
+   * failed. Measured in #180: five more contacts went after the error.
+   */
   async function deleteAllContacts(
     onProgress?: (done: number, total: number) => void
-  ): Promise<number> {
+  ): Promise<{ deleted: number; failed: { href: string; error: unknown }[] }> {
     const appToken = await getAppToken()
     const addressBooks = await discoverAddressBooks(appToken)
     const allHrefs: string[] = []
@@ -578,7 +587,12 @@ export function useCardDAV() {
     }
 
     const total = allHrefs.length
+    // `done` counts attempts, so progress reaches the total either way;
+    // `deleted` counts what the server took. Keeping them apart is what lets
+    // the caller say how many went without inferring it from a subtraction.
     let done = 0
+    let deleted = 0
+    const failed: { href: string; error: unknown }[] = []
     onProgress?.(0, total)
 
     const CONCURRENCY = 20
@@ -586,13 +600,21 @@ export function useCardDAV() {
     const workers = Array.from({ length: CONCURRENCY }, async () => {
       while (queue.length > 0) {
         const url = queue.shift()!
-        await deleteContact(url, appToken)
+        try {
+          await deleteContact(url, appToken)
+          deleted++
+        } catch (err) {
+          failed.push({ href: url, error: err })
+        }
+        // Incremented outside the optional call for the reason given in
+        // putContactsBatch: `onProgress?.(++done)` never evaluates its argument
+        // when there is no callback.
         done++
         onProgress?.(done, total)
       }
     })
     await Promise.all(workers)
-    return done
+    return { deleted, failed }
   }
 
   /** Upload a single vCard to the chosen (or default) address book; returns the CardDAV href */

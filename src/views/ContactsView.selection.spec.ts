@@ -64,7 +64,7 @@ function fakeCardDAV(over: Record<string, unknown> = {}) {
     error: ref<unknown>(null),
     loadContacts: vi.fn(),
     updateContactsBatch: vi.fn(),
-    deleteAllContacts: vi.fn(),
+    deleteAllContacts: vi.fn(() => Promise.resolve({ deleted: 0, failed: [] })),
     deleteContactsBatch: vi.fn(),
     moveContactsBatch: vi.fn(() => Promise.resolve([])),
     discardAppTokens: vi.fn(),
@@ -859,5 +859,79 @@ describe('ContactsView - moving contacts to another address book', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.findAll('.delete-error')).toHaveLength(1)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Issue #180: deleting everything aborted on the first refused card, threw the
+// count away, and left its remaining workers deleting after the dialog had
+// already reported failure. The user saw an error beside a list that still had
+// everybody in it, while the server had almost nobody left.
+// ---------------------------------------------------------------------------
+
+describe('ContactsView - deleting everything when the server refuses some of it', () => {
+  it('reloads the list and says how many were refused', async () => {
+    const loadContacts = vi.fn()
+    const deleteAllContacts = vi.fn(() =>
+      Promise.resolve({ deleted: 4, failed: [{ href: '/carddav/u-1/b1/c1.vcf', error: null }] })
+    )
+    carddav.impl = fakeCardDAV({ loadContacts, deleteAllContacts })
+    store.setContacts([person('a', { displayName: 'Ana' })])
+    const wrapper = mountView()
+
+    await wrapper.find('.contacts-delete-all').trigger('click')
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await flushPromises()
+
+    // The list is the one thing that must not keep lying: four of these are
+    // gone on the server, so the view asks what is really there.
+    expect(loadContacts).toHaveBeenCalled()
+    expect(wrapper.find('.delete-error').text()).toBe('1 contact could not be deleted.')
+    // Still open: closing it would hide the only report of what happened.
+    expect(wrapper.find('.oc-modal').exists()).toBe(true)
+  })
+
+  it('counts the refusals rather than reporting one of them', async () => {
+    // The plural form was never exercised: every test had exactly one failure,
+    // so hard-coding the count to 1 changed nothing. A sweep mutant pinned to
+    // that is how this hole was found, not a report.
+    const loadContacts = vi.fn()
+    const deleteAllContacts = vi.fn(() =>
+      Promise.resolve({
+        deleted: 1,
+        failed: [
+          { href: '/carddav/u-1/b1/c1.vcf', error: null },
+          { href: '/carddav/u-1/b1/c2.vcf', error: null },
+          { href: '/carddav/u-1/b1/c3.vcf', error: null }
+        ]
+      })
+    )
+    carddav.impl = fakeCardDAV({ loadContacts, deleteAllContacts })
+    store.setContacts([person('a', { displayName: 'Ana' })])
+    const wrapper = mountView()
+
+    await wrapper.find('.contacts-delete-all').trigger('click')
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.delete-error').text()).toBe('3 contacts could not be deleted.')
+  })
+
+  it('empties the list and closes only when everything went', async () => {
+    const loadContacts = vi.fn()
+    const deleteAllContacts = vi.fn(() => Promise.resolve({ deleted: 1, failed: [] }))
+    carddav.impl = fakeCardDAV({ loadContacts, deleteAllContacts })
+    store.setContacts([person('a', { displayName: 'Ana' })])
+    const wrapper = mountView()
+
+    await wrapper.find('.contacts-delete-all').trigger('click')
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await flushPromises()
+
+    expect(store.contacts.value).toEqual([])
+    expect(wrapper.find('.oc-modal').exists()).toBe(false)
+    // Nothing to reload: the store is known to be empty because the server
+    // confirmed every single delete.
+    expect(loadContacts).not.toHaveBeenCalled()
   })
 })
