@@ -88,7 +88,22 @@ export function cardDAVMessage(err: unknown, $gettext: Translate): string {
         return $gettext(
           'That is no longer on the server. Reload the contacts to see what is there now.'
         )
+      // Not the same answer as a 412, though they shared this branch once.
+      // RFC 9110 section 15.5.10: a 409 is a conflict with the current state
+      // that the user "might be able to resolve and resubmit" - so the advice
+      // is to change something. Reloading and sending the same thing answers
+      // 409 again: the name is still refused (RFC 4918 section 9.2.1, which is
+      // the status a renamed book comes back with), the parent collection
+      // still does not exist (section 9.3.1), the uid is still in use (RFC
+      // 6352 section 6.3.2.1). All three used to read as "it was changed on
+      // another device", which is none of them (#206).
       case 409:
+        return $gettext(
+          'The server refused that because it conflicts with what is already there. Change it and try again.'
+        )
+      // The If-Match meaning, and correct for it: the validator sent with the
+      // edit no longer matches, so the current version is worth fetching and
+      // the same edit may then apply.
       case 412:
         return $gettext(
           'It was changed on the server or on another device. Reload the contacts and try again.'

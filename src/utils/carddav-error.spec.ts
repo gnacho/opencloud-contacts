@@ -41,6 +41,41 @@ describe('what a CardDAV failure says', () => {
     )
   })
 
+  // -------------------------------------------------------------------------
+  // Issue #206. 409 and 412 shared one sentence - the If-Match one - and it is
+  // never what a 409 means. RFC 9110 section 15.5.10: a 409 is a conflict the
+  // user "might be able to resolve and resubmit", so the advice has to be to
+  // change something, not to reload and send the same thing again.
+  // -------------------------------------------------------------------------
+
+  it('tells a stale copy from a conflict, which are not the same answer', () => {
+    // 412 on an edit: the validator went stale, so the current version is
+    // worth fetching and the same edit may then apply.
+    expect(cardDAVMessage(new CardDAVError('PUT', 412), en)).toBe(
+      'It was changed on the server or on another device. Reload the contacts and try again.'
+    )
+    // 409 on a rename: RFC 4918 section 9.2.1, the value is not appropriate
+    // for the property. Reloading cannot make that name acceptable.
+    expect(cardDAVMessage(new CardDAVError('PROPPATCH', 409), en)).toBe(
+      'The server refused that because it conflicts with what is already there. Change it and try again.'
+    )
+  })
+
+  it('says the conflict in Spanish too, since a missing translation reads as English', () => {
+    expect(cardDAVMessage(new CardDAVError('PROPPATCH', 409), es)).toBe(
+      'El servidor lo ha rechazado porque entra en conflicto con lo que ya hay. Cámbialo e inténtalo de nuevo.'
+    )
+  })
+
+  it('does not send a conflict round the loop that cannot resolve it', () => {
+    // The old sentence told the user to reload and try again, which answers
+    // 409 again: the name is still taken, the uid is still in use, the parent
+    // collection still does not exist.
+    const message = cardDAVMessage(new CardDAVError('MKCOL', 409), en)
+    expect(message).not.toContain('Reload the contacts and try again')
+    expect(message).not.toContain('changed on the server')
+  })
+
   it('names the quota and the size limit, which are the two the user can act on', () => {
     expect(cardDAVMessage(new CardDAVError('PUT', 507), es)).toBe(
       'El servidor se ha quedado sin espacio.'
