@@ -316,12 +316,18 @@ async function mergeAll() {
       const merged = mergeContacts(selected)
       if (!merged.href) continue
       await updateContact(merged.href, contactToVCard(merged), merged.etag)
+      // Here, not after the deletes. This flag answers "has the server stopped
+      // matching the list", and the write is the moment it stopped: the card
+      // being merged into now holds the union of the group. Setting it after
+      // the deletes answered a different question - "did a whole group go
+      // through" - and the two differ in the one case where the write landed
+      // and a delete did not (#191).
+      changed = true
       await Promise.all(
         selected
           .filter((c) => c.uid !== merged.uid && c.href)
           .map((c) => deleteContactEntry(c.href!, c.etag))
       )
-      changed = true
       localGroups.value = localGroups.value.filter((g) => g.key !== group.key)
     }
   } catch (err) {
@@ -349,6 +355,9 @@ async function onConfirm() {
   if (state.value !== 'preview' || !previewMerged.value) return
   merging.value = true
   mergeError.value = null
+  // Same bookkeeping as mergeAll, for the same reason: the write is what makes
+  // the list wrong, so a failure after it still has to reach the parent (#191).
+  let changed = false
   try {
     const merged = previewMerged.value
     const toDelete = previewSelected.value.filter((c) => c.uid !== merged.uid)
@@ -356,6 +365,7 @@ async function onConfirm() {
     // Update base contact with merged data
     if (!merged.href) throw new Error('Base contact has no href')
     await updateContact(merged.href, contactToVCard(merged), merged.etag)
+    changed = true
 
     // Delete the duplicates
     await Promise.all(
@@ -369,12 +379,16 @@ async function onConfirm() {
       return !overlap
     })
 
-    emit('merged')
     state.value = 'list'
   } catch (err) {
     mergeError.value = conflictMessage(err) ?? cardDAVMessage(err, $gettext)
   } finally {
     merging.value = false
+    // On the way out rather than only on success, which is what the sibling
+    // above already does and documents. A write that landed with a delete that
+    // did not leaves the parent showing the card as it was before the merge,
+    // with an error beside it that says nothing about that (#191).
+    if (changed) emit('merged')
   }
 }
 </script>
