@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.6] - 2026-12-22
+
+### Fixed
+- A contact edit is no longer left unprotected after a save whose reply carried
+  no ETag. That validator is what makes the next save conditional, and without
+  it no `If-Match` went out at all, so a change made meanwhile on a phone or in
+  another tab was overwritten with no warning - the very message the app shows
+  for that case could no longer appear. RFC 6352 §6.3.2.1 only has the server
+  send an ETag when the stored card is byte-for-byte what was sent, so the app
+  now asks for it when the reply does not provide one. A weak validator counts
+  as none, since RFC 9110 §13.1.1 requires `If-Match` to be compared with the
+  strong function and so can never match (#171)
+- Setting a group on many contacts at once no longer leaves them reporting a
+  conflict on the next edit. When the server returned no new ETag the old one
+  was kept, and that one no longer identifies the card the server holds, so the
+  following save failed with 412 and was shown as a conflict with the user's own
+  previous action (#171)
+- `deleteAllContacts` reports how many contacts it deleted. Called without a
+  progress callback it answered 0 after deleting everything: the counter was
+  incremented inside an optional call, and a call that short-circuits never
+  evaluates its arguments (#171)
+
 ## [0.18.5] - 2026-12-22
 
 ### Fixed
