@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.7] - 2026-12-22
+
+### Fixed
+- The relationship pages - home, reminders and pets - now open on the address
+  book set as default instead of on whichever one sorts first by its collection
+  URL. That URL is an identifier nobody chooses and on many servers it is a
+  UUID, so the pick was effectively arbitrary and the same wrong book came up on
+  every visit. The default is already honoured when a contact is created and
+  when contacts are imported; these pages honour it too (#174)
+
+### Internal
+- `useCRMBook`, which those four views share, had no tests at all: 12 of its 15
+  functions were never executed by the suite. It now has a spec covering the
+  book pick, the book list, the people of the book and the availability state
+  (#174)
+
 ## [0.18.6] - 2026-12-22
 
 ### Fixed
