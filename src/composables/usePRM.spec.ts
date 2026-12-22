@@ -778,18 +778,29 @@ describe('usePRMMove', () => {
     spy.mockRestore()
   })
 
-  it('never rejects, so a failure here cannot undo a move that already happened', async () => {
-    // A dead network reads as 'unavailable' rather than 'failed', because the
-    // client maps both to PRMUnavailableError by design - the whole app treats
-    // "no answer" as "no module". It costs a silent miss in one narrow case: a
-    // network that dies between the card moving and this call. Reclassifying
-    // it would mean changing an error taxonomy every CRM screen depends on, to
-    // warn about a window that only opens when the connection breaks mid-move.
+  it('reports a network that died mid-move instead of calling it "no module"', async () => {
+    // #135: both land on PRMUnavailableError, and for every screen that draws
+    // a panel that is the right reading. Here it is not: the card has already
+    // changed address book, so silence means the user is told the history
+    // travelled with it when the request that would have moved it never left.
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.stubGlobal('fetch', (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch)
     const { moveState } = usePRMMove()
 
-    await expect(moveState(from, to)).resolves.toBe('unavailable')
+    await expect(moveState(from, to)).resolves.toBe('failed')
+    expect(spy).toHaveBeenCalled()
+    spy.mockRestore()
+  })
+
+  it('never rejects, so a failure here cannot undo a move that already happened', async () => {
+    // Reporting the failure must not become throwing it: the CardDAV move is
+    // already committed by the time this runs, and a rejection here would
+    // surface as if the whole move had failed.
+    vi.stubGlobal('fetch', (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch)
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { moveState } = usePRMMove()
+
+    await expect(moveState(from, to)).resolves.toBeDefined()
     spy.mockRestore()
   })
 })

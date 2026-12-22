@@ -54,13 +54,33 @@ import type {
 export const PRM_BASE = '/index.php/apps/prm/api/v1/'
 
 /**
+ * Which of the two situations the error came from (#135).
+ *
+ * `module` is an answer: the namespace returned 404 because the module is not
+ * installed, or the backend is up and not serving it. `network` is the absence
+ * of one: the request never arrived, so nothing can be said about the module.
+ */
+export type PRMUnavailableReason = 'module' | 'network'
+
+/**
  * The module is not reachable: disabled on this instance (404 on the whole
  * namespace), or the network failed. Callers treat it as "no PRM here".
+ *
+ * That default is right for every screen, because a panel that cannot reach
+ * the module should hide itself either way. It is wrong for a caller that has
+ * already changed something and is reporting whether the rest followed: there,
+ * "the module is not installed" means there was nothing to carry, and "the
+ * request never left" means something may have been left behind. `reason` is
+ * for that caller alone; the field defaults to `module`, so the ones that
+ * never ask keep behaving as before (#135).
  */
 export class PRMUnavailableError extends Error {
-  constructor(reason: string) {
-    super(`Personal relationship state is not available: ${reason}`)
+  readonly reason: PRMUnavailableReason
+
+  constructor(detail: string, reason: PRMUnavailableReason = 'module') {
+    super(`Personal relationship state is not available: ${detail}`)
     this.name = 'PRMUnavailableError'
+    this.reason = reason
   }
 }
 
@@ -361,7 +381,10 @@ export function createPRMClient(options: PRMClientOptions): PRMClient {
         body: body === undefined ? undefined : JSON.stringify(body)
       })
     } catch (err) {
-      throw new PRMUnavailableError(err instanceof Error ? err.message : String(err))
+      // fetch only rejects when the request did not complete: offline, DNS,
+      // TLS, a refused connection or an aborted one. Nothing was heard from the
+      // server, so this cannot be read as "the module is not installed" (#135).
+      throw new PRMUnavailableError(err instanceof Error ? err.message : String(err), 'network')
     }
 
     // 404 on the namespace means the module is off; 501/502/503/504 mean the

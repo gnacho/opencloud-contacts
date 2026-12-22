@@ -99,6 +99,18 @@ describe('useJournal', () => {
     expect(journal.entries.value).toHaveLength(0)
   })
 
+  it('also hides itself when the network is down, which #135 did not change', async () => {
+    // The move dialog now tells a dead network from a missing module, and a
+    // panel must not start doing the same: there is nothing to show either
+    // way, and an error where a hidden panel belongs is a regression.
+    vi.stubGlobal('fetch', (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch)
+    const journal = useJournal()
+    await journal.open(BOOK)
+
+    expect(journal.available.value).toBe(false)
+    expect(journal.error.value).toBeNull()
+  })
+
   it('reports a real failure instead of hiding', async () => {
     const { impl } = route({}, { status: 500, body: { error: 'boom' } })
     vi.stubGlobal('fetch', impl)
