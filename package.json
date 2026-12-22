@@ -28,6 +28,7 @@
     "@opencloud-eu/eslint-config": "^9.0.0",
     "@opencloud-eu/prettier-config": "^9.0.0",
     "@opencloud-eu/tsconfig": "^8.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "@vue/test-utils": "^2.6.0",
     "eslint": "^10.17.0",
     "jsdom": "^31.3.0",
@@ -46,7 +47,10 @@
     "overrides": {
       "@module-federation/dts-plugin>axios": "^1.20.0",
       "@module-federation/dts-plugin>ws": "^8.21.0",
-      "@module-federation/dts-plugin>adm-zip": "^0.6.1"
+      "@module-federation/dts-plugin>adm-zip": "^0.6.1",
+      "happy-dom": "^21.0.4",
+      "minimatch": "^11.0.8",
+      "glob": "^14.0.6"
     }
   }
 }
