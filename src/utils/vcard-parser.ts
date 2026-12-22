@@ -601,6 +601,44 @@ export interface AddressBookEntry {
   displayName?: string
 }
 
+/**
+ * The first non-2xx status inside the propstat elements of a Multi-Status
+ * body, or null when every one of them succeeded or none could be read.
+ *
+ * A PROPPATCH that gets as far as processing its body MUST answer Multi-Status
+ * (RFC 4918 section 9.2), with the real outcome inside propstat and 403, 409 or
+ * 424 as the common refusals (section 9.2.1). A 207 is `ok`, so a caller that
+ * trusts the envelope reports a refused property change as a change that
+ * happened (#203).
+ *
+ * Null for an empty or unreadable body on purpose: no readable status is not
+ * evidence of a failure, and guessing one there would break every rename
+ * against a server whose body this app does not understand.
+ */
+export function firstFailedPropstatStatus(xmlText: string): number | null {
+  const propstatRegex = /<[^:>]*:?propstat[^>]*>([\s\S]*?)<\/[^:>]*:?propstat>/gi
+  let match: RegExpExecArray | null
+
+  while ((match = propstatRegex.exec(xmlText)) !== null) {
+    const statusMatch = /<[^:>]*:?status[^>]*>([\s\S]*?)<\/[^:>]*:?status>/i.exec(match[1])
+    if (!statusMatch) continue
+    // "HTTP/1.1 403 Forbidden" - the code is the one run of digits that is a
+    // status, not the 1.1 of the version, so it is read after the space.
+    const code = /\s(\d{3})\b/.exec(statusMatch[1])
+    if (!code) continue
+    const status = Number(code[1])
+    // Two parts of this line are deliberate and not covered, measured by
+    // mutation rather than assumed. Dropping the space from the pattern above
+    // changes nothing for any real input - no HTTP version has three digits in
+    // a row - and `status < 200` only matters for a 1xx inside a propstat,
+    // which no server sends. Both are kept because "not 2xx" is the rule being
+    // expressed, and a test for either would be a test against a fact.
+    if (status < 200 || status > 299) return status
+  }
+
+  return null
+}
+
 export function parseAddressBookPropfind(xmlText: string): AddressBookEntry[] {
   const books: AddressBookEntry[] = []
 
