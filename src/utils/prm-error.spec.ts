@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { createGettext } from 'vue3-gettext'
 import translations from '../../l10n/translations.json'
 import { PRMRequestError, PRMUnavailableError } from './prm-client'
-import { InvalidTopicError, prmMessage } from './prm-error'
+import { InvalidTopicError, StaleAfterWriteError, prmMessage } from './prm-error'
 
 /**
  * Asserted in Spanish, against the real `l10n/translations.json`, for the same
@@ -65,6 +65,19 @@ describe('what a failed prm request says', () => {
     // Not the backend's `boom`: a crash message is not a sentence a user can
     // act on, and the status already says what happened.
     expect(prmMessage(new PRMRequestError(500, 'boom'), es)).not.toContain('boom')
+  })
+
+  it('does not report a change that was saved as a request that failed', () => {
+    // The 500 came from the read that followed the write, and wearing its own
+    // sentence it told the user the change did not happen and to try again -
+    // which writes it twice. What it has to say instead is that the change is
+    // safe and only the view is behind.
+    const stale = new StaleAfterWriteError(new PRMRequestError(500, 'boom'))
+    expect(prmMessage(stale, es)).toBe(
+      'Tu cambio se ha guardado, pero puede que lo que se muestra no esté actualizado.'
+    )
+    expect(prmMessage(stale, es)).not.toBe(prmMessage(new PRMRequestError(500, 'boom'), es))
+    expect(prmMessage(stale, es)).not.toContain('boom')
   })
 
   // ---------------------------------------------------------------------
