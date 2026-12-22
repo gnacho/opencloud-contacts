@@ -165,8 +165,17 @@ const KNOWN_TYPES = new Set([
 function resolveType(params: Record<string, string>): string | undefined {
   // "TYPE=CELL,pref" (single list) and "type=CELL;type=pref" (now merged into a
   // list by parseLine) both surface here; drop PREF and keep the meaningful part.
+  // Trimmed before anything is decided about a token: `isPreferred` already
+  // trims, and without the same treatment here the two disagree on the same
+  // parameter. `TYPE=CELL, PREF` kept PREF in the visible label, which is the
+  // one thing the comment above PREF_KEY says must not happen, and
+  // `TYPE=PREF, CELL` produced a type beginning with a space, which matches
+  // nothing that compares type strings further down.
   const fromType = params['TYPE']
-    ? params['TYPE'].split(',').filter((t) => t.toUpperCase() !== PREF_KEY)
+    ? params['TYPE']
+        .split(',')
+        .map((t) => t.trim())
+        .filter((t) => t && t.toUpperCase() !== PREF_KEY)
     : []
   if (fromType.length) return fromType.join(',')
   const bareFlags = Object.keys(params).filter(
@@ -206,9 +215,17 @@ function unknownParams(params: Record<string, string>): string[] | undefined {
  * Decodes quoted-printable encoding.
  */
 function decodeQuotedPrintable(input: string): string {
-  return input
-    .replace(/=\r?\n/g, '')
-    .replace(/=([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+  return (
+    input
+      // Unreachable from the only caller, and kept on purpose: by the time a
+      // value gets here it has been through unfold() and a split on /\r?\n/, so
+      // it cannot contain a line break at all. A sweep confirms it - mutating
+      // this to /=\n/ kills no test and no test can be written for it from
+      // parseVCard - and it stays because the soft break is part of what
+      // quoted-printable means, and the next caller may not come pre-split.
+      .replace(/=\r?\n/g, '')
+      .replace(/=([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+  )
 }
 
 /**

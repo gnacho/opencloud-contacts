@@ -774,3 +774,92 @@ describe('parseVCard - group cards (KIND:group)', () => {
     expect(contact.unrecognized).toContain('KIND:individual')
   })
 })
+
+/**
+ * Written from a mutation sweep: each of these is the test that was missing
+ * when a branch of the parser was flipped and the suite stayed green. The
+ * shipped code already behaved this way in every case but the type label.
+ */
+describe('parseVCard, the edges a sweep found unguarded', () => {
+  const card = (...body: string[]) =>
+    ['BEGIN:VCARD', 'VERSION:3.0', 'FN:Jane', ...body, 'END:VCARD'].join('\r\n')
+  /** Same card with LF only, which is what some exporters write. */
+  const lfCard = (...body: string[]) =>
+    ['BEGIN:VCARD', 'VERSION:3.0', 'FN:Jane', ...body, 'END:VCARD'].join('\n')
+
+  it('unfolds a line folded with LF alone, not only with CRLF', () => {
+    // A card with no CR at all still has folded lines, and a parser that only
+    // knows CRLF leaves the continuation as a separate property, which is then
+    // unknown and dropped.
+    // The folding space is the marker, not part of the value (RFC 6350 §3.2),
+    // so a word split across the fold comes back whole.
+    const contact = parseVCard(lfCard('NOTE:unfol', ' ded note'), 'u')
+    expect(contact.note).toBe('unfolded note')
+  })
+
+  it('reads \\N as a newline, the same as \\n', () => {
+    // RFC 6350 §3.4 allows either case, and clients do write the upper one.
+    expect(parseVCard(card('NOTE:line1\\Nline2'), 'u').note).toBe('line1\nline2')
+    expect(parseVCard(card('NOTE:line1\\nline2'), 'u').note).toBe('line1\nline2')
+  })
+
+  it('unescapes a doubled backslash down to one', () => {
+    expect(parseVCard(card('NOTE:path C:\\\\temp'), 'u').note).toBe('path C:\\temp')
+  })
+
+  it('survives a structured value that ends in a lone backslash', () => {
+    // Only the structured values go through the split, so this has to be one of
+    // them: without the bounds check the split reads past the end and appends
+    // `undefined` to the last component.
+    const contact = parseVCard(card('ADR;TYPE=HOME:;;Street 1;City;;;ES\\'), 'u')
+    expect(contact.addresses?.[0]?.country).not.toContain('undefined')
+    expect(contact.addresses?.[0]?.street).toBe('Street 1')
+    // And a plain text value, which does not go through the split at all.
+    expect(parseVCard(card('NOTE:trailing\\'), 'u').note).not.toContain('undefined')
+  })
+
+  it('keeps an escape sequence intact across a structured split', () => {
+    // ADR is split on ';' before being unescaped, so the split has to carry the
+    // backslash through or the newline inside a street is lost on the way.
+    const contact = parseVCard(card('ADR;TYPE=HOME:;;Street 1\\nFloor 2;City;;;ES'), 'u')
+    expect(contact.addresses?.[0]?.street).toBe('Street 1\nFloor 2')
+  })
+
+  it('reads property names written in lower case', () => {
+    // A name that does not match is an unknown property: the field never
+    // reaches the contact, and saving then erases it from the server.
+    const contact = parseVCard(
+      ['begin:vcard', 'version:3.0', 'fn:Jane Lower', 'email;type=work:j@x.com', 'end:vcard'].join(
+        '\r\n'
+      ),
+      'u'
+    )
+    expect(contact.displayName).toBe('Jane Lower')
+    expect(contact.emails?.[0]?.value).toBe('j@x.com')
+  })
+
+  it('reads PREF as the flag it is even with a space after the comma', () => {
+    const contact = parseVCard(card('TEL;TYPE=CELL, PREF:+34600'), 'u')
+    expect(contact.phones?.[0]?.pref).toBe(true)
+  })
+
+  it('strips whitespace out of base64 photo data', () => {
+    const contact = parseVCard(card('PHOTO;ENCODING=BASE64;TYPE=JPEG:AAEC AwQF'), 'u')
+    expect(contact.photoUrl).toBe('data:image/jpeg;base64,AAECAwQF')
+  })
+
+  /**
+   * The one real defect the sweep found: `resolveType` compared tokens without
+   * trimming while `isPreferred` trimmed, so the two disagreed about the same
+   * parameter and PREF reached the label the comment says it must stay out of.
+   */
+  it.each([
+    ['TYPE=CELL,PREF', 'CELL'],
+    ['TYPE=CELL, PREF', 'CELL'],
+    ['TYPE=PREF, CELL', 'CELL'],
+    ['TYPE=WORK, VOICE', 'WORK,VOICE'],
+    ['TYPE=CELL, pref', 'CELL']
+  ])('keeps PREF and stray spaces out of the type label (%s)', (param, expected) => {
+    expect(parseVCard(card(`TEL;${param}:+34600`), 'u').phones?.[0]?.type).toBe(expected)
+  })
+})
