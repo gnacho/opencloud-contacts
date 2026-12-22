@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.10] - 2026-12-22
+
+### Fixed
+- Moving a contact to a book that already holds a card with the same identifier
+  no longer reports it as "already in that address book". The contact is in both
+  books in that case, with the original still where it was, and the app now says
+  so and keeps it selected instead of treating it as finished. Retrying a move
+  that had half-succeeded landed here every time, which made the duplicate
+  permanent and reported it as nothing to do (#185)
+
+### Changed
+- The two counts of every plural message are now pinned to each other by a check
+  over the sources, so a message cannot pick one form and show a different number
+  (#182)
+
 ## [0.18.9] - 2026-12-22
 
 ### Fixed
