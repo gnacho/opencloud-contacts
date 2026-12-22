@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import PRMLifeEvents from './PRMLifeEvents.vue'
+import { flushPromises } from '@vue/test-utils'
 import { mountWithGettext, textsOf, confirmation } from '../test-utils/mount'
 import type { LifeEventInput, PRMLifeEvent } from '../types/prm'
 
@@ -32,17 +33,40 @@ const people = [
   { uid: 'uid-3', displayName: 'Carla' }
 ]
 
-const base = { types, uid: 'uid-1', contacts: people, loaded: true }
+let saved: LifeEventInput[] = []
+let updated: Array<[number, LifeEventInput]> = []
+/** What the writes answer. False is "it never reached the server". */
+let landed = true
 
-/** The payload of the only `add` the component emitted. */
-function added(wrapper: ReturnType<typeof mountWithGettext>): LifeEventInput {
-  const events = wrapper.emitted('add')
-  expect(events).toHaveLength(1)
-  return events![0][0] as LifeEventInput
+const base = {
+  types,
+  uid: 'uid-1',
+  contacts: people,
+  loaded: true,
+  // `save` and `update` are props rather than events because the form may only
+  // clear itself once the write got through, and an event cannot answer
+  // (#215), so the calls are collected here instead of read off `emitted()`.
+  save: (input: LifeEventInput) => {
+    saved.push(input)
+    return Promise.resolve(landed)
+  },
+  update: (id: number, input: LifeEventInput) => {
+    updated.push([id, input])
+    return Promise.resolve(landed)
+  }
+}
+
+/** The payload of the only write the component asked for. */
+function added(): LifeEventInput {
+  expect(saved).toHaveLength(1)
+  return saved[0]
 }
 
 beforeEach(() => {
   vi.restoreAllMocks()
+  saved = []
+  updated = []
+  landed = true
 })
 
 describe('PRMLifeEvents', () => {
@@ -114,7 +138,7 @@ describe('PRMLifeEvents', () => {
     await wrapper.find('.prm-event-year').setValue(2019)
     await wrapper.find('form').trigger('submit')
 
-    expect(added(wrapper).participants).toEqual([{ contact: 'uid-1' }])
+    expect(added().participants).toEqual([{ contact: 'uid-1' }])
   })
 
   it('accepts a year with no month and sends the gaps as gaps', async () => {
@@ -123,7 +147,7 @@ describe('PRMLifeEvents', () => {
     await wrapper.find('.prm-event-year').setValue(2011)
     await wrapper.find('form').trigger('submit')
 
-    expect(added(wrapper).date).toEqual({ year: 2011, month: null, day: null })
+    expect(added().date).toEqual({ year: 2011, month: null, day: null })
   })
 
   it('drops a day that its month no longer has', async () => {
@@ -139,7 +163,7 @@ describe('PRMLifeEvents', () => {
     await month.setValue('2')
     await wrapper.find('form').trigger('submit')
 
-    expect(added(wrapper).date).toEqual({ year: 2021, month: 2, day: null })
+    expect(added().date).toEqual({ year: 2021, month: 2, day: null })
   })
 
   it('takes the day away with the month', async () => {
@@ -154,7 +178,7 @@ describe('PRMLifeEvents', () => {
 
     // A day with no month is not a date, so the form cannot be left holding
     // one: the guard in submit() is the net, not the mechanism.
-    expect(added(wrapper).date).toEqual({ year: 2011, month: null, day: null })
+    expect(added().date).toEqual({ year: 2011, month: null, day: null })
   })
 
   it('keeps 29 February out of a year that has no 29 February', async () => {
@@ -179,7 +203,7 @@ describe('PRMLifeEvents', () => {
     await wrapper.find('.prm-event-year').setValue(2019)
     await wrapper.find('form').trigger('submit')
 
-    expect(added(wrapper).participants).toEqual([
+    expect(added().participants).toEqual([
       { contact: 'uid-1' },
       { contact: undefined, name: 'Someone else', role: undefined }
     ])
@@ -237,14 +261,13 @@ describe('PRMLifeEvents', () => {
     await wrapper.find('.prm-event [aria-label="Edit"]').trigger('click')
     await wrapper.find('form').trigger('submit')
 
-    const edits = wrapper.emitted('edit')
-    expect(edits).toHaveLength(1)
-    expect(edits![0][0]).toBe(7)
-    expect((edits![0][1] as LifeEventInput).participants).toEqual([
+    expect(updated).toHaveLength(1)
+    expect(updated[0][0]).toBe(7)
+    expect(updated[0][1].participants).toEqual([
       { contact: 'uid-1' },
       { contact: 'uid-2', name: undefined, role: 'best man' }
     ])
-    expect((edits![0][1] as LifeEventInput).date).toEqual({ year: 2015, month: 6, day: 20 })
+    expect(updated[0][1].date).toEqual({ year: 2015, month: 6, day: 20 })
   })
 
   it('names the other participants before deleting a shared event', async () => {
@@ -300,5 +323,38 @@ describe('PRMLifeEvents', () => {
 
     // Losing the row would quietly rewrite who was there.
     expect(textsOf(wrapper, '.prm-event-with')).toEqual(['With uid-missing'])
+  })
+})
+
+describe('PRMLifeEvents, a write that did not get through', () => {
+  it('keeps what was written about an event the server never took', async () => {
+    landed = false
+    const wrapper = mountWithGettext(PRMLifeEvents, { ...base, events: [] })
+
+    await wrapper.find('input.prm-grow').setValue('Their wedding')
+    await wrapper.find('.prm-event-date input').setValue('2015')
+    await wrapper
+      .find('textarea.prm-grow')
+      .setValue('It rained all morning and stopped exactly when they walked out.')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(saved).toHaveLength(1)
+    // The description is free text with no other copy.
+    expect((wrapper.find('input.prm-grow').element as HTMLInputElement).value).toBe('Their wedding')
+    expect((wrapper.find('textarea.prm-grow').element as HTMLTextAreaElement).value).toBe(
+      'It rained all morning and stopped exactly when they walked out.'
+    )
+  })
+
+  it('empties the form once the event is on the server', async () => {
+    const wrapper = mountWithGettext(PRMLifeEvents, { ...base, events: [] })
+
+    await wrapper.find('input.prm-grow').setValue('Their wedding')
+    await wrapper.find('.prm-event-date input').setValue('2015')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect((wrapper.find('input.prm-grow').element as HTMLInputElement).value).toBe('')
   })
 })

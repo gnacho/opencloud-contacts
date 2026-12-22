@@ -218,13 +218,21 @@ const props = withDefaults(
     busy?: boolean
     loading?: boolean
     loaded?: boolean
+    /**
+     * Write it, answering whether it reached the server.
+     *
+     * A prop and not an event because the answer is the point: `emit` cannot
+     * carry one back, and this form used to clear itself on submit without
+     * one, so a write that did not get through took the text with it (#215).
+     */
+    save: (input: LifeEventInput) => Promise<boolean>
+    /** Same contract as `save`, for one that already exists. */
+    update: (id: number, input: LifeEventInput) => Promise<boolean>
   }>(),
   { contacts: () => [], notice: '', busy: false, loading: false, loaded: false }
 )
 
 const emit = defineEmits<{
-  add: [input: LifeEventInput]
-  edit: [id: number, input: LifeEventInput]
   remove: [id: number]
 }>()
 
@@ -435,7 +443,7 @@ function cancel() {
   formError.value = ''
 }
 
-function submit() {
+async function submit() {
   const year = Number(form.year)
   if (!year || year < 1 || year > 9999) {
     formError.value = $gettext('A life event needs the year it happened.')
@@ -470,9 +478,12 @@ function submit() {
     ]
   }
 
-  if (editingId.value !== null) emit('edit', editingId.value, input)
-  else emit('add', input)
-  cancel()
+  const landed =
+    editingId.value !== null ? await props.update(editingId.value, input) : await props.save(input)
+  // Only a write that got through may empty the form. The text here has no
+  // other copy, so clearing it before knowing threw away what was written and
+  // left nothing to retry with (#215).
+  if (landed) cancel()
 }
 
 async function remove(event: PRMLifeEvent) {

@@ -143,12 +143,20 @@ const props = withDefaults(
     /** Contacts of this address book, to turn stored UIDs into names. */
     contacts?: Array<{ uid: string; displayName: string }>
     busy?: boolean
+    /**
+     * Write it, answering whether it reached the server.
+     *
+     * A prop and not an event because the answer is the point: `emit` cannot
+     * carry one back, and this form used to clear itself on submit without
+     * one, so a write that did not get through took the text with it (#215).
+     */
+    save: (input: ActivityInput) => Promise<boolean>
+    /** Same contract as `save`, for one that already exists. */
+    update: (id: number, input: ActivityInput) => Promise<boolean>
   }>(),
   { contacts: () => [], busy: false }
 )
 const emit = defineEmits<{
-  add: [input: ActivityInput]
-  edit: [id: number, input: ActivityInput]
   remove: [id: number]
 }>()
 
@@ -304,7 +312,7 @@ function cancel() {
   pick.value = ''
 }
 
-function submit() {
+async function submit() {
   const summary = form.summary.trim()
   if (!summary) return
   // An interaction without a date happened now: the common case is logging a
@@ -322,12 +330,16 @@ function submit() {
     happened_at: happened,
     participants
   }
+  let landed: boolean
   if (editingId.value !== null) {
-    emit('edit', editingId.value, input)
+    landed = await props.update(editingId.value, input)
   } else {
-    emit('add', input)
+    landed = await props.save(input)
   }
-  cancel()
+  // Only a write that got through may empty the form. The text here has no
+  // other copy, so clearing it before knowing threw away what was written and
+  // left nothing to retry with (#215).
+  if (landed) cancel()
 }
 
 async function remove(activity: PRMActivity) {

@@ -80,10 +80,21 @@ import ConfirmDialog from './ConfirmDialog.vue'
 import { formatInstant, formatInstantLong } from '../utils/prm-format'
 import type { NoteInput, PRMNote } from '../types/prm'
 
-const props = defineProps<{ notes: PRMNote[]; busy?: boolean }>()
+const props = defineProps<{
+  notes: PRMNote[]
+  busy?: boolean
+  /**
+   * Write it, answering whether it reached the server.
+   *
+   * A prop and not an event because the answer is the point: `emit` cannot
+   * carry one back, and this form used to clear itself on submit without
+   * one, so a write that did not get through took the text with it (#215).
+   */
+  save: (input: NoteInput) => Promise<boolean>
+  /** Same contract as `save`, for one that already exists. */
+  update: (id: number, input: NoteInput) => Promise<boolean>
+}>()
 const emit = defineEmits<{
-  add: [input: NoteInput]
-  edit: [id: number, input: NoteInput]
   remove: [id: number]
 }>()
 
@@ -125,7 +136,7 @@ function cancel() {
   expanded.value = false
 }
 
-function submit() {
+async function submit() {
   const body = form.body.trim()
   if (!body) return
   const input: NoteInput = {
@@ -134,12 +145,16 @@ function submit() {
     emotion: form.emotion.trim(),
     pinned: form.pinned
   }
+  let landed: boolean
   if (editingId.value !== null) {
-    emit('edit', editingId.value, input)
+    landed = await props.update(editingId.value, input)
   } else {
-    emit('add', input)
+    landed = await props.save(input)
   }
-  cancel()
+  // Only a write that got through may empty the form. The text here has no
+  // other copy, so clearing it before knowing threw away what was written and
+  // left nothing to retry with (#215).
+  if (landed) cancel()
 }
 
 async function remove(note: PRMNote) {

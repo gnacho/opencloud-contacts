@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import PRMActivities from './PRMActivities.vue'
+import { flushPromises } from '@vue/test-utils'
 import { mountWithGettext, textsOf, confirmation } from '../test-utils/mount'
 import type { ActivityInput, PRMActivity } from '../types/prm'
 
@@ -25,24 +26,44 @@ const people = [
   { uid: 'uid-3', displayName: 'Carla' }
 ]
 
-const base = { uid: 'uid-1', contacts: people }
+let saved: ActivityInput[] = []
+let updated: Array<[number, ActivityInput]> = []
+/** What the writes answer. False is "it never reached the server". */
+let landed = true
 
-/** The payload of the only `add` the component emitted. */
-function added(wrapper: ReturnType<typeof mountWithGettext>): ActivityInput {
-  const events = wrapper.emitted('add')
-  expect(events).toHaveLength(1)
-  return events![0][0] as ActivityInput
+const base = {
+  uid: 'uid-1',
+  contacts: people,
+  // `save` and `update` are props rather than events because the form may only
+  // clear itself once the write got through, and an event cannot answer
+  // (#215), so the calls are collected here instead of read off `emitted()`.
+  save: (input: ActivityInput) => {
+    saved.push(input)
+    return Promise.resolve(landed)
+  },
+  update: (id: number, input: ActivityInput) => {
+    updated.push([id, input])
+    return Promise.resolve(landed)
+  }
 }
 
-/** The payload of the only `edit` the component emitted. */
-function edited(wrapper: ReturnType<typeof mountWithGettext>): ActivityInput {
-  const events = wrapper.emitted('edit')
-  expect(events).toHaveLength(1)
-  return events![0][1] as ActivityInput
+/** The payload of the only write the component asked for. */
+function added(): ActivityInput {
+  expect(saved).toHaveLength(1)
+  return saved[0]
+}
+
+/** The payload of the only update the component asked for. */
+function edited(): ActivityInput {
+  expect(updated).toHaveLength(1)
+  return updated[0][1]
 }
 
 beforeEach(() => {
   vi.restoreAllMocks()
+  saved = []
+  updated = []
+  landed = true
 })
 
 describe('PRMActivities guest list', () => {
@@ -56,7 +77,7 @@ describe('PRMActivities guest list', () => {
     await wrapper.find('.prm-participant-add button').trigger('click')
     await wrapper.find('form').trigger('submit')
 
-    expect(added(wrapper).participants).toEqual(['uid-1', 'uid-2', 'uid-3'])
+    expect(added().participants).toEqual(['uid-1', 'uid-2', 'uid-3'])
   })
 
   it('records the contact in view even when nobody else is named', async () => {
@@ -65,7 +86,7 @@ describe('PRMActivities guest list', () => {
     await wrapper.find('.prm-grow').setValue('una llamada')
     await wrapper.find('form').trigger('submit')
 
-    expect(added(wrapper).participants).toEqual(['uid-1'])
+    expect(added().participants).toEqual(['uid-1'])
   })
 
   // The case that cost the most thought. An edit replaces the list on the
@@ -84,7 +105,7 @@ describe('PRMActivities guest list', () => {
     await wrapper.find('.prm-activity button').trigger('click') // edit
     await wrapper.find('form').trigger('submit')
 
-    const sent = edited(wrapper).participants ?? []
+    const sent = edited().participants ?? []
     expect(sent).toContain('uid-1')
     expect(sent).toContain('uid-2')
   })
@@ -115,7 +136,7 @@ describe('PRMActivities guest list', () => {
     await wrapper.find('.prm-activity button').trigger('click')
     await wrapper.find('form').trigger('submit')
 
-    expect(edited(wrapper).participants).toEqual(['uid-1', 'uid-2'])
+    expect(edited().participants).toEqual(['uid-1', 'uid-2'])
   })
 
   it('does not offer somebody who is already on the list', async () => {
@@ -221,5 +242,41 @@ describe('PRMActivities guest list', () => {
 
     await wrapper.find('.prm-grow').setValue('llamada')
     expect(textsOf(wrapper, '.prm-participant')).toEqual(['Ana this contact'])
+  })
+})
+
+describe('PRMActivities, a write that did not get through', () => {
+  it('keeps the summary and the details of an interaction the server never took', async () => {
+    landed = false
+    const wrapper = mountWithGettext(PRMActivities, { ...base, activities: [] })
+
+    await wrapper.find('.prm-grow').setValue('Long call about the house')
+    await wrapper
+      .find('.prm-activity-detail')
+      .setValue('He walked me through the whole situation with the roof and the neighbours.')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(saved).toHaveLength(1)
+    // The details field is free text with no other copy. Clearing the form
+    // before knowing threw it away and left nothing to retry with.
+    expect((wrapper.find('.prm-grow').element as HTMLInputElement).value).toBe(
+      'Long call about the house'
+    )
+    expect((wrapper.find('.prm-activity-detail').element as HTMLTextAreaElement).value).toBe(
+      'He walked me through the whole situation with the roof and the neighbours.'
+    )
+  })
+
+  it('empties the form once the interaction is on the server', async () => {
+    const wrapper = mountWithGettext(PRMActivities, { ...base, activities: [] })
+
+    await wrapper.find('.prm-grow').setValue('Long call about the house')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    // The other half of the rule: a saved interaction left in the form invites
+    // logging it twice.
+    expect((wrapper.find('.prm-grow').element as HTMLInputElement).value).toBe('')
   })
 })
