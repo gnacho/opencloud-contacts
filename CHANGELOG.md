@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.22] - 2026-12-23
+
+### Fixed
+- Ticking a task off now actually finishes it. The app was sending the server a
+  field it does not read, so every completion was accepted and thrown away: the
+  task came back open, from the panel and from the home page alike (#233)
+- Editing a debt that had already been paid no longer reopens it. Correcting the
+  amount reset it to outstanding, erased the day it was paid and put the money
+  back into what the contact owes, because the form rewrote the record without
+  the part it does not show (#234)
+- Editing a task, a pet or a gift no longer deletes the description or the note
+  attached to it. These forms have no field for that text, and saving them used
+  to wipe whatever had been written from another client (#234)
+
 ## [0.18.21] - 2026-12-23
 
 ### Fixed
