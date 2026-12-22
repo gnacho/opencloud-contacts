@@ -291,6 +291,29 @@ describe('useCRMBook.call', () => {
     expect(available.value).toBe(false)
   })
 
+  /**
+   * Only "not installed here" is an answer about the module. `CRMPage` swaps
+   * its whole body for "The relationship features are off." on that flag, and a
+   * 5xx or a dropped request would have made it say so untruthfully (#230).
+   */
+  it('does not flip the shared state when the module answers 503', async () => {
+    const { call } = useCRMBook()
+
+    await expect(
+      call(() => Promise.reject(new PRMUnavailableError('HTTP 503', 'serving')))
+    ).rejects.toThrow()
+    expect(available.value).toBe(true)
+  })
+
+  it('does not flip it when the request never arrived', async () => {
+    const { call } = useCRMBook()
+
+    await expect(
+      call(() => Promise.reject(new PRMUnavailableError('Failed to fetch', 'network')))
+    ).rejects.toThrow()
+    expect(available.value).toBe(true)
+  })
+
   it('leaves the shared state alone for any other failure, which is the caller to show', async () => {
     // A 500 or a dropped connection says nothing about whether the module
     // exists. Hiding the whole feature on one bad request would be worse than

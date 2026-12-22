@@ -15,7 +15,13 @@
       {{ $gettext('The journal needs the relationship module, which this instance does not run.') }}
     </p>
 
-    <template v-else-if="journal.available.value !== null || journal.loading.value">
+    <!-- `error` is in the condition because a first read that failed without
+         answering whether the module is there leaves `available` unknown, and
+         the page used to draw nothing at all: no entries, no composer, not
+         even the failure it was holding (#230). -->
+    <template
+      v-else-if="journal.available.value !== null || journal.loading.value || journal.error.value"
+    >
       <p v-if="journal.error.value" class="jr-error" role="alert">
         {{ errorMessage }}
         <oc-button appearance="raw" @click="journal.reload">{{ $gettext('Retry') }}</oc-button>

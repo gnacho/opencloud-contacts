@@ -65,7 +65,11 @@ export function useJournal() {
       reportCRMAvailability(true)
       return out
     } catch (err) {
-      if (err instanceof PRMUnavailableError) {
+      // Only an answer about the module itself takes the journal away. A 503
+      // or a dropped request says nothing about this instance, and saying it
+      // anyway printed "this instance does not run it" over somebody's
+      // half-written entry, composer and all (#230).
+      if (err instanceof PRMUnavailableError && err.reason === 'module') {
         available.value = false
         reportCRMAvailability(false)
         error.value = null

@@ -778,6 +778,18 @@ describe('usePRMMove', () => {
     spy.mockRestore()
   })
 
+  it('does not call a 503 "no state to move", because it says nothing of the sort', async () => {
+    // 'unavailable' is the dialog's way of saying there was nothing to carry.
+    // A module that is installed and did not serve the request cannot support
+    // that, and the card has already moved (#230).
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('fetch', route({ 'contacts/move': { status: 503 } }).impl)
+    const { moveState } = usePRMMove()
+
+    await expect(moveState(from, to)).resolves.toBe('failed')
+    spy.mockRestore()
+  })
+
   it('reports a real failure instead of swallowing it, and still logs the cause', async () => {
     // The contact did move and its history did not. The caller turns this into
     // a notice; the console keeps the status that explains why.
@@ -1094,6 +1106,64 @@ describe('usePRM, replies that land after the user moved on', () => {
     )
     await until(() => prm.timelineLoading.value === false)
     expect(prm.timeline.value.map((e) => e.title)).toEqual(['B-only', 'B-older'])
+  })
+})
+
+/**
+ * The read path is what answers whether the module is there, but only a 404 is
+ * that answer. A 5xx, or a request that never arrived, used to hide the panel
+ * too - and `PRMPanel` is rendered on that flag, so the whole section went away
+ * with whatever was in its composer, while the rest of the app reported a
+ * failed request to the same connection (#230).
+ */
+describe('usePRM, a read that fails without answering for the module (issue #230)', () => {
+  async function loaded503() {
+    vi.stubGlobal('fetch', route(loaded).impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+    expect(prm.notes.value).toHaveLength(1)
+    vi.stubGlobal('fetch', route({}, { status: 503 }).impl)
+    await prm.load(HREF, 'uid-1')
+    return prm
+  }
+
+  it('keeps the panel up when the backend answers 503', async () => {
+    const prm = await loaded503()
+
+    expect(prm.available.value).not.toBe(false)
+  })
+
+  it('shows the failure instead of swallowing it', async () => {
+    const prm = await loaded503()
+
+    expect(prm.error.value).not.toBeNull()
+  })
+
+  it('keeps the panel up when the request never arrived', async () => {
+    vi.stubGlobal('fetch', route(loaded).impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')))
+
+    await prm.load(HREF, 'uid-1')
+
+    expect(prm.available.value).not.toBe(false)
+    expect(prm.error.value).not.toBeNull()
+  })
+
+  it('still hides it when a read finds the module is not installed', async () => {
+    // The common case, unchanged: the module ships disabled, and a 404 on the
+    // namespace is that answer.
+    vi.stubGlobal('fetch', route(loaded).impl)
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-1')
+    vi.stubGlobal('fetch', route({}, { status: 404 }).impl)
+
+    await prm.load(HREF, 'uid-1')
+
+    expect(prm.available.value).toBe(false)
+    expect(prm.error.value).toBeNull()
+    expect(prm.notes.value).toHaveLength(0)
   })
 })
 

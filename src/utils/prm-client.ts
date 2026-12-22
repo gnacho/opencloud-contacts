@@ -54,13 +54,19 @@ import type {
 export const PRM_BASE = '/index.php/apps/prm/api/v1/'
 
 /**
- * Which of the two situations the error came from (#135).
+ * Which of the three situations the error came from (#135, #230).
  *
- * `module` is an answer: the namespace returned 404 because the module is not
- * installed, or the backend is up and not serving it. `network` is the absence
- * of one: the request never arrived, so nothing can be said about the module.
+ * `module` is an answer about the module itself: the namespace returned 404,
+ * so it is not installed here. `serving` is an answer about one request: the
+ * module exists and did not serve it (501-504; RFC 9110 §15.6.4 defines 503 as
+ * a temporary condition, with the server expected back). `network` is the
+ * absence of an answer: the request never arrived.
+ *
+ * Only `module` says the feature is not on this instance. The other two used
+ * to be flattened into it, which is how a 503 came to tell the user their
+ * instance has no journal while clearing what they were writing (#230).
  */
-export type PRMUnavailableReason = 'module' | 'network'
+export type PRMUnavailableReason = 'module' | 'serving' | 'network'
 
 /**
  * The module is not reachable: disabled on this instance (404 on the whole
@@ -391,7 +397,13 @@ export function createPRMClient(options: PRMClientOptions): PRMClient {
     // backend is there but not serving. Both are "no PRM right now", never a
     // dialog in the user's face.
     if (response.status === 404 || response.status >= 501) {
-      throw new PRMUnavailableError(`HTTP ${response.status}`)
+      // Which of the two it was travels with the error: 404 is the module not
+      // being installed, a 5xx is the module not serving this request, and
+      // only the first is something to tell the user about their instance.
+      throw new PRMUnavailableError(
+        `HTTP ${response.status}`,
+        response.status === 404 ? 'module' : 'serving'
+      )
     }
     if (!response.ok) {
       throw new PRMRequestError(response.status, await errorDetail(response))

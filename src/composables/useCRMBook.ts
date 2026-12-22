@@ -129,7 +129,12 @@ export function useCRMBook() {
       crm.available.value = true
       return out
     } catch (err) {
-      if (err instanceof PRMUnavailableError) crm.available.value = false
+      // Only "not installed here" takes the page down. A 5xx or a request that
+      // never arrived leaves it up with its error, because swapping the page
+      // for "The relationship features are off." would not be true (#230).
+      if (err instanceof PRMUnavailableError && err.reason === 'module') {
+        crm.available.value = false
+      }
       throw err
     }
   }
