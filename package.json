@@ -1,6 +1,6 @@
 {
   "name": "opencloud-contacts",
-  "version": "0.18.8",
+  "version": "0.18.9",
   "private": true,
   "description": "OpenCloud Contacts App - reads contacts from davcloud via CardDAV",
   "license": "GPL-3.0-only",
