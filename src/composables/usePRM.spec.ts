@@ -1172,13 +1172,75 @@ describe('usePRM, a write is judged by the write', () => {
 
   it('reports a write the backend was not there to take', async () => {
     const prm = await loadedPanel()
-    // 503 is "the module is there but not serving" (prm-client), which empties
-    // the panel. The task was not created, so answering `true` would clear the
-    // form over a change that never happened.
+    // The task was not created, so answering `true` would clear the form over a
+    // change that never happened.
     vi.stubGlobal('fetch', route({}, { status: 503 }).impl)
 
     await expect(prm.addTask({ title: 'nueva', due_at: null })).resolves.toBe(false)
-    expect(prm.available.value).toBe(false)
+  })
+
+  /**
+   * A write that did not go through says nothing about the module being there.
+   * It used to say exactly that: every PRMUnavailableError emptied the panel,
+   * and `PRMPanel` renders on `available`, so a 503 unmounted the section with
+   * the text the user had just typed in it, with no error left to show (#227).
+   */
+  describe('a failed write does not answer whether the module is there (issue #227)', () => {
+    it('keeps the panel up when the backend answers 503', async () => {
+      const prm = await loadedPanel()
+      vi.stubGlobal('fetch', route({}, { status: 503 }).impl)
+
+      await expect(prm.addTask({ title: 'nueva', due_at: null })).resolves.toBe(false)
+      // RFC 9110 §15.6.4: a temporary condition, with the server expected back.
+      expect(prm.available.value).toBe(true)
+    })
+
+    it('leaves what was already loaded alone', async () => {
+      const prm = await loadedPanel()
+      expect(prm.notes.value).toHaveLength(1)
+      vi.stubGlobal('fetch', route({}, { status: 503 }).impl)
+
+      await prm.addNote({ body: 'texto largo del usuario' })
+
+      // Emptying these is what took the composer down with them.
+      expect(prm.notes.value).toHaveLength(1)
+    })
+
+    it('leaves an error for the panel to show', async () => {
+      const prm = await loadedPanel()
+      vi.stubGlobal('fetch', route({}, { status: 503 }).impl)
+
+      await prm.addNote({ body: 'texto largo del usuario' })
+
+      // `error.value = null` meant the screen changed with nothing said.
+      expect(prm.error.value).not.toBeNull()
+    })
+
+    it('keeps the panel up when the request never left the browser', async () => {
+      const prm = await loadedPanel()
+      // A rejected fetch: offline, DNS, TLS, a refused connection. Nothing was
+      // heard from the server, so this is the one reading it cannot support.
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')))
+
+      await expect(prm.addNote({ body: 'texto largo del usuario' })).resolves.toBe(false)
+      expect(prm.available.value).toBe(true)
+      expect(prm.notes.value).toHaveLength(1)
+    })
+
+    it('still takes the panel down when a read finds the module gone', async () => {
+      // The question keeps its owner: `guard` answers it on every load, and a
+      // 404 on the namespace is the module being off.
+      vi.stubGlobal('fetch', route(loaded).impl)
+      const prm = usePRM()
+      await prm.load(HREF, 'uid-1')
+      expect(prm.available.value).toBe(true)
+
+      vi.stubGlobal('fetch', route({}, { status: 404 }).impl)
+      await prm.load(HREF, 'uid-1')
+
+      expect(prm.available.value).toBe(false)
+      expect(prm.notes.value).toHaveLength(0)
+    })
   })
 
   it('reports a write that never left the browser, with the session gone', async () => {

@@ -301,6 +301,58 @@ describe('useCRMBook.call', () => {
     expect(available.value).toBe(true)
   })
 
+  /**
+   * `CRMPage` swaps its whole body - the create form included - for "The
+   * relationship features are off." as soon as the flag goes false, so a write
+   * that answered this question took the user's typed text with it and said
+   * something that was not true (#227).
+   */
+  describe('useCRMBook.write', () => {
+    it('does not flip the shared state when the module answers 503', async () => {
+      const { write } = useCRMBook()
+
+      // What prm-client raises for 501-504 and for a rejected fetch alike.
+      await expect(
+        write(() => Promise.reject(new PRMUnavailableError('HTTP 503')))
+      ).rejects.toThrow()
+      expect(available.value).toBe(true)
+    })
+
+    it('does not flip it when the request never left the browser either', async () => {
+      const { write } = useCRMBook()
+
+      await expect(
+        write(() => Promise.reject(new PRMUnavailableError('Failed to fetch', 'network')))
+      ).rejects.toThrow()
+      expect(available.value).toBe(true)
+    })
+
+    it('still marks it available when the write goes through', async () => {
+      // This direction holds: a write the server took proves it is there.
+      available.value = null
+      const { write } = useCRMBook()
+
+      await expect(write(() => Promise.resolve('ok'))).resolves.toBe('ok')
+      expect(available.value).toBe(true)
+    })
+
+    it('leaves a read free to answer it, which is where the question belongs', async () => {
+      const { call, write } = useCRMBook()
+
+      await expect(write(() => Promise.reject(new PRMUnavailableError('gone')))).rejects.toThrow()
+      expect(available.value).toBe(true)
+
+      await expect(call(() => Promise.reject(new PRMUnavailableError('gone')))).rejects.toThrow()
+      expect(available.value).toBe(false)
+    })
+
+    it('hands the caller the error, since the page is what says so', async () => {
+      const { write } = useCRMBook()
+
+      await expect(write(() => Promise.reject(new Error('boom')))).rejects.toThrow('boom')
+    })
+  })
+
   it('builds the client once and reads the token at request time', async () => {
     const { call } = useCRMBook()
 

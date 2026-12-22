@@ -123,7 +123,7 @@ const CONCURRENCY = 4
 const { $gettext } = useGettext()
 const router = useRouter()
 const crm = useCRM()
-const { book, books, peopleList, people, nameOf, ready, call } = useCRMBook()
+const { book, books, peopleList, people, nameOf, ready, call, write } = useCRMBook()
 
 const loading = ref(true)
 const busy = ref(false)
@@ -221,7 +221,7 @@ async function create(): Promise<void> {
     // Optional: an adopted animal often has no known birthday, and the
     // contact page's form is there for the finer cases (year unknown, died).
     const born = form.born ? parseCivilInput(form.born) : null
-    await call((api) =>
+    await write((api) =>
       api.createPet(book.value, form.owner, {
         name: form.name.trim(),
         species: form.species,
