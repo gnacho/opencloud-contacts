@@ -148,3 +148,138 @@ describe('a birthday whose year is unknown (issue #155)', () => {
     expect(imported.birthDay).toBe('')
   })
 })
+
+describe('addresses the Thunderbird columns cannot carry (issue #220)', () => {
+  /** The ADR lines of the vCard the importer builds, in order. */
+  function adrOf(csv: string): string[] {
+    const [imported] = parseThunderbirdCSV(csv)
+    return csvContactToVCard(imported, undefined, id)
+      .vcard.split(/\r?\n/)
+      .filter((line) => line.startsWith('ADR'))
+  }
+
+  it('round-trips a post office box and a flat number', () => {
+    // Neither has a column in this format, and `Home Address 2` is taken by
+    // the second line of the street, so they used to be dropped in silence.
+    const csv = exportContactsToCSV([
+      makeContact({
+        addresses: [
+          { poBox: 'Apartado 42', city: 'Madrid', type: 'HOME' },
+          { street: 'Calle Mayor 1', extended: '3º B', city: 'Madrid', type: 'WORK' }
+        ]
+      })
+    ])
+
+    expect(csv).toContain('Apartado 42')
+    expect(adrOf(csv)).toEqual([
+      'ADR;TYPE=HOME:Apartado 42;;;Madrid;;;',
+      'ADR;TYPE=WORK:;3º B;Calle Mayor 1;Madrid;;;'
+    ])
+  })
+
+  it('round-trips the addresses past the first HOME and the first WORK', () => {
+    // `addrByType` finds the first of each: a third address was not exported
+    // at all, whatever it said.
+    const csv = exportContactsToCSV([
+      makeContact({
+        addresses: [
+          { street: 'Calle Mayor 1', city: 'Madrid', type: 'HOME' },
+          { street: 'Gran Vía 2', city: 'Madrid', type: 'HOME' },
+          { street: 'Playa 3', city: 'Cádiz', type: 'OTHER' }
+        ]
+      })
+    ])
+
+    expect(adrOf(csv)).toEqual([
+      'ADR;TYPE=HOME:;;Calle Mayor 1;Madrid;;;',
+      'ADR;TYPE=HOME:;;Gran Vía 2;Madrid;;;',
+      'ADR;TYPE=OTHER:;;Playa 3;Cádiz;;;'
+    ])
+  })
+
+  // The three cases below are deliberately one cause each. The first drafts
+  // put a PO box, a third address and an unknown type in the same contact, so
+  // each rule was killed by the effect of another and three mutants that
+  // disabled a rule on its own survived.
+
+  it('round-trips a unit on a card with no post office box', () => {
+    const csv = exportContactsToCSV([
+      makeContact({ addresses: [{ street: 'Calle Mayor 1', extended: '3º B', type: 'WORK' }] })
+    ])
+
+    expect(adrOf(csv)).toEqual(['ADR;TYPE=WORK:;3º B;Calle Mayor 1;;;;'])
+  })
+
+  it('round-trips two addresses of the same type', () => {
+    // One column set per type: the second HOME had nowhere to go.
+    const csv = exportContactsToCSV([
+      makeContact({
+        addresses: [
+          { street: 'Calle Mayor 1', type: 'HOME' },
+          { street: 'Gran Vía 2', type: 'HOME' }
+        ]
+      })
+    ])
+
+    expect(adrOf(csv)).toEqual([
+      'ADR;TYPE=HOME:;;Calle Mayor 1;;;;',
+      'ADR;TYPE=HOME:;;Gran Vía 2;;;;'
+    ])
+  })
+
+  it('round-trips an address whose type has no columns at all', () => {
+    const csv = exportContactsToCSV([
+      makeContact({ addresses: [{ street: 'Playa 3', city: 'Cádiz', type: 'OTHER' }] })
+    ])
+
+    expect(adrOf(csv)).toEqual(['ADR;TYPE=OTHER:;;Playa 3;Cádiz;;;'])
+  })
+
+  it('leaves the extension cell empty when the columns can carry them', () => {
+    // Otherwise every export would repeat every address, and a file read by
+    // Thunderbird would carry a column it has no use for.
+    const csv = exportContactsToCSV([
+      makeContact({
+        addresses: [
+          { street: 'Calle Mayor 1', city: 'Madrid', postalCode: '28001', type: 'HOME' },
+          { street: 'Gran Vía 2', city: 'Madrid', type: 'WORK' }
+        ]
+      })
+    ])
+
+    expect(csv.split(/\r?\n/)[1].endsWith('"[]"')).toBe(true)
+    expect(adrOf(csv)).toEqual([
+      'ADR;TYPE=HOME:;;Calle Mayor 1;Madrid;;28001;',
+      'ADR;TYPE=WORK:;;Gran Vía 2;Madrid;;;'
+    ])
+  })
+
+  it('reads the extension cell instead of the columns, not both', () => {
+    const csv = exportContactsToCSV([
+      makeContact({
+        addresses: [
+          { poBox: 'Apartado 42', type: 'HOME' },
+          { street: 'Gran Vía 2', city: 'Madrid', type: 'WORK' }
+        ]
+      })
+    ])
+
+    // The WORK address is in the columns as well, because a file opened in
+    // Thunderbird has to show it. Reading both would import it twice.
+    expect(csv).toContain('Gran Vía 2')
+    expect(adrOf(csv)).toHaveLength(2)
+  })
+
+  it('ignores anything in that cell that is not an address', () => {
+    const header = exportContactsToCSV([makeContact()]).split(/\r?\n/)[0]
+    const cells = header.split(',').map(() => '')
+    cells[2] = 'Ana'
+    cells[cells.length - 1] =
+      '"[{""street"":42},{""type"":""HOME""},null,{""street"":""Calle Mayor 1"",""evil"":""X-EVIL:1""}]"'
+    const csv = [header, cells.join(',')].join('\r\n')
+
+    // A hand-edited file reaches a vCard property: a number, an address with
+    // only a type, and a key this app does not model are all dropped.
+    expect(adrOf(csv)).toEqual(['ADR:;;Calle Mayor 1;;;;'])
+  })
+})
