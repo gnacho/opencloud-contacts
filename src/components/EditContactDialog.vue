@@ -255,6 +255,10 @@
               class="oc-text-input"
               style="max-width: 14rem"
             />
+            <label v-if="form.birthday" class="edit-check">
+              <input v-model="form.unknownYear" type="checkbox" />
+              {{ $gettext('Year unknown') }}
+            </label>
           </div>
           <div
             v-for="(url, i) in form.websites"
@@ -326,9 +330,28 @@ const conflict = ref(false)
 // Convert birthday from YYYYMMDD to YYYY-MM-DD for <input type="date">
 function toDateInput(bday?: string): string {
   if (!bday) return ''
+  const yearless = /^--(\d{2})-?(\d{2})$/.exec(bday)
+  // A date input cannot say "no year", so it is shown with a stand-in one and
+  // the checkbox carries the meaning; without this the field rendered blank
+  // for a contact who has a birthday, and the value was lost the moment the
+  // field was touched (#244).
+  if (yearless) return `${new Date().getFullYear()}-${yearless[1]}-${yearless[2]}`
   const b = bday.replace(/-/g, '')
-  if (b.length === 8) return `${b.slice(0, 4)}-${b.slice(4, 6)}-${b.slice(6, 8)}`
+  // Eight digits, not eight characters: BDAY is allowed to carry free text, and
+  // the old length check cut `san juan` into `san -ju-an` on a save that was
+  // not even meant to touch the field (#245).
+  if (/^\d{8}$/.test(b)) return `${b.slice(0, 4)}-${b.slice(4, 6)}-${b.slice(6, 8)}`
   return bday
+}
+
+/** The birthday as it goes back into the card: `--MMDD` when the year is not known. */
+function birthdayOut(value: string, unknownYear: boolean): string | undefined {
+  if (!value) return undefined
+  if (!unknownYear) return value
+  const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  // Ticked with something the date input never produced: keep what is there
+  // rather than invent a shape for it.
+  return date ? `--${date[2]}${date[3]}` : value
 }
 
 const form = reactive({
@@ -342,6 +365,7 @@ const form = reactive({
   phones: props.contact.phones.map((p) => ({ ...p })) as ContactPhone[],
   addresses: props.contact.addresses.map((a) => ({ ...a })) as ContactAddress[],
   birthday: toDateInput(props.contact.birthday),
+  unknownYear: props.contact.birthday?.startsWith('--') ?? false,
   websites: (props.contact.websites ?? []).map((u) => u),
   categories: (props.contact.categories ?? []).map((c) => c),
   note: props.contact.note ?? '',
@@ -391,7 +415,7 @@ async function save() {
     // flat number is an address, and the editor shows no address fields at
     // all, so dropping them here deleted data the user never saw (#218).
     addresses: form.addresses.filter(addressHasContent),
-    birthday: form.birthday || undefined,
+    birthday: birthdayOut(form.birthday, form.unknownYear),
     websites: form.websites.map((u) => u.trim()).filter(Boolean) || undefined,
     categories: form.categories.map((c) => c.trim()).filter(Boolean) || undefined,
     note: form.note.trim() || undefined,
@@ -514,6 +538,23 @@ async function reloadAfterConflict() {
   flex-direction: column;
   gap: 0.25rem;
   flex: 1;
+}
+
+/* The unknown-year checkbox sits under the date input, label beside the box
+   rather than above it like the field labels. Styles are scoped, so this is
+   the same rule PRMDates carries. */
+.edit-field label.edit-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--oc-role-on-surface-variant);
+}
+
+.edit-field label.edit-check input {
+  width: auto;
 }
 
 .edit-field label {

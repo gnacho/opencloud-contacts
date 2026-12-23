@@ -89,6 +89,108 @@ describe('EditContactDialog', () => {
     expect(etag).toBe('"old-etag"')
   })
 
+  /** Save and return the BDAY line of the card that was uploaded. */
+  async function savedBirthday(wrapper: ReturnType<typeof mountWithGettext>) {
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const [, vcard] = updateContact.mock.calls[0] as unknown as [string, string, string]
+    return vcard.split('\r\n').find((line) => line.startsWith('BDAY')) ?? 'no BDAY line'
+  }
+
+  it('shows the day and month of a birthday whose year is not known', () => {
+    // A date input cannot say "no year", so the field rendered blank for a
+    // contact who has a birthday and the user could not see or fix it (#244).
+    const wrapper = mountWithGettext(EditContactDialog, {
+      contact: contact({ birthday: '--0504' })
+    })
+
+    const input = wrapper.find('input[type="date"]').element as HTMLInputElement
+    expect(input.value).toBe(`${new Date().getFullYear()}-05-04`)
+    expect((wrapper.find('.edit-check input').element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('does not turn the stand-in year into a real one on save', async () => {
+    const wrapper = mountWithGettext(EditContactDialog, {
+      contact: contact({ birthday: '--0504' })
+    })
+
+    expect(await savedBirthday(wrapper)).toBe('BDAY:--0504')
+  })
+
+  it('keeps the year unknown when the date is edited but the box is left ticked', async () => {
+    // The old behaviour lost the birthday entirely as soon as the field was
+    // touched, because the blank input saved as an empty value.
+    const wrapper = mountWithGettext(EditContactDialog, {
+      contact: contact({ birthday: '--0504' })
+    })
+
+    await wrapper.find('input[type="date"]').setValue(`${new Date().getFullYear()}-07-09`)
+
+    expect(await savedBirthday(wrapper)).toBe('BDAY:--0709')
+  })
+
+  it('lets the user say the year of a known birthday is not known after all', async () => {
+    const wrapper = mountWithGettext(EditContactDialog, {
+      contact: contact({ birthday: '19850504' })
+    })
+
+    expect((wrapper.find('.edit-check input').element as HTMLInputElement).checked).toBe(false)
+    await wrapper.find('.edit-check input').setValue(true)
+
+    expect(await savedBirthday(wrapper)).toBe('BDAY:--0504')
+  })
+
+  it('leaves a known birthday alone', async () => {
+    const wrapper = mountWithGettext(EditContactDialog, {
+      contact: contact({ birthday: '19850504' })
+    })
+
+    expect((wrapper.find('input[type="date"]').element as HTMLInputElement).value).toBe(
+      '1985-05-04'
+    )
+    expect(await savedBirthday(wrapper)).toBe('BDAY:19850504')
+  })
+
+  it('does not insert dashes into a birthday that is not a date', async () => {
+    // Opening a contact and saving, without touching the field, used to rewrite
+    // `san juan` as `san -ju-an`: the check was eight characters, not eight
+    // digits (#245).
+    const wrapper = mountWithGettext(EditContactDialog, {
+      contact: contact({ birthday: 'san juan' })
+    })
+
+    expect(await savedBirthday(wrapper)).toBe('BDAY:san juan')
+  })
+
+  it('does not throw away a birthday that is not a date at all', async () => {
+    // BDAY is allowed to carry free text, and the builder writes it through, so
+    // the field is not empty and the checkbox is offered. Ticking it cannot be
+    // the thing that deletes what the card says.
+    const wrapper = mountWithGettext(EditContactDialog, {
+      contact: contact({ birthday: 'san juan' })
+    })
+
+    await wrapper.find('.edit-check input').setValue(true)
+
+    expect(await savedBirthday(wrapper)).toBe('BDAY:san juan')
+  })
+
+  it('does not offer the checkbox when there is no birthday to qualify', () => {
+    const wrapper = mountWithGettext(EditContactDialog, { contact: contact() })
+
+    expect(wrapper.find('.edit-check').exists()).toBe(false)
+  })
+
+  it('still deletes a birthday the user clears', async () => {
+    const wrapper = mountWithGettext(EditContactDialog, {
+      contact: contact({ birthday: '--0504' })
+    })
+
+    await wrapper.find('input[type="date"]').setValue('')
+
+    expect(await savedBirthday(wrapper)).toBe('no BDAY line')
+  })
+
   it('keeps the fields the form does not show', async () => {
     const wrapper = mountWithGettext(EditContactDialog, { contact: contact() })
 
