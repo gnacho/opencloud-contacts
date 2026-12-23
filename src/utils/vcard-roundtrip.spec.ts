@@ -454,6 +454,50 @@ describe('vCard round-trip over a real-world corpus', () => {
 // swap a wrong label for silent data loss, which is the bug #47 is about.
 // ---------------------------------------------------------------------------
 
+describe("a birthday whose year nobody knows (Apple's 1604)", () => {
+  const card = (bday: string) =>
+    ['BEGIN:VCARD', 'VERSION:3.0', 'FN:Ana', 'N:;Ana;;;', bday, 'END:VCARD'].join('\r\n')
+
+  it('reads the marker iOS and DAVx5 write', () => {
+    // vCard 3.0 has no yearless date, so the year is a placeholder and the
+    // parameter says to ignore it (#242).
+    const contact = parseVCard(card('BDAY;X-APPLE-OMIT-YEAR=1604:1604-05-04'), 'fallback')
+    expect(contact.birthday).toBe('--0504')
+  })
+
+  it("reads iCloud's bare placeholder, which carries no parameter at all", () => {
+    const contact = parseVCard(card('BDAY;VALUE=DATE:1604-05-04'), 'fallback')
+    expect(contact.birthday).toBe('--0504')
+  })
+
+  it('keeps the 29th of February, which is why the placeholder is a leap year', () => {
+    const contact = parseVCard(card('BDAY;X-APPLE-OMIT-YEAR=1604:1604-02-29'), 'fallback')
+    expect(contact.birthday).toBe('--0229')
+  })
+
+  it('believes the marker even when the value carries some other year', () => {
+    // The parameter is an explicit statement that the year is not real; the
+    // value disagreeing with it does not make the year known.
+    const contact = parseVCard(card('BDAY;X-APPLE-OMIT-YEAR=1604:19850504'), 'fallback')
+    expect(contact.birthday).toBe('--0504')
+  })
+
+  it('writes it back as --MMDD rather than as the placeholder', () => {
+    // Writing 1604 back would make every other 3.0 client show the year, which
+    // is the defect being fixed.
+    const contact = parseVCard(card('BDAY;X-APPLE-OMIT-YEAR=1604:1604-05-04'), 'fallback')
+    expect(contactToVCard(contact)).toContain('BDAY:--0504')
+    expect(contactToVCard(contact)).not.toContain('1604')
+  })
+
+  it('leaves a real birthday alone', () => {
+    expect(parseVCard(card('BDAY:19850504'), 'fallback').birthday).toBe('19850504')
+    expect(parseVCard(card('BDAY:1604-05-04T00:00:00Z'), 'fallback').birthday).toBe(
+      '1604-05-04T00:00:00Z'
+    )
+  })
+})
+
 describe('unknown parameters survive a round trip', () => {
   it('keeps a bare X- flag on a phone without showing it as the type', () => {
     const card = [

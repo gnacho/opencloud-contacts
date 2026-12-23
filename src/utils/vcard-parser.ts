@@ -209,6 +209,35 @@ function resolveType(params: Record<string, string>): string | undefined {
  */
 const VALUE_ENCODING_KEYS = new Set(['ENCODING', 'CHARSET', 'VALUE', 'QUOTED-PRINTABLE', 'BASE64'])
 
+/**
+ * Apple's placeholder year for a birthday whose year is not known. vCard 3.0
+ * has no yearless date, so iOS and DAVx5 write `BDAY;X-APPLE-OMIT-YEAR=1604:
+ * 1604-04-15`, and iCloud writes the same value with no parameter at all. The
+ * year is a leap year on purpose, so that the 29th of February can be said.
+ */
+const OMIT_YEAR = '1604'
+
+/**
+ * A birthday, with the yearless form read as what it means (#242).
+ *
+ * Taking 1604 for a real year showed contacts as born four centuries ago and,
+ * because the parameter is not carried through a save, spread that to every
+ * other client reading the card afterwards. This app models a birthday with no
+ * year and writes it as `--MMDD`, which is also the better output here: writing
+ * the 1604 form back would make other 3.0 clients show the year, which is the
+ * thing being fixed.
+ *
+ * The parameter is a marker and is believed outright. A bare 1604 is a
+ * judgement, and the one that covers iCloud's cards: it is Apple's placeholder,
+ * and nobody in an address book was born in 1604.
+ */
+function birthdayValue(value: string, params: Record<string, string>): string {
+  const date = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(value)
+  if (!date) return value
+  if (!('X-APPLE-OMIT-YEAR' in params) && date[1] !== OMIT_YEAR) return value
+  return `--${date[2]}${date[3]}`
+}
+
 function unknownParams(params: Record<string, string>): string[] | undefined {
   const kept = Object.entries(params)
     .filter(
@@ -331,7 +360,7 @@ export function parseVCard(raw: string, uid: string): Contact {
         break
 
       case 'BDAY':
-        contact.birthday = unescapeVCard(decoded).trim() || undefined
+        contact.birthday = birthdayValue(unescapeVCard(decoded).trim(), params) || undefined
         break
 
       case 'CATEGORIES': {
