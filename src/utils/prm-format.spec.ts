@@ -6,6 +6,7 @@ import {
   daysUntil,
   formatCivilDate,
   formatInstant,
+  formatVCardBirthday,
   nextOccurrence,
   parseCivilInput,
   unixToDateInput
@@ -171,6 +172,32 @@ describe('parseCivilInput', () => {
   it('rejects anything that is not a date', () => {
     expect(parseCivilInput('')).toBeNull()
     expect(parseCivilInput('tomorrow')).toBeNull()
+  })
+})
+
+describe('formatVCardBirthday', () => {
+  it('reads the compact form this app writes on every save', () => {
+    // `formatBirthday` normalises to YYYYMMDD, so this is what the stored
+    // value looks like for any card the app has touched (#239).
+    expect(formatVCardBirthday('19850504', 'en')).toBe('May 4, 1985')
+  })
+
+  it('leaves out a year nobody knows instead of printing the dashes', () => {
+    expect(formatVCardBirthday('--0504', 'en')).toBe('May 4')
+  })
+
+  it('reads the extended form other clients write', () => {
+    expect(formatVCardBirthday('1985-05-04', 'en')).toBe('May 4, 1985')
+  })
+
+  it('repeats a value that is not a date at all', () => {
+    // The builder allows free text in BDAY, and inventing a reading for it
+    // would be worse than showing what the card says.
+    expect(formatVCardBirthday('san juan', 'en')).toBe('san juan')
+  })
+
+  it('says nothing when there is no birthday', () => {
+    expect(formatVCardBirthday(undefined, 'en')).toBe('')
   })
 })
 

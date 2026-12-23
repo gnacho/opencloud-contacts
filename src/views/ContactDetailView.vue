@@ -188,7 +188,9 @@
                   </div>
                   <div v-if="contact.birthday" class="detail-row">
                     <span class="detail-row-label">{{ $gettext('Birthday') }}</span>
-                    <span class="detail-row-value">{{ contact.birthday }}</span>
+                    <span class="detail-row-value">{{
+                      formatVCardBirthday(contact.birthday, locale)
+                    }}</span>
                   </div>
                   <div v-if="contact.note" class="detail-row">
                     <span class="detail-row-label">{{ $gettext('Note') }}</span>
@@ -269,10 +271,11 @@ import { useCRM } from '../composables/useCRM'
 import { useRecentContacts } from '../composables/useRecentContacts'
 import PRMPanel from '../components/PRMPanel.vue'
 import { addressHasContent, formatAddress } from '../utils/contact-address'
+import { formatVCardBirthday } from '../utils/prm-format'
 import type { Contact } from '../types/contact'
 import { APP_ID } from '../config'
 
-const { $gettext } = useGettext()
+const { $gettext, current: locale } = useGettext()
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()

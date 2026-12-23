@@ -102,7 +102,9 @@
               <li v-if="c.organization">{{ $gettext('Organisation') }}: {{ c.organization }}</li>
               <li v-if="c.title">{{ $gettext('Title') }}: {{ c.title }}</li>
               <li v-if="c.nickname">{{ $gettext('Nickname') }}: {{ c.nickname }}</li>
-              <li v-if="c.birthday">{{ $gettext('Birthday') }}: {{ c.birthday }}</li>
+              <li v-if="c.birthday">
+                {{ $gettext('Birthday') }}: {{ formatVCardBirthday(c.birthday, locale) }}
+              </li>
               <li v-for="i in 4" :key="`custom${i}`">
                 <template v-if="[c.custom1, c.custom2, c.custom3, c.custom4][i - 1]">
                   {{ $gettext('Custom %{n}', { n: i }) }}:
@@ -169,13 +171,14 @@ import { useCardDAV } from '../composables/useCardDAV'
 import { contactToVCard } from '../utils/vcard-builder'
 import { mergeContacts } from '../utils/duplicates'
 import { cardDAVMessage } from '../utils/carddav-error'
+import { formatVCardBirthday } from '../utils/prm-format'
 import type { DuplicateGroup } from '../utils/duplicates'
 import type { Contact } from '../types/contact'
 
 const props = defineProps<{ groups: DuplicateGroup[] }>()
 const emit = defineEmits<{ close: []; merged: [] }>()
 
-const { $gettext } = useGettext()
+const { $gettext, current: locale } = useGettext()
 const { updateContact, deleteContactEntry, ContactConflictError } = useCardDAV()
 
 // The base contact changed on the server after it was loaded: merging would
