@@ -13,6 +13,16 @@
         class="oc-text-input prm-day"
         :aria-label="$gettext('First occurrence')"
       />
+      <!--
+        A one-off reminder needs a year, so the question is not asked for it:
+        the backend answers `a one-off reminder needs a year`. Hidden rather
+        than disabled, like the interval input above, and neutralised in
+        submit() too so switching frequency afterwards cannot send a null.
+      -->
+      <label v-if="form.frequency !== 'once'" class="prm-check">
+        <input v-model="form.unknownYear" type="checkbox" />
+        {{ $gettext('Year unknown') }}
+      </label>
       <select
         v-model="form.frequency"
         class="oc-text-input prm-freq"
@@ -117,7 +127,14 @@ const form = reactive({
   label: '',
   date: '',
   frequency: 'yearly' as Frequency,
-  recurEvery: 1
+  recurEvery: 1,
+  /**
+   * The date input needs a year to show anything, so one is always filled in.
+   * This is what says whether that year is real: without it, reminding
+   * someone of a birthday nobody knows the year of recorded the current year,
+   * and the list then showed it back as "May 4, 2026" (#237).
+   */
+  unknownYear: false
 })
 
 const canSubmit = computed(() => Boolean(form.label.trim() && parseCivilInput(form.date)))
@@ -134,6 +151,7 @@ watch(
     const year = prefill.year ?? new Date().getFullYear()
     editingId.value = null
     dateId.value = prefill.dateId
+    form.unknownYear = prefill.year === null
     form.label = prefill.label
     form.date = `${year}-${pad(prefill.month)}-${pad(prefill.day)}`
     form.frequency = 'yearly'
@@ -175,6 +193,7 @@ function scheduleLabel(reminder: PRMReminder): string {
 function startEdit(reminder: PRMReminder) {
   editingId.value = reminder.id
   dateId.value = reminder.date_id
+  form.unknownYear = reminder.year === null
   form.label = reminder.label
   form.frequency = reminder.frequency
   form.recurEvery = reminder.recur_every
@@ -190,6 +209,7 @@ function cancel() {
   form.date = ''
   form.frequency = 'yearly'
   form.recurEvery = 1
+  form.unknownYear = false
 }
 
 function submit() {
@@ -200,7 +220,7 @@ function submit() {
     label,
     frequency: form.frequency,
     recur_every: form.frequency === 'once' ? 1 : Math.max(1, form.recurEvery || 1),
-    year: parts.year,
+    year: form.frequency !== 'once' && form.unknownYear ? null : parts.year,
     month: parts.month,
     day: parts.day,
     date_id: dateId.value
@@ -236,6 +256,16 @@ async function remove(reminder: PRMReminder) {
 
 .prm-day {
   max-width: 11rem;
+}
+
+/* Same rule as the other forms that ask this question: styles are scoped, so
+   each one carries its own copy. */
+.prm-check {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--oc-role-on-surface-variant);
 }
 
 .prm-freq {
