@@ -70,6 +70,30 @@ beforeEach(() => {
 })
 
 describe('DuplicatesDialog', () => {
+  it('reads a birthday as a date in the preview of what will be merged', async () => {
+    // Same stored value and same defect as the contact sheet (#239).
+    const withBirthday: DuplicateGroup[] = [
+      {
+        key: 'ana',
+        contacts: [
+          { ...contact('a1', 'Ana Pérez'), birthday: '19850504' },
+          { ...contact('a2', 'Ana Pérez'), birthday: '--0504' }
+        ]
+      }
+    ]
+    const wrapper = mountWithGettext(DuplicatesDialog, { groups: withBirthday })
+    await wrapper.vm.$nextTick()
+
+    // The preview is where every scalar field of every source is listed, so
+    // nothing is discarded without the user having read it (#5).
+    await groupMerge(wrapper, 0).trigger('click')
+    await settle(wrapper)
+
+    expect(wrapper.text()).toContain('Birthday: May 4, 1985')
+    expect(wrapper.text()).toContain('Birthday: May 4')
+    expect(wrapper.text()).not.toContain('19850504')
+  })
+
   it('lists the groups it was given', () => {
     const wrapper = mountWithGettext(DuplicatesDialog, { groups: groups() })
 

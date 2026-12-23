@@ -172,6 +172,24 @@ export function civilFromVCardDate(
 }
 
 /**
+ * A vCard birthday as something a person reads.
+ *
+ * The stored value is the property's own, and `formatBirthday` in the builder
+ * normalises every birthday to `YYYYMMDD` on save, so the contact sheet was
+ * showing an eight digit block for any card this app had ever written, and
+ * `--0504` for a birthday whose year nobody knows (#239).
+ *
+ * A value that is not a date at all is shown exactly as stored: the builder
+ * allows free text there, and guessing a reading for it would be worse than
+ * repeating what the card says.
+ */
+export function formatVCardBirthday(value: string | undefined, locale: string): string {
+  if (!value) return ''
+  const civil = civilFromVCardDate(value)
+  return civil ? formatCivilDate(civil.year, civil.month, civil.day, locale) : value
+}
+
+/**
  * The date of a life event, which has a year and may have nothing else.
  *
  * The three shapes are rendered as three different sentences rather than one

@@ -301,6 +301,30 @@ describe('ContactDetailView - addresses', () => {
     expect(values).toContain('Piso 3 puerta B')
   })
 
+  it('reads the birthday as a date instead of as the stored value', async () => {
+    // YYYYMMDD is what this app writes on every save, so the sheet was showing
+    // an eight digit block for any card it had ever touched (#239).
+    store.setContacts([contact('a', { displayName: 'Ana', birthday: '19850504' })])
+    goTo('a')
+    const wrapper = mountWithGettext(ContactDetailView)
+    await nextTick()
+
+    const values = wrapper.findAll('.detail-row-value').map((n) => n.text())
+    expect(values).toContain('May 4, 1985')
+    expect(values).not.toContain('19850504')
+  })
+
+  it('leaves out a birthday year nobody knows', async () => {
+    store.setContacts([contact('a', { displayName: 'Ana', birthday: '--0504' })])
+    goTo('a')
+    const wrapper = mountWithGettext(ContactDetailView)
+    await nextTick()
+
+    const values = wrapper.findAll('.detail-row-value').map((n) => n.text())
+    expect(values).toContain('May 4')
+    expect(values).not.toContain('--0504')
+  })
+
   it('does not print a row for an address with nothing in it', async () => {
     store.setContacts([
       contact('a', {
