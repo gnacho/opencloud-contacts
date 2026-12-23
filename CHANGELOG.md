@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.23] - 2026-12-23
+
+### Fixed
+- A reminder can now keep a date whose year nobody knows. The date field has to
+  show some year, so one was always filled in and saving recorded it: asking to
+  be reminded of a birthday you only know the day of stored it as this year, and
+  reopening such a reminder and saving it untouched did the same. The year is
+  also the anchor of the recurrence, so a frozen one pinned an every-two-years
+  reminder to even years (#237)
+- A birthday imported from an iPhone or iCloud no longer shows the contact as
+  born in 1604. vCard has no way to write a date without a year, so Apple writes
+  that year and marks it as not real; the app read the year and deleted the
+  marker on save, passing the invented year on to every other client (#242)
+- The contact sheet shows the birthday as a date instead of as an eight digit
+  block. It printed the stored value, and the app itself stores every birthday
+  in that form, so `19850504` is what any card it had touched showed (#239)
+- The editor no longer presents an empty birthday field for a contact who has
+  one. A birthday with no year could not be shown, kept or created there, and
+  touching the blank field deleted it on save; there is now a "year unknown"
+  box, the same one the important dates already had (#244)
+- Opening a contact whose birthday is written as free text and saving no longer
+  rewrites it. Any eight character value was cut into thirds, so `san juan` came
+  back as `san -ju-an` from a save that never touched the field (#245)
+
 ## [0.18.22] - 2026-12-23
 
 ### Fixed
