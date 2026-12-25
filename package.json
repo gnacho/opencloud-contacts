@@ -18,16 +18,16 @@
   },
   "dependencies": {
     "@nuintun/qrcode": "^5.1.0",
-    "@opencloud-eu/extension-sdk": "^8.3.0",
-    "@opencloud-eu/web-client": "^8.3.0",
-    "@opencloud-eu/web-pkg": "^8.3.0",
+    "@opencloud-eu/extension-sdk": "^9.0.0",
+    "@opencloud-eu/web-client": "^9.0.0",
+    "@opencloud-eu/web-pkg": "^9.0.0",
     "vue": "^3.5.48",
     "vue-router": "^5.7.6"
   },
   "devDependencies": {
     "@opencloud-eu/eslint-config": "^9.0.0",
     "@opencloud-eu/prettier-config": "^9.0.0",
-    "@opencloud-eu/tsconfig": "^8.3.0",
+    "@opencloud-eu/tsconfig": "^9.0.0",
     "@vitest/coverage-v8": "^5.1.2",
     "@vue/test-utils": "^2.6.0",
     "eslint": "^10.17.0",
