@@ -1,0 +1,27 @@
+# Security pins, kept here rather than in `pnpm.overrides` in package.json.
+#
+# pnpm 11 no longer reads the `pnpm` field at all. It ignores it with a warning
+# and exits 0, so every pin below silently disappears from the lockfile and the
+# tree resolves back to the vulnerable versions. Measured on this repo (#259):
+#
+#     axios      1.22.0  -> 1.13.5     inside >=1.7.6 <1.21.0, CVE-2026-139876,
+#                                      GHSA-6746-99mh-37fc, high
+#     adm-zip    0.6.1   -> 0.5.18
+#     ws         8.23.4  -> 8.18.0
+#     minimatch  11.0.19 -> 10.2.6
+#     glob       14.0.9  -> 13.0.7
+#
+# Until now the pins were held by `packageManager: pnpm@10.28.1` alone, since
+# pnpm 10 still reads the old field. Both pnpm 10.15+ and pnpm 11 read this
+# block, so it survives whichever version runs.
+#
+# The first three stay scoped to @module-federation/dts-plugin on purpose: it is
+# the only dependency forcing the old versions, and web-client and web-pkg
+# resolve patched ones on their own. A blanket override would hide that.
+overrides:
+  '@module-federation/dts-plugin>axios': ^1.20.0
+  '@module-federation/dts-plugin>ws': ^8.21.0
+  '@module-federation/dts-plugin>adm-zip': ^0.6.1
+  happy-dom: ^21.0.4
+  minimatch: ^11.0.8
+  glob: ^14.0.6
