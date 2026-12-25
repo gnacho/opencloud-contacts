@@ -19,7 +19,7 @@
   "dependencies": {
     "@nuintun/qrcode": "^5.1.0",
     "@opencloud-eu/extension-sdk": "^8.3.0",
-    "@opencloud-eu/web-client": "^8.3.0",
+    "@opencloud-eu/web-client": "^9.0.0",
     "@opencloud-eu/web-pkg": "^8.3.0",
     "vue": "^3.5.48",
     "vue-router": "^5.7.6"
