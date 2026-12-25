@@ -20,8 +20,8 @@ importers:
         specifier: ^5.1.0
         version: 5.1.0
       '@opencloud-eu/extension-sdk':
-        specifier: ^8.3.0
-        version: 8.3.0(node-fetch@3.3.2)(rollup@4.64.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.8.3))(vitest@5.1.2)(vue-tsc@3.4.4(typescript@6.0.3))(vue@3.5.48(typescript@6.0.3))
+        specifier: ^9.0.0
+        version: 9.0.0(node-fetch@3.3.2)(rollup@4.64.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.8.3))(vitest@5.1.2)(vue-tsc@3.4.4(typescript@6.0.3))(vue@3.5.48(typescript@6.0.3))
       '@opencloud-eu/web-client':
         specifier: ^8.3.0
         version: 8.3.0
@@ -499,8 +499,8 @@ packages:
     peerDependencies:
       eslint: ^9.0.0 || ^10.0.0
 
-  '@opencloud-eu/extension-sdk@8.3.0':
-    resolution: {integrity: sha512-L9Y2DACiaqN+Faa/DFZynjbWgwE1BsrENi7/X7OmiIlolMdjXb9llKkN/3LVA5LPTWWODW/IBFfx546JQNABDQ==}
+  '@opencloud-eu/extension-sdk@9.0.0':
+    resolution: {integrity: sha512-zpi1RGrkImYKBoR4w3dFRHPdYjgyjc7DaziooAag8+RB8RuNr/iZpX/YsOEIHm1b6ZI3WxLAGK0Xju0E49LGeQ==}
     peerDependencies:
       vite: ^7.2.0 || ^8.0.0
       vitest: ^4.0.0 || ^5.0.0
@@ -1479,6 +1479,9 @@ packages:
   axios@1.22.0:
     resolution: {integrity: sha512-lVasoE0YvI6ep7jo1dAsukB7lV6VO7uqQZv03ylIc4g7Y2Vamnl0Fim+EBPgp24gUPgqbDXRAMvynAW4KK119g==}
 
+  axios@1.23.0:
+    resolution: {integrity: sha512-S/cGPf+AbgUwF3JU0/oGMEcYCKIcO7srHhHN+Y72g1cP/3pk/S0a7jF8plEXjc+d4QxmTshmK3m7tvSYnEYuCQ==}
+
   balanced-match@4.0.4:
     resolution: {integrity: sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==}
     engines: {node: 18 || 20 || >=22}
@@ -2241,6 +2244,9 @@ packages:
 
   magic-string@1.5.1:
     resolution: {integrity: sha512-moag5MKy0yEu7j9XCuhob2sKCCnflNEAS3hIDi1Pra8zmU+V+A2rLXYzIvibdYWyAXW6ZPhYBMcgGsweR+uEWA==}
+
+  magic-string@1.5.2:
+    resolution: {integrity: sha512-2qRBu+k3e4ZLm5+37y3SCuyZTKnb0wu+yl31AHzCOS18Ys4KU4KRhcVb07LEGwiU7biGuHR1Bc6bWlovOUByaA==}
 
   magicast@0.5.5:
     resolution: {integrity: sha512-UicdXN8zQ3JHlxVq+28afMXPr1z7WNY6+7EJnzTdQWkTAlMLF5fNCCKxJHBQwGaNGR11581EiQmQzx73+MvszA==}
@@ -3349,7 +3355,7 @@ snapshots:
       '@module-federation/third-party-dts-extractor': 2.3.1
       adm-zip: 0.6.1
       ansi-colors: 4.1.3
-      axios: 1.22.0
+      axios: 1.23.0
       fs-extra: 9.1.0
       isomorphic-ws: 5.0.0(ws@8.23.4)
       node-schedule: 2.1.1
@@ -3481,7 +3487,7 @@ snapshots:
       - tsrs
       - vue-eslint-parser
 
-  '@opencloud-eu/extension-sdk@8.3.0(node-fetch@3.3.2)(rollup@4.64.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.8.3))(vitest@5.1.2)(vue-tsc@3.4.4(typescript@6.0.3))(vue@3.5.48(typescript@6.0.3))':
+  '@opencloud-eu/extension-sdk@9.0.0(node-fetch@3.3.2)(rollup@4.64.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.8.3))(vitest@5.1.2)(vue-tsc@3.4.4(typescript@6.0.3))(vue@3.5.48(typescript@6.0.3))':
     dependencies:
       '@module-federation/vite': 1.14.2(node-fetch@3.3.2)(rollup@4.64.0)(typescript@6.0.3)(vite@8.4.5(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.8.3))(vue-tsc@3.4.4(typescript@6.0.3))
       '@tailwindcss/vite': 4.3.5(vite@8.4.5(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.8.3))
@@ -3758,7 +3764,7 @@ snapshots:
       enhanced-resolve: 5.27.3
       jiti: 2.7.0
       lightningcss: 1.33.0
-      magic-string: 1.5.1
+      magic-string: 1.5.2
       source-map-js: 1.3.0
       tailwindcss: 4.3.5
 
@@ -4519,6 +4525,15 @@ snapshots:
       - debug
       - supports-color
 
+  axios@1.23.0:
+    dependencies:
+      follow-redirects: 1.16.3
+      form-data: 4.0.7
+      https-proxy-agent: 5.0.1
+    transitivePeerDependencies:
+      - debug
+      - supports-color
+
   balanced-match@4.0.4: {}
 
   base-64@1.0.0: {}
@@ -5256,6 +5271,10 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   magic-string@1.5.1:
+    dependencies:
+      '@jridgewell/sourcemap-codec': 1.6.0
+
+  magic-string@1.5.2:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
