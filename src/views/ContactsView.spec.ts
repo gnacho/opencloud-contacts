@@ -105,7 +105,9 @@ beforeEach(() => {
   loadContacts.mockClear()
 })
 
-describe('ContactsView footer', () => {
+// This mounts the whole view, which is the third most expensive test in the suite
+// (554 ms inside a full run) and the third that timed out under contention (#263).
+describe('ContactsView footer', { timeout: 30_000 }, () => {
   it('reports the version and credits nobody', async () => {
     // Issue #137: this used to read "© 2026 linux-nerds.org · Contacts vX",
     // crediting the site this fork started from on every screen of an

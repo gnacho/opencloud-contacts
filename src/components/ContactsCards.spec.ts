@@ -152,7 +152,13 @@ describe('ContactsCards - selection', () => {
   })
 })
 
-describe('ContactsCards - a book too long to render', () => {
+// The timeout is stated here, where the work is, not globally (#263). These cases
+// render a whole book on purpose, and they are the two slowest tests in the suite by
+// a factor of three: measured inside a full run, 1595 ms against a 5000 ms default.
+// Under contention that figure was measured at 11311 ms, which is the failure this
+// avoids. The other 1390 tests keep the short default so a genuine hang still fails
+// fast.
+describe('ContactsCards - a book too long to render', { timeout: 30_000 }, () => {
   /**
    * jsdom gives every element an `offsetTop` of zero, so the grid cannot tell
    * where one row of cards ends and the next begins and falls back to one card

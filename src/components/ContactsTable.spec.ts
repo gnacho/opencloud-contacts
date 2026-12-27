@@ -235,7 +235,10 @@ describe('ContactsTable - selection', () => {
   })
 })
 
-describe('ContactsTable - a book too long to render', () => {
+// Same reasoning as ContactsCards (#263): rendering a whole book is the point of
+// these cases, 1818 ms inside a full run against a 5000 ms default, and the timeout
+// belongs here rather than in the config.
+describe('ContactsTable - a book too long to render', { timeout: 30_000 }, () => {
   /**
    * jsdom never lays anything out, so a row is 0px tall and the component falls
    * back to its assumed height. That makes the window deterministic, which is
