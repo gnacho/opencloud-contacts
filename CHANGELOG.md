@@ -4,13 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [0.18.24] - 2026-12-27
 
-### Security
+### Build
 
 - The six dependency pins are declared where pnpm 11 still reads them. pnpm 11 no
   longer reads the `pnpm` field in `package.json`: it ignores it with a warning
   and exits 0, so every pin disappeared from the lockfile and five packages
-  resolved back to vulnerable versions, axios among them. They now live in
-  `pnpm-workspace.yaml`, which pnpm 10 and 11 both read.
+  resolved back to the versions they were pinned away from, axios among them.
+  They now live in `pnpm-workspace.yaml`, which pnpm 10 and 11 both read.
+  Nothing here reaches a browser: the three scoped pins hang off
+  `@module-federation/dts-plugin`, which generates type declarations at build
+  time, `happy-dom` only runs tests, and no chunk of the published bundle
+  mentions axios at all. It keeps the build tree clean, not the product.
 
 ### Changed
 
