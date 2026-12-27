@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.24] - 2026-12-27
+
+### Security
+
+- The six dependency pins are declared where pnpm 11 still reads them. pnpm 11 no
+  longer reads the `pnpm` field in `package.json`: it ignores it with a warning
+  and exits 0, so every pin disappeared from the lockfile and five packages
+  resolved back to vulnerable versions, axios among them. They now live in
+  `pnpm-workspace.yaml`, which pnpm 10 and 11 both read.
+
+### Changed
+
+- The `@opencloud-eu` packages are on 9.0.0, taken as one upgrade rather than
+  four, since `web-pkg` re-exports from `web-client` and the SDK expects both.
+- vite 8.4.5 and vue-tsc 3.4.4.
+- CI builds on Node 24, which is supported until 2028. Node 22 reaches end of
+  life in April 2027.
+- Dependabot watches this repository and groups coupled families, so a major
+  that spans several packages arrives as one pull request instead of four.
+
 ## [0.18.23] - 2026-12-23
 
 ### Fixed
