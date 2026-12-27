@@ -252,6 +252,46 @@ function unknownParams(params: Record<string, string>): string[] | undefined {
 }
 
 /**
+ * EMAIL, TEL and ADR are lists of objects, so each one can carry its own
+ * `extraParams`. The properties this app stores as a single field had nowhere
+ * to put them and lost them on save: `NOTE;LANGUAGE=es` came back as a bare
+ * `NOTE:` (#240), which is the same silent loss `TEL;X-SKYPE:` used to suffer.
+ *
+ * They go under the property name, which is unambiguous because the parser
+ * keeps a single value per card for each of these.
+ *
+ * The filter is wider than `unknownParams`, deliberately. That one drops TYPE
+ * and PREF because EMAIL, TEL and ADR read them into `type` and `pref`; on a
+ * NICKNAME or a NOTE nothing reads them, so dropping them would lose them.
+ * What is still dropped describes how the value was written on the wire, and
+ * the builder writes decoded values.
+ */
+function keepParams(
+  contact: Contact,
+  prop: string,
+  params: Record<string, string>,
+  alsoDrop?: ReadonlySet<string>
+): void {
+  const kept = Object.entries(params)
+    .filter(
+      ([k]) =>
+        !VALUE_ENCODING_KEYS.has(k.toUpperCase()) && !alsoDrop?.has(k.toUpperCase())
+    )
+    .map(([k, v]) => (v === '' ? k : `${k}=${v}`))
+  const extra = kept.length ? kept : undefined
+  if (!extra) return
+  if (!contact.propParams) contact.propParams = {}
+  contact.propParams[prop] = extra
+}
+
+/**
+ * Not written back, on purpose: the parser reads this marker and drops the
+ * placeholder year with it, so the value leaves here as `--0504` (#243).
+ * Re-emitting the parameter would claim a 1604 that is no longer in the value.
+ */
+const BDAY_HANDLED_PARAMS: ReadonlySet<string> = new Set(['X-APPLE-OMIT-YEAR'])
+
+/**
  * Decodes quoted-printable encoding.
  */
 function decodeQuotedPrintable(input: string): string {
@@ -314,6 +354,7 @@ export function parseVCard(raw: string, uid: string): Contact {
     switch (name) {
       case 'FN':
         contact.displayName = unescapeVCard(decoded).trim()
+        keepParams(contact, 'FN', params)
         break
 
       case 'N': {
@@ -324,6 +365,7 @@ export function parseVCard(raw: string, uid: string): Contact {
         contact.middleName = parts[2] || undefined
         contact.prefix = parts[3] || undefined
         contact.suffix = parts[4] || undefined
+        keepParams(contact, 'N', params)
         break
       }
 
@@ -344,23 +386,28 @@ export function parseVCard(raw: string, uid: string): Contact {
         // are a level left blank and have to survive.
         while (units.length && !units[units.length - 1]) units.pop()
         if (units.length) contact.orgUnits = units
+        keepParams(contact, 'ORG', params)
         break
       }
 
       case 'TITLE':
         contact.title = unescapeVCard(decoded).trim() || undefined
+        keepParams(contact, 'TITLE', params)
         break
 
       case 'NOTE':
         contact.note = unescapeVCard(decoded).trim() || undefined
+        keepParams(contact, 'NOTE', params)
         break
 
       case 'NICKNAME':
         contact.nickname = unescapeVCard(decoded).trim() || undefined
+        keepParams(contact, 'NICKNAME', params)
         break
 
       case 'BDAY':
         contact.birthday = birthdayValue(unescapeVCard(decoded).trim(), params) || undefined
+        keepParams(contact, 'BDAY', params, BDAY_HANDLED_PARAMS)
         break
 
       case 'CATEGORIES': {
@@ -368,6 +415,7 @@ export function parseVCard(raw: string, uid: string): Contact {
           .map((c) => unescapeVCard(c).trim())
           .filter(Boolean)
         if (cats.length) contact.categories = cats
+        keepParams(contact, 'CATEGORIES', params)
         break
       }
 
