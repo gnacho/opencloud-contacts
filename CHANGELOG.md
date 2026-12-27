@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.25] - 2026-12-27
+
+### Fixed
+
+- Parameters on the properties the app stores as a single field are no longer
+  dropped when a contact is saved. A card arriving as `NOTE;LANGUAGE=es:Una nota`
+  went back to the server as a bare `NOTE:`, and the same happened to `FN`, `N`,
+  `ORG`, `TITLE`, `NICKNAME` and `CATEGORIES`. `EMAIL`, `TEL` and `ADR` were never
+  affected: they are lists of objects and each entry carries its own parameters.
+  Nor were the properties this app does not model, which are written back
+  verbatim. The loss landed on exactly the properties it understands (#240).
+  `URL` is still affected and tracked separately (#268): it is repeatable and
+  modelled as a plain string, so it needs a model change rather than a map.
+
+### Changed
+
+- The test suite no longer fails on a loaded machine. The three heaviest specs
+  state the timeout their work needs instead of relying on the 5 s default (#263).
+
 ## [0.18.24] - 2026-12-27
 
 ### Build
