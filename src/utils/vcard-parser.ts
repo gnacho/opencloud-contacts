@@ -273,10 +273,7 @@ function keepParams(
   alsoDrop?: ReadonlySet<string>
 ): void {
   const kept = Object.entries(params)
-    .filter(
-      ([k]) =>
-        !VALUE_ENCODING_KEYS.has(k.toUpperCase()) && !alsoDrop?.has(k.toUpperCase())
-    )
+    .filter(([k]) => !VALUE_ENCODING_KEYS.has(k.toUpperCase()) && !alsoDrop?.has(k.toUpperCase()))
     .map(([k, v]) => (v === '' ? k : `${k}=${v}`))
   const extra = kept.length ? kept : undefined
   if (!extra) return
