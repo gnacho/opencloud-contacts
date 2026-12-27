@@ -30,7 +30,8 @@ function model(c: Contact) {
     custom3: c.custom3,
     custom4: c.custom4,
     photoUrl: c.photoUrl,
-    unrecognized: c.unrecognized
+    unrecognized: c.unrecognized,
+    propParams: c.propParams
   }
 }
 
@@ -661,5 +662,83 @@ describe('group cards round-trip', () => {
     expect(parseVCard(written, 'fallback').members).toEqual([
       'urn:uuid:22222222-2222-2222-2222-222222222222'
     ])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Issue #240: EMAIL, TEL and ADR are lists of objects, so each one hangs its own
+// `extraParams` and survives a save. The properties stored as a single field had
+// nowhere to put theirs and lost them: a card written by Apple or Google came
+// back with its parameters stripped, which is the same silent loss `TEL;X-SKYPE:`
+// used to suffer.
+// ---------------------------------------------------------------------------
+
+describe('parameters on the properties stored as a single field (#240)', () => {
+  const one = (line: string) =>
+    card('BEGIN:VCARD', 'VERSION:3.0', 'UID:p', 'FN:Ana', 'N:Probe;Ana;;;', line, 'END:VCARD')
+
+  const emitted = (line: string, prop: string) =>
+    contactToVCard(parseVCard(one(line), 'fallback'))
+      .split(/\r?\n/)
+      .filter((l) => l.toUpperCase().startsWith(prop))
+      .join(' | ')
+
+  it.each([
+    ['NOTE;LANGUAGE=es:Una nota', 'NOTE'],
+    ['TITLE;X-ROLE=main:Jefa', 'TITLE'],
+    ['ORG;X-DEPT=rrhh:Empresa;RRHH', 'ORG'],
+    ['NICKNAME;X-SRC=import:Anita', 'NICKNAME'],
+    ['CATEGORIES;X-SRC=import:amigos,trabajo', 'CATEGORIES'],
+    ['FN;X-F=1:Ana', 'FN'],
+    ['N;X-N=1:Probe;Ana;;;', 'N']
+  ])('writes %s back as it came', (line, prop) => {
+    expect(emitted(line, prop)).toBe(line)
+  })
+
+  it('keeps TYPE, which nothing reads on these properties', () => {
+    // unknownParams() drops TYPE because EMAIL, TEL and ADR read it into `type`.
+    // A NICKNAME has no type in this model, so dropping it would lose it.
+    expect(emitted('NICKNAME;TYPE=work:Anita', 'NICKNAME')).toBe('NICKNAME;TYPE=work:Anita')
+  })
+
+  it('keeps more than one parameter, in the order they arrived', () => {
+    expect(emitted('NOTE;X-A=1;X-B=2:Dos', 'NOTE')).toBe('NOTE;X-A=1;X-B=2:Dos')
+  })
+
+  it('does not re-emit how the value was encoded on the wire', () => {
+    // The builder writes decoded values, so CHARSET and ENCODING would describe
+    // an encoding that is no longer there.
+    expect(emitted('NOTE;CHARSET=UTF-8:Una nota', 'NOTE')).toBe('NOTE:Una nota')
+  })
+
+  it('leaves a property with no parameters exactly as it was', () => {
+    expect(emitted('NOTE:Una nota', 'NOTE')).toBe('NOTE:Una nota')
+    expect(parseVCard(one('NOTE:Una nota'), 'fallback').propParams).toBeUndefined()
+  })
+
+  it('keeps an ordinary birthday parameter', () => {
+    // The value itself normalises to the 3.0 form, which is not this change.
+    expect(emitted('BDAY;X-FOO=1:1985-05-04', 'BDAY')).toBe('BDAY;X-FOO=1:19850504')
+  })
+
+  it("does not write back Apple's omitted-year marker, which the parser consumed", () => {
+    // #243 reads the marker and drops the placeholder year with it, so the value
+    // leaves as --0504. Re-emitting the parameter would claim a 1604 that is no
+    // longer in the value, and other clients would show the year again.
+    const out = contactToVCard(parseVCard(one('BDAY;X-APPLE-OMIT-YEAR=1604:1604-05-04'), 'f'))
+    expect(out).toContain('BDAY:--0504')
+    expect(out).not.toContain('1604')
+  })
+
+  it('survives a second round trip, which is what a save after a save is', () => {
+    const once = contactToVCard(parseVCard(one('NOTE;LANGUAGE=es:Una nota'), 'fallback'))
+    const twice = contactToVCard(parseVCard(once, 'fallback'))
+    expect(twice).toContain('NOTE;LANGUAGE=es:Una nota')
+    expect(twice).toBe(once)
+  })
+
+  it('does not invent the key when nothing on the card carries parameters', () => {
+    const contact = parseVCard(one('TITLE:Jefa'), 'fallback')
+    expect(contact.propParams).toBeUndefined()
   })
 })

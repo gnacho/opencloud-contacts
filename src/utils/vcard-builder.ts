@@ -120,10 +120,14 @@ export function contactToVCard(contact: Contact): string {
   const out: string[] = ['BEGIN:VCARD', 'VERSION:3.0', `UID:${esc(contact.uid)}`]
   const push = (line: string) => out.push(foldLine(line))
 
-  push(`FN:${esc(contact.displayName)}`)
+  // Parameters on the single-field properties, kept verbatim rather than
+  // dropped on save (#240). Same job extraParamsFragment does for the lists.
+  const propParam = (prop: string) => extraParamsFragment(contact.propParams?.[prop])
+
+  push(`FN${propParam('FN')}:${esc(contact.displayName)}`)
 
   push(
-    `N:${esc(contact.lastName ?? '')};${esc(contact.firstName ?? '')};${esc(contact.middleName ?? '')};${esc(contact.prefix ?? '')};${esc(contact.suffix ?? '')}`
+    `N${propParam('N')}:${esc(contact.lastName ?? '')};${esc(contact.firstName ?? '')};${esc(contact.middleName ?? '')};${esc(contact.prefix ?? '')};${esc(contact.suffix ?? '')}`
   )
 
   for (const email of contact.emails) {
@@ -145,10 +149,10 @@ export function contactToVCard(contact: Contact): string {
     const parts = [esc(contact.organization ?? '')]
     if (contact.department || contact.orgUnits?.length) parts.push(esc(contact.department ?? ''))
     for (const unit of contact.orgUnits ?? []) parts.push(esc(unit))
-    push(`ORG:${parts.join(';')}`)
+    push(`ORG${propParam('ORG')}:${parts.join(';')}`)
   }
-  if (contact.title) push(`TITLE:${esc(contact.title)}`)
-  if (contact.nickname) push(`NICKNAME:${esc(contact.nickname)}`)
+  if (contact.title) push(`TITLE${propParam('TITLE')}:${esc(contact.title)}`)
+  if (contact.nickname) push(`NICKNAME${propParam('NICKNAME')}:${esc(contact.nickname)}`)
 
   for (const addr of contact.addresses) {
     push(
@@ -157,7 +161,7 @@ export function contactToVCard(contact: Contact): string {
   }
 
   if (contact.birthday) {
-    push(`BDAY:${formatBirthday(contact.birthday)}`)
+    push(`BDAY${propParam('BDAY')}:${formatBirthday(contact.birthday)}`)
   }
 
   for (const url of contact.websites ?? []) {
@@ -165,7 +169,7 @@ export function contactToVCard(contact: Contact): string {
   }
 
   if (contact.categories?.length) {
-    push(`CATEGORIES:${contact.categories.map(esc).join(',')}`)
+    push(`CATEGORIES${propParam('CATEGORIES')}:${contact.categories.map(esc).join(',')}`)
   }
 
   // KIND is a vCard 4.0 property (RFC 6350 §6.1.4); this builder emits 3.0
@@ -207,7 +211,7 @@ export function contactToVCard(contact: Contact): string {
   // lines are refolded), so saving cannot erase them from the server.
   for (const line of contact.unrecognized ?? []) push(line)
 
-  if (contact.note) push(`NOTE:${esc(contact.note)}`)
+  if (contact.note) push(`NOTE${propParam('NOTE')}:${esc(contact.note)}`)
 
   out.push('END:VCARD')
   return out.join('\r\n')

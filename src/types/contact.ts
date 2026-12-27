@@ -42,6 +42,14 @@ export interface AddressBook {
 }
 
 export interface Contact {
+  /**
+   * Parameters this app does not model, for properties it stores as a single
+   * field: `{ NOTE: ['LANGUAGE=es'], TITLE: ['X-ROLE=main'] }`. The same job
+   * `extraParams` does for EMAIL, TEL and ADR, which are lists and can hang
+   * their own (#240). Keyed by property name, which is unambiguous because the
+   * parser keeps one value per card for each of these.
+   */
+  propParams?: Record<string, string[]>
   /** Unique identifier – the vCard UID or the href path from CardDAV */
   uid: string
   /** Full CardDAV URL – used for PUT/DELETE */
