@@ -341,3 +341,47 @@ describe('ContactDetailView - addresses', () => {
     expect(wrapper.findAll('.detail-row-value').map((n) => n.text())).toContain('Calle Mayor 1')
   })
 })
+
+describe('ContactDetailView - websites', () => {
+  it('shows a website with a link when it is http or https', async () => {
+    store.setContacts([
+      contact('a', {
+        displayName: 'Ana',
+        websites: [{ value: 'https://ana.example', type: 'WORK' }]
+      })
+    ])
+    goTo('a')
+    const wrapper = mountWithGettext(ContactDetailView)
+    await nextTick()
+
+    const link = wrapper.find('.detail-row--link[href="https://ana.example/"]')
+    expect(link.exists()).toBe(true)
+    expect(link.text()).toContain('https://ana.example')
+    expect(link.text()).toContain('Website (work)')
+  })
+
+  it('prints a URL that is not http or https without making it clickable', async () => {
+    store.setContacts([
+      contact('a', { displayName: 'Ana', websites: [{ value: 'javascript:alert(1)' }] })
+    ])
+    goTo('a')
+    const wrapper = mountWithGettext(ContactDetailView)
+    await nextTick()
+
+    expect(wrapper.find('a[href^="javascript"]').exists()).toBe(false)
+    expect(wrapper.findAll('.detail-row-value').map((n) => n.text())).toContain(
+      'javascript:alert(1)'
+    )
+  })
+
+  it('does not call a contact with only a website empty', async () => {
+    store.setContacts([
+      contact('a', { displayName: 'Ana', websites: [{ value: 'https://ana.example' }] })
+    ])
+    goTo('a')
+    const wrapper = mountWithGettext(ContactDetailView)
+    await nextTick()
+
+    expect(wrapper.find('.detail-empty').exists()).toBe(false)
+  })
+})

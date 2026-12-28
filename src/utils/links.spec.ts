@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mailtoHref, telHref } from './links'
+import { mailtoHref, telHref, webHref } from './links'
 
 describe('mailtoHref', () => {
   it('keeps a normal address readable', () => {
@@ -121,5 +121,30 @@ describe('telHref - a number that cannot', () => {
   it('refuses an attempt to smuggle a scheme in', () => {
     expect(telHref('javascript:alert(1)')).toBeNull()
     expect(telHref('tel:+34600123456')).toBeNull()
+  })
+})
+
+describe('webHref', () => {
+  it('links an http or https address', () => {
+    expect(webHref('https://ana.example')).toBe('https://ana.example/')
+    expect(webHref('http://ana.example/path')).toBe('http://ana.example/path')
+  })
+
+  it('tolerates the whitespace a stored value arrives with', () => {
+    expect(webHref('  https://ana.example  ')).toBe('https://ana.example/')
+  })
+
+  it('refuses any scheme that is not http or https', () => {
+    expect(webHref('javascript:alert(1)')).toBeNull()
+    expect(webHref('data:text/html,<script>alert(1)</script>')).toBeNull()
+    expect(webHref('ftp://ana.example')).toBeNull()
+    expect(webHref('mailto:ana@example.com')).toBeNull()
+  })
+
+  it('refuses what is not a URL at all', () => {
+    expect(webHref('')).toBeNull()
+    expect(webHref('   ')).toBeNull()
+    expect(webHref('ana.example')).toBeNull()
+    expect(webHref('https://')).toBeNull()
   })
 })

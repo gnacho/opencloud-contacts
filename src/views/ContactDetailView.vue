@@ -186,6 +186,23 @@
                     <span class="detail-row-label">{{ addr.type || $gettext('Address') }}</span>
                     <span class="detail-row-value">{{ formatAddress(addr) }}</span>
                   </div>
+                  <!-- #272: a website is edited, imported and exported, and the
+                       sheet was the only place that did not know it exists. Only
+                       http(s) becomes a link: `URL:javascript:...` on a card from
+                       another client is printed, not turned into an anchor. -->
+                  <component
+                    :is="webHref(site.value) ? 'a' : 'div'"
+                    v-for="(site, i) in contact.websites ?? []"
+                    :key="`w${i}`"
+                    :href="webHref(site.value) ?? undefined"
+                    :target="webHref(site.value) ? '_blank' : undefined"
+                    :rel="webHref(site.value) ? 'noopener noreferrer' : undefined"
+                    class="detail-row"
+                    :class="{ 'detail-row--link': webHref(site.value) }"
+                  >
+                    <span class="detail-row-label">{{ websiteLabel(site.type) }}</span>
+                    <span class="detail-row-value">{{ site.value }}</span>
+                  </component>
                   <div v-if="contact.birthday" class="detail-row">
                     <span class="detail-row-label">{{ $gettext('Birthday') }}</span>
                     <span class="detail-row-value">{{
@@ -260,7 +277,7 @@ import { useGettext } from 'vue3-gettext'
 import { useContactStore } from '../composables/useContactStore'
 import { useCardDAV } from '../composables/useCardDAV'
 import { contactToVCard } from '../utils/vcard-builder'
-import { mailtoHref, telHref } from '../utils/links'
+import { mailtoHref, telHref, webHref } from '../utils/links'
 import { cardDAVMessage } from '../utils/carddav-error'
 import { downloadText, safeFileName } from '../utils/download'
 import UpdateBanner from '../components/UpdateBanner.vue'
@@ -372,7 +389,14 @@ const headline = computed(() =>
 const hasDetails = computed(() => {
   const c = contact.value
   if (!c) return false
-  return !!(c.emails.length || c.phones.length || c.addresses.length || c.birthday || c.note)
+  return !!(
+    c.emails.length ||
+    c.phones.length ||
+    c.addresses.length ||
+    c.websites?.length ||
+    c.birthday ||
+    c.note
+  )
 })
 
 // A KIND:group card is a container of members, not a person: it gets its own
@@ -496,6 +520,14 @@ function phoneLabel(type?: string): string {
   if (t.includes('FAX')) return $gettext('Fax')
   if (t.includes('PAGER')) return $gettext('Pager')
   return $gettext('Phone')
+}
+
+function websiteLabel(type?: string): string {
+  if (!type) return $gettext('Website')
+  const t = type.toUpperCase()
+  if (t.includes('WORK')) return $gettext('Website (work)')
+  if (t.includes('HOME')) return $gettext('Website (home)')
+  return $gettext('Website')
 }
 
 function emailLabel(type?: string): string {
