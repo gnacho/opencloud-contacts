@@ -201,13 +201,18 @@
             />
           </div>
           <div
-            v-for="(url, i) in form.websites"
+            v-for="(site, i) in form.websites"
             :key="i"
             class="edit-row edit-row-dynamic"
             style="margin-top: 0.5rem"
           >
+            <select v-model="site.type" class="oc-select edit-type-select">
+              <option value="">{{ $gettext('Website') }}</option>
+              <option value="HOME">{{ $gettext('Home') }}</option>
+              <option value="WORK">{{ $gettext('Work') }}</option>
+            </select>
             <input
-              v-model="form.websites[i]"
+              v-model="site.value"
               type="url"
               class="oc-text-input edit-grow"
               :placeholder="$gettext('https://…')"
@@ -220,7 +225,7 @@
             appearance="outline"
             size="small"
             style="margin-top: 0.5rem"
-            @click="form.websites.push('')"
+            @click="form.websites.push({ value: '', type: '' })"
           >
             <oc-icon name="add" size="small" />
             {{ $gettext('Add website') }}
@@ -245,7 +250,7 @@ import { useContactStore } from '../composables/useContactStore'
 import { contactToVCard } from '../utils/vcard-builder'
 import { newUid } from '../utils/uid'
 import { cardDAVMessage } from '../utils/carddav-error'
-import type { Contact } from '../types/contact'
+import type { Contact, ContactWebsite } from '../types/contact'
 import AvatarUpload from './AvatarUpload.vue'
 
 const emit = defineEmits<{ (e: 'close'): void; (e: 'created', contact: Contact): void }>()
@@ -272,7 +277,7 @@ const form = reactive({
   emails: [] as { value: string; type: string }[],
   phones: [] as { value: string; type: string }[],
   birthday: '',
-  websites: [] as string[],
+  websites: [] as ContactWebsite[],
   // No default group: a group name is data, not interface, so a translated
   // default writes a different group per language and switching the language
   // starts a second one alongside the first. CardDAV requires no group and the
@@ -318,7 +323,9 @@ async function save() {
     phones: form.phones.filter((p) => p.value.trim()),
     addresses: [],
     birthday: form.birthday || undefined,
-    websites: form.websites.map((u) => u.trim()).filter(Boolean) || undefined,
+    websites: form.websites
+      .map((w) => ({ ...w, value: w.value.trim(), type: w.type?.trim() || undefined }))
+      .filter((w) => w.value),
     categories: form.categories.map((c) => c.trim()).filter(Boolean) || undefined,
     note: form.note.trim() || undefined,
     photoUrl: form.photoUrl || undefined,

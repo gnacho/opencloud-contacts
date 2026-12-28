@@ -261,13 +261,22 @@
             </label>
           </div>
           <div
-            v-for="(url, i) in form.websites"
+            v-for="(site, i) in form.websites"
             :key="i"
             class="edit-row edit-row-dynamic"
             style="margin-top: 0.5rem"
           >
+            <select v-model="site.type" class="oc-select edit-type-select">
+              <option value="">{{ $gettext('Website') }}</option>
+              <option value="HOME">{{ $gettext('Home') }}</option>
+              <option value="WORK">{{ $gettext('Work') }}</option>
+              <!-- A type this app does not offer stays selectable, so opening the editor does not silently relabel it (#268). -->
+              <option v-if="site.type && !['HOME', 'WORK'].includes(site.type)" :value="site.type">
+                {{ site.type }}
+              </option>
+            </select>
             <input
-              v-model="form.websites[i]"
+              v-model="site.value"
               type="url"
               class="oc-text-input edit-grow"
               :placeholder="$gettext('https://…')"
@@ -280,7 +289,7 @@
             appearance="outline"
             size="small"
             style="margin-top: 0.5rem"
-            @click="form.websites.push('')"
+            @click="form.websites.push({ value: '', type: '' })"
           >
             <oc-icon name="add" size="small" />
             {{ $gettext('Add website') }}
@@ -308,7 +317,13 @@ import { useContactStore } from '../composables/useContactStore'
 import { contactToVCard, withoutPhotos } from '../utils/vcard-builder'
 import { cardDAVMessage } from '../utils/carddav-error'
 import { addressHasContent } from '../utils/contact-address'
-import type { Contact, ContactEmail, ContactPhone, ContactAddress } from '../types/contact'
+import type {
+  Contact,
+  ContactAddress,
+  ContactEmail,
+  ContactPhone,
+  ContactWebsite
+} from '../types/contact'
 import AvatarUpload from './AvatarUpload.vue'
 
 const props = defineProps<{ contact: Contact }>()
@@ -366,7 +381,7 @@ const form = reactive({
   addresses: props.contact.addresses.map((a) => ({ ...a })) as ContactAddress[],
   birthday: toDateInput(props.contact.birthday),
   unknownYear: props.contact.birthday?.startsWith('--') ?? false,
-  websites: (props.contact.websites ?? []).map((u) => u),
+  websites: (props.contact.websites ?? []).map((w) => ({ ...w })) as ContactWebsite[],
   categories: (props.contact.categories ?? []).map((c) => c),
   note: props.contact.note ?? '',
   photoUrl: props.contact.photoUrl ?? ''
@@ -416,7 +431,9 @@ async function save() {
     // all, so dropping them here deleted data the user never saw (#218).
     addresses: form.addresses.filter(addressHasContent),
     birthday: birthdayOut(form.birthday, form.unknownYear),
-    websites: form.websites.map((u) => u.trim()).filter(Boolean) || undefined,
+    websites: form.websites
+      .map((w) => ({ ...w, value: w.value.trim(), type: w.type?.trim() || undefined }))
+      .filter((w) => w.value),
     categories: form.categories.map((c) => c.trim()).filter(Boolean) || undefined,
     note: form.note.trim() || undefined,
     photoUrl: form.photoUrl || undefined

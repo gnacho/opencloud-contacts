@@ -66,7 +66,7 @@ describe('parseVCard', () => {
         type: 'HOME'
       }
     ])
-    expect(contact.websites).toEqual(['https://example.com'])
+    expect(contact.websites).toEqual([{ value: 'https://example.com' }])
     expect(contact.birthday).toBe('19900403')
   })
 
@@ -221,7 +221,7 @@ describe('parseVCard - grouped properties', () => {
 
     expect(contact.emails.map((e) => e.value)).toEqual(['jane@example.com'])
     expect(contact.phones.map((p) => p.value)).toEqual(['+34 600 111 222', '+34 900 000 000'])
-    expect(contact.websites).toEqual(['https://example.com'])
+    expect(contact.websites).toEqual([{ value: 'https://example.com' }])
     expect(contact.addresses).toHaveLength(1)
     expect(contact.addresses[0].street).toBe('Main St 1')
     expect(contact.note).toBe('Met at the conference')

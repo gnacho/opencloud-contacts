@@ -53,7 +53,7 @@ describe('contactToVCard', () => {
         addresses: [
           { street: 'Main St 1', city: 'Berlin', postalCode: '10115', country: 'DE', type: 'HOME' }
         ],
-        websites: ['https://example.com'],
+        websites: [{ value: 'https://example.com' }],
         birthday: '1990-04-03'
       })
     )
@@ -145,7 +145,7 @@ describe('contactToVCard + parseVCard roundtrip', () => {
           type: 'HOME'
         }
       ],
-      websites: ['https://example.com'],
+      websites: [{ value: 'https://example.com' }],
       birthday: '1990-04-03',
       categories: ['Alle', 'Friends'],
       custom1: 'alpha',

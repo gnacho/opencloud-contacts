@@ -679,6 +679,7 @@
     "today": "hoy",
     "tomorrow": "mañana",
     "… and %{n} more": "… y %{n} más",
-    "Nothing was imported. %{err} errors": "No se importó nada. %{err} errores"
+    "Nothing was imported. %{err} errors": "No se importó nada. %{err} errores",
+    "Website": "Sitio web"
   }
 }

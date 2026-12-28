@@ -1,4 +1,4 @@
-import type { Contact, ContactEmail, ContactPhone } from '../types/contact'
+import type { Contact, ContactEmail, ContactPhone, ContactWebsite } from '../types/contact'
 
 export interface DuplicateGroup {
   key: string
@@ -64,8 +64,16 @@ export function mergeContacts(selected: Contact[]): Contact {
   const categoriesSet = new Set<string>()
   for (const c of selected) for (const cat of c.categories ?? []) categoriesSet.add(cat)
 
-  const websitesSet = new Set<string>()
-  for (const c of selected) for (const w of c.websites ?? []) websitesSet.add(w)
+  const websitesSeen = new Set<string>()
+  const websites: ContactWebsite[] = []
+  for (const c of selected) {
+    for (const w of c.websites ?? []) {
+      if (!websitesSeen.has(w.value)) {
+        websitesSeen.add(w.value)
+        websites.push(w)
+      }
+    }
+  }
 
   // Addresses: keep all (no reliable dedup key)
   const addresses = selected.flatMap((c) => c.addresses)
@@ -131,7 +139,7 @@ export function mergeContacts(selected: Contact[]): Contact {
     phones,
     addresses,
     categories: [...categoriesSet],
-    websites: [...websitesSet],
+    websites,
     unrecognized: unrecognized.length ? unrecognized : undefined,
     organization: orgSource?.organization,
     department: orgSource?.department,
