@@ -75,3 +75,24 @@ export function telHref(phone: string): string | null {
   if (!LOCAL_NUMBER.test(compact)) return null
   return `tel:${compact.replace(/#/g, '%23')}`
 }
+
+/**
+ * A clickable href for a website a card stores, or null when it is not a safe
+ * one.
+ *
+ * vCard allows anything as a `URL:` value, and neither the editor nor the CSV
+ * importer adds a scheme a user left out. Only http and https become links: a
+ * card from another client can carry `URL:javascript:...`, and that must be
+ * printed as text, not turned into an anchor. Parsing first also keeps a
+ * string that is not a URL at all from being offered as one.
+ */
+export function webHref(url: string): string | null {
+  const raw = url.trim()
+  if (!raw) return null
+  try {
+    const parsed = new URL(raw)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null
+  } catch {
+    return null
+  }
+}

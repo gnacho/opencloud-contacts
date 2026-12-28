@@ -680,6 +680,8 @@
     "tomorrow": "mañana",
     "… and %{n} more": "… y %{n} más",
     "Nothing was imported. %{err} errors": "No se importó nada. %{err} errores",
-    "Website": "Sitio web"
+    "Website": "Sitio web",
+    "Website (work)": "Sitio web (trabajo)",
+    "Website (home)": "Sitio web (casa)"
   }
 }
