@@ -142,3 +142,26 @@ describe('mergeContacts - a merge must not drop what a save may not drop (issue 
     expect(merged.organization).toBeUndefined()
   })
 })
+
+describe('mergeContacts - a website keeps its own type and parameters (#268)', () => {
+  it('deduplicates websites by value and carries the first entry whole', () => {
+    const merged = mergeContacts([
+      make({
+        uid: 'a',
+        websites: [{ value: 'https://ana.example', type: 'HOME', extraParams: ['X-KEEP=1'] }]
+      }),
+      make({
+        uid: 'b',
+        websites: [
+          { value: 'https://ana.example', type: 'WORK' },
+          { value: 'https://work.example', type: 'WORK' }
+        ]
+      })
+    ])
+
+    expect(merged.websites).toEqual([
+      { value: 'https://ana.example', type: 'HOME', extraParams: ['X-KEEP=1'] },
+      { value: 'https://work.example', type: 'WORK' }
+    ])
+  })
+})
