@@ -22,7 +22,7 @@
     "@opencloud-eu/web-client": "^9.0.0",
     "@opencloud-eu/web-pkg": "^9.0.0",
     "vue": "^3.5.48",
-    "vue-router": "^5.7.6"
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
     "@opencloud-eu/eslint-config": "^9.0.0",
@@ -34,7 +34,7 @@
     "jsdom": "^31.3.0",
     "prettier": "^3.10.3",
     "typescript": "^6.0.3",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.4.4",
     "vue3-gettext": "4.0.1"
