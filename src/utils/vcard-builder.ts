@@ -165,7 +165,11 @@ export function contactToVCard(contact: Contact): string {
   }
 
   for (const url of contact.websites ?? []) {
-    if (url.trim()) push(`URL:${esc(url.trim())}`)
+    if (url.value.trim()) {
+      push(
+        `URL${typeParam(url.type, url.pref)}${extraParamsFragment(url.extraParams)}:${esc(url.value.trim())}`
+      )
+    }
   }
 
   if (contact.categories?.length) {

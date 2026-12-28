@@ -33,6 +33,15 @@ export interface ContactAddress {
   extraParams?: string[]
 }
 
+export interface ContactWebsite {
+  value: string
+  type?: string // HOME, WORK, …
+  pref?: boolean
+  /** Parameters this app does not model, kept verbatim so saving does not
+   *  erase them (for example MEDIATYPE=, ALTID=, X-SKYPE). */
+  extraParams?: string[]
+}
+
 /** A CardDAV address book collection: its collection URL and display name. */
 export interface AddressBook {
   /** Collection URL with a trailing slash, e.g. https://cloud/carddav/u/contacts/ */
@@ -89,7 +98,7 @@ export interface Contact {
   /** Postal addresses */
   addresses: ContactAddress[]
   /** Websites */
-  websites?: string[]
+  websites?: ContactWebsite[]
   /** Birthday (YYYYMMDD or YYYY-MM-DD) */
   birthday?: string
   /** Raw vCard string (for debugging / future use) */

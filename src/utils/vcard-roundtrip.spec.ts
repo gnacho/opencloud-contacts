@@ -742,3 +742,63 @@ describe('parameters on the properties stored as a single field (#240)', () => {
     expect(contact.propParams).toBeUndefined()
   })
 })
+
+// ---------------------------------------------------------------------------
+// Issue #268: URL was the last modelled property dropping its parameters on a
+// save. It is repeatable, so the propParams map keyed by property name could
+// not carry them - two URLs would share one set - and its TYPE had no model.
+// Websites are now objects, the same shape EMAIL, TEL and ADR already had.
+// ---------------------------------------------------------------------------
+describe('parameters on URL entries (#268)', () => {
+  const one = (...lines: string[]) =>
+    card('BEGIN:VCARD', 'VERSION:3.0', 'UID:p', 'FN:Ana', 'N:Probe;Ana;;;', ...lines, 'END:VCARD')
+
+  const urls = (out: string) => out.split(/\r?\n/).filter((l) => l.toUpperCase().startsWith('URL'))
+
+  it('writes a typed URL back as it came', () => {
+    const out = contactToVCard(parseVCard(one('URL;TYPE=HOME:https://ana.example'), 'fallback'))
+    expect(urls(out)).toEqual(['URL;TYPE=HOME:https://ana.example'])
+  })
+
+  it('keeps a parameter the app does not model', () => {
+    const out = contactToVCard(
+      parseVCard(one('URL;MEDIATYPE=text/html:https://ana.example'), 'fallback')
+    )
+    expect(urls(out)).toEqual(['URL;MEDIATYPE=text/html:https://ana.example'])
+  })
+
+  it('keeps a type the editor does not offer as an option', () => {
+    const out = contactToVCard(parseVCard(one('URL;TYPE=HOMEPAGE:https://ana.example'), 'fallback'))
+    expect(urls(out)).toEqual(['URL;TYPE=HOMEPAGE:https://ana.example'])
+  })
+
+  it('gives each URL its own parameters, which a property-keyed map could not do', () => {
+    const raw = one('URL;TYPE=HOME:https://ana.example', 'URL;TYPE=WORK:https://work.example')
+    const contact = parseVCard(raw, 'fallback')
+    expect(contact.websites?.map((w) => w.type)).toEqual(['HOME', 'WORK'])
+    expect(urls(contactToVCard(contact))).toEqual([
+      'URL;TYPE=HOME:https://ana.example',
+      'URL;TYPE=WORK:https://work.example'
+    ])
+  })
+
+  it('leaves a plain URL as a plain URL and invents no type', () => {
+    const contact = parseVCard(one('URL:https://ana.example'), 'fallback')
+    expect(contact.websites).toEqual([{ value: 'https://ana.example', type: undefined }])
+    expect(urls(contactToVCard(contact))).toEqual(['URL:https://ana.example'])
+  })
+
+  it('keeps the preferred flag, which vCard 3.0 writes inside TYPE', () => {
+    const out = contactToVCard(
+      parseVCard(one('URL;TYPE=HOME,PREF:https://ana.example'), 'fallback')
+    )
+    expect(urls(out)).toEqual(['URL;TYPE=HOME,PREF:https://ana.example'])
+  })
+
+  it('survives a second round trip', () => {
+    const once = contactToVCard(parseVCard(one('URL;TYPE=WORK;X-NOTE=1:https://work.example'), 'f'))
+    const twice = contactToVCard(parseVCard(once, 'f'))
+    expect(once).toContain('URL;TYPE=WORK;X-NOTE=1:https://work.example')
+    expect(twice).toBe(once)
+  })
+})

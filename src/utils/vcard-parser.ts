@@ -1,4 +1,10 @@
-import type { Contact, ContactEmail, ContactPhone, ContactAddress } from '../types/contact'
+import type {
+  Contact,
+  ContactAddress,
+  ContactEmail,
+  ContactPhone,
+  ContactWebsite
+} from '../types/contact'
 
 /**
  * Unfolds vCard lines: continuation lines start with a space or tab.
@@ -416,10 +422,22 @@ export function parseVCard(raw: string, uid: string): Contact {
         break
       }
 
-      case 'URL':
-        if (!contact.websites) contact.websites = []
-        if (decoded.trim()) contact.websites.push(unescapeVCard(decoded).trim())
+      case 'URL': {
+        // Same shape as EMAIL/TEL/ADR, so each entry carries its own TYPE,
+        // preference and any parameter this app does not model (#268).
+        const site: ContactWebsite = {
+          value: unescapeVCard(decoded).trim(),
+          type: resolveType(params)
+        }
+        if (isPreferred(params)) site.pref = true
+        const extraUrl = unknownParams(params)
+        if (extraUrl) site.extraParams = extraUrl
+        if (site.value) {
+          if (!contact.websites) contact.websites = []
+          contact.websites.push(site)
+        }
         break
+      }
 
       case 'EMAIL': {
         const email: ContactEmail = {

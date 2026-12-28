@@ -364,4 +364,20 @@ describe('EditContactDialog', () => {
       expect(wrapper.find(`#${CSS.escape(id as string)}`).exists()).toBe(true)
     }
   })
+
+  it('keeps a typed website typed when the user saves without touching it', async () => {
+    // The editor used to hold websites as plain strings, which made a save a
+    // one-way door for `URL;TYPE=HOME` and for any parameter the app does not
+    // model (#268).
+    const wrapper = mountWithGettext(EditContactDialog, {
+      contact: contact({
+        websites: [{ value: 'https://ana.example', type: 'HOME', extraParams: ['X-KEEP=1'] }]
+      })
+    })
+
+    await wrapper.find('.oc-modal-body-actions-confirm').trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const [, vcard] = updateContact.mock.calls[0] as unknown as [string, string, string]
+    expect(vcard).toContain('URL;TYPE=HOME;X-KEEP=1:https://ana.example')
+  })
 })
