@@ -385,3 +385,24 @@ describe('ContactDetailView - websites', () => {
     expect(wrapper.find('.detail-empty').exists()).toBe(false)
   })
 })
+
+describe('ContactDetailView - nickname', () => {
+  it('shows the nickname the editor asks for', async () => {
+    store.setContacts([contact('a', { displayName: 'Ana', nickname: 'Anita' })])
+    goTo('a')
+    const wrapper = mountWithGettext(ContactDetailView)
+    await nextTick()
+
+    expect(wrapper.findAll('.detail-row-label').map((n) => n.text())).toContain('Nickname')
+    expect(wrapper.findAll('.detail-row-value').map((n) => n.text())).toContain('Anita')
+  })
+
+  it('does not call a contact with only a nickname empty', async () => {
+    store.setContacts([contact('a', { displayName: 'Ana', nickname: 'Anita' })])
+    goTo('a')
+    const wrapper = mountWithGettext(ContactDetailView)
+    await nextTick()
+
+    expect(wrapper.find('.detail-empty').exists()).toBe(false)
+  })
+})

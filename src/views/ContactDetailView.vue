@@ -209,6 +209,11 @@
                       formatVCardBirthday(contact.birthday, locale)
                     }}</span>
                   </div>
+                  <!-- #277: the editors ask for it and the sheet did not show it. -->
+                  <div v-if="contact.nickname" class="detail-row">
+                    <span class="detail-row-label">{{ $gettext('Nickname') }}</span>
+                    <span class="detail-row-value">{{ contact.nickname }}</span>
+                  </div>
                   <div v-if="contact.note" class="detail-row">
                     <span class="detail-row-label">{{ $gettext('Note') }}</span>
                     <span class="detail-row-value detail-row-value--note">{{ contact.note }}</span>
@@ -394,6 +399,7 @@ const hasDetails = computed(() => {
     c.phones.length ||
     c.addresses.length ||
     c.websites?.length ||
+    c.nickname ||
     c.birthday ||
     c.note
   )
