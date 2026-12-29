@@ -58,14 +58,24 @@ describe('what a contact sorts by', () => {
 describe('whether a contact matches the search box', () => {
   const c = contact({
     displayName: 'Ada Lovelace',
+    title: 'Countess of Lovelace',
     organization: 'Analytical Engines',
     emails: [{ value: 'ada@engines.test', type: 'work' }],
     phones: [{ value: '+34 600 123 456', type: 'cell' }],
+    websites: [{ value: 'https://ada.example' }],
     categories: ['Pioneers']
   } as Partial<Contact>)
 
   it('looks at every field the list can show, not just the name', () => {
-    for (const q of ['lovelace', 'analytical', 'engines.test', '600 123', 'pioneers']) {
+    for (const q of [
+      'lovelace',
+      'countess',
+      'analytical',
+      'engines.test',
+      '600 123',
+      'ada.example',
+      'pioneers'
+    ]) {
       expect(matchesQuery(c, q), q).toBe(true)
     }
   })

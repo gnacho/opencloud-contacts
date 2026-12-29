@@ -90,9 +90,13 @@ export function contactSortValue(contact: Contact, key: SortKey): string {
 export function matchesQuery(contact: Contact, query: string): boolean {
   return (
     contact.displayName.toLowerCase().includes(query) ||
+    // The list prints the title under the name and the sheet shows the
+    // websites, so both are fields this matcher is expected to look at.
+    (contact.title?.toLowerCase().includes(query) ?? false) ||
     (contact.organization?.toLowerCase().includes(query) ?? false) ||
     contact.emails.some((e) => e.value.toLowerCase().includes(query)) ||
     contact.phones.some((p) => p.value.toLowerCase().includes(query)) ||
+    (contact.websites?.some((w) => w.value.toLowerCase().includes(query)) ?? false) ||
     (contact.categories?.some((g) => g.toLowerCase().includes(query)) ?? false)
   )
 }
