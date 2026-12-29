@@ -34,7 +34,7 @@ export default defineWebApplication({
       id: APP_ID,
       name: $gettext('Contacts'),
       icon: 'contacts-book',
-      color: '#0063BE'
+      color: '#059669'
     }
 
     const routes: RouteRecordRaw[] = [
