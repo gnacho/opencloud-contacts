@@ -40,6 +40,7 @@ import { computed, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import type { Contact } from '../types/contact'
 import { avatarColor, contactInitials } from '../utils/avatar'
+import { matchesQuery } from '../utils/contact-list'
 
 /**
  * The address book down the side of a contact page, so the next person is
@@ -62,11 +63,10 @@ const shown = computed(() => {
   const q = query.value.trim().toLowerCase()
   const people = props.contacts.filter((c) => c.kind !== 'group')
   if (!q) return people
-  return people.filter((c) =>
-    [c.displayName, c.organization, ...c.emails.map((e) => e.value)]
-      .filter(Boolean)
-      .some((v) => (v as string).toLowerCase().includes(q))
-  )
+  // Same matcher as the main list: two search boxes in one app answering the
+  // same question differently is how the pane came to ignore phones and
+  // groups (#275).
+  return people.filter((c) => matchesQuery(c, q))
 })
 
 function subtitle(c: Contact): string {
