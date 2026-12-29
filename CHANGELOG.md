@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.26] - 2026-12-29
+
+### Fixed
+
+- Parameters on `URL` entries survive a save. `URL;TYPE=HOME:https://…` came
+  back as a bare `URL:`, and it was the last modelled property losing them:
+  it is repeatable, so the property-keyed map from #240 could not carry them,
+  and its `TYPE` had no model. `websites` is now a list of objects like
+  `EMAIL`, `TEL` and `ADR`, each keeping its type, preference and parameters
+  the app does not model, and the editor offers the type (#268).
+- The contact sheet shows the websites a card stores, and no longer calls a
+  contact whose only data is one "no details yet". Only `http:` and `https:`
+  become links: a `URL:javascript:…` from another client is printed as text
+  (#272).
+- The contact sheet shows the nickname the editors ask for, and counts it as
+  a detail (#277).
+- The list pane beside the contact sheet uses the same matcher as the main
+  list: it finds a contact by phone or group too, and both find a contact by
+  its title or website (#275).
+
+### Changed
+
+- vite 8.4.6 and vue-router 5.7.7.
+
 ## [0.18.25] - 2026-12-27
 
 ### Fixed
