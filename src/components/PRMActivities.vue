@@ -317,7 +317,12 @@ async function submit() {
   if (!summary) return
   // An interaction without a date happened now: the common case is logging a
   // call right after hanging up.
-  const happened = dateInputToUnix(form.date) ?? Math.floor(Date.now() / 1000)
+  // The form only shows the day, so an edit that leaves it alone keeps the time.
+  const current = props.activities.find((a) => a.id === editingId.value)
+  const happened =
+    current && form.date === unixToDateInput(current.happened_at)
+      ? current.happened_at
+      : (dateInputToUnix(form.date) ?? Math.floor(Date.now() / 1000))
   // The whole guest list, locked ones included, not just the removable part.
   // An edit replaces the list on the server, and the only name it puts back by
   // itself is the owner's: sending only `others` from a guest's page would

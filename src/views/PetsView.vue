@@ -105,7 +105,7 @@ import ContactChip from '../components/ContactChip.vue'
 import { useCRM } from '../composables/useCRM'
 import { useCRMBook } from '../composables/useCRMBook'
 import { speciesEmoji, speciesLabel } from '../utils/species-labels'
-import { parseCivilInput } from '../utils/prm-format'
+import { ageOn, parseCivilInput } from '../utils/prm-format'
 import type { PRMPet } from '../types/prm'
 import { APP_ID } from '../config'
 
@@ -177,8 +177,8 @@ function ageLine(pet: PRMPet): string {
       ? `${born} – ${died ?? '?'}`
       : $gettext('Died in %{year}', { year: String(died ?? '?') })
   }
-  if (!born) return $gettext('Age unknown')
-  const age = new Date().getFullYear() - born
+  const age = pet.born && ageOn(born, pet.born.month, pet.born.day, new Date())
+  if (!born || age === null) return $gettext('Age unknown')
   return $gettext('Born in %{year} · %{age} years', { year: String(born), age: String(age) })
 }
 

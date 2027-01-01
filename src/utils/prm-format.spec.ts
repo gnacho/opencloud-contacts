@@ -1,9 +1,10 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import {
   ageOn,
   civilFromVCardDate,
   dateInputToUnix,
   daysUntil,
+  daysUntilDue,
   formatCivilDate,
   formatInstant,
   formatVCardBirthday,
@@ -219,5 +220,27 @@ describe('civilFromVCardDate', () => {
     expect(civilFromVCardDate(undefined)).toBeNull()
     expect(civilFromVCardDate('')).toBeNull()
     expect(civilFromVCardDate('circa 1984')).toBeNull()
+  })
+})
+
+describe('days counted where the reader is', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it.each(['Europe/Madrid', 'UTC', 'America/New_York', 'Asia/Tokyo'])(
+    'a task due today is due today in %s',
+    (zone) => {
+      vi.stubEnv('TZ', zone)
+      const now = new Date(2026, 0, 5, 12).getTime() / 1000
+      expect(daysUntilDue(dateInputToUnix('2026-01-05')!, now)).toBe(0)
+      expect(daysUntilDue(dateInputToUnix('2026-01-06')!, now)).toBe(1)
+      expect(daysUntilDue(dateInputToUnix('2026-01-04')!, now)).toBe(-1)
+    }
+  )
+
+  it('a reminder for tomorrow is not for today in the evening in New York', () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    const evening = new Date(2026, 0, 4, 21).getTime() / 1000
+    expect(daysUntil(utc(2026, 1, 5), evening)).toBe(1)
+    expect(nextOccurrence(1, 4, evening)).toBe(utc(2026, 1, 4))
   })
 })

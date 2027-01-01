@@ -105,7 +105,9 @@ export function parseMoney(text: string, currency: string, locale = 'en'): numbe
     // The currency decides, which is also what makes the round trip through
     // moneyToInput hold.
     const couldBeGrouping = tail.length === 3 && digits !== 3 && /^\d{1,3}$/.test(head)
-    if (tail.length > 0 && (bothPresent || !couldBeGrouping)) {
+    // The same separator twice is grouping too: a number has one decimal point.
+    const repeated = !bothPresent && /[.,]/.test(head)
+    if (tail.length > 0 && !repeated && (bothPresent || !couldBeGrouping)) {
       whole = head
       fraction = tail
     }

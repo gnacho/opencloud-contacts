@@ -431,7 +431,7 @@ watch(tabs, (list) => {
  * Loading them with the contact would mean two requests per contact for a view
  * most visits never reach.
  */
-watch(active, (tab) => {
+function loadTab(tab: TabId) {
   if (tab === 'belongings' || tab === 'pets') {
     if (tab === 'pets') void prm.ensurePetSpecies()
     // Only on the first visit for this contact: every mutation reloads the
@@ -448,7 +448,9 @@ watch(active, (tab) => {
   if (tab !== 'relationships') return
   void prm.ensureRelationshipTypes()
   if (!prm.graph.value) void prm.loadGraph()
-})
+}
+
+watch(active, loadTab)
 
 const lastInteraction = computed(() => {
   const at = prm.summary.value?.last_activity_at
@@ -485,7 +487,14 @@ onMounted(reload)
 
 // The detail view keeps the component alive while navigating between
 // contacts, so the state has to follow the contact in view.
-watch(() => [props.uid, props.href], reload)
+// The open tab stays open, so what it loads on demand is asked for again.
+watch(
+  () => [props.uid, props.href],
+  () => {
+    reload()
+    loadTab(active.value)
+  }
+)
 </script>
 
 <style scoped>

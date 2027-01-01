@@ -50,15 +50,30 @@ export function formatCivilDate(
   return sample.toLocaleDateString(locale, opts)
 }
 
+const DAY = 86400
+
+/** Midnight UTC of the day it is where the reader is, in unix seconds. */
+function localDay(seconds: number): number {
+  const d = new Date(seconds * 1000)
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 1000
+}
+
 /**
- * Whole days from `from` to `at`, both unix seconds, counted between civil
- * days in UTC: the module stores an occurrence at midnight UTC of its day, so
- * comparing instants would make "tomorrow" turn into "in 0 days" for anyone
- * east of Greenwich.
+ * Whole days from the reader's day at `from` to the occurrence `at`, both unix
+ * seconds. The module stores an occurrence at midnight UTC of its day, so its
+ * day is read in UTC, while "today" is the one on the reader's calendar.
  */
 export function daysUntil(at: number, from: number): number {
-  const day = 86400
-  return Math.round(Math.floor(at / day) - Math.floor(from / day))
+  return Math.floor(at / DAY) - localDay(from) / DAY
+}
+
+/**
+ * The same for a task, whose due date is stored as local midnight (see
+ * `dateInputToUnix`): in UTC that is the day before for anyone east of
+ * Greenwich, and the task would be overdue on the day it is due.
+ */
+export function daysUntilDue(at: number, from: number): number {
+  return (localDay(at) - localDay(from)) / DAY
 }
 
 /**
@@ -71,12 +86,11 @@ export function daysUntil(at: number, from: number): number {
  * reminder that will actually fire.
  */
 export function nextOccurrence(month: number, day: number, from: number): number {
-  const start = new Date(from * 1000)
-  const year = start.getUTCFullYear()
-  const todayUTC = Date.UTC(year, start.getUTCMonth(), start.getUTCDate()) / 1000
+  const today = localDay(from)
+  const year = new Date(today * 1000).getUTCFullYear()
 
   const thisYear = clampedUTC(year, month, day)
-  if (thisYear >= todayUTC) return thisYear
+  if (thisYear >= today) return thisYear
   return clampedUTC(year + 1, month, day)
 }
 
