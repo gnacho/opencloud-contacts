@@ -165,3 +165,13 @@ describe('mergeContacts - a website keeps its own type and parameters (#268)', (
     ])
   })
 })
+
+describe('mergeContacts - phones', () => {
+  it('keeps every phone that has no digits', () => {
+    const merged = mergeContacts([
+      make({ uid: 'a', phones: [{ value: 'sip:ana' }, { value: 'sip:ana' }] }),
+      make({ uid: 'b', phones: [{ value: 'sip:work' }] })
+    ])
+    expect(merged.phones.map((p) => p.value)).toEqual(['sip:ana', 'sip:work'])
+  })
+})

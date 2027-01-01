@@ -415,3 +415,34 @@ describe('DuplicatesDialog counts in Spanish', () => {
     expect(groupMerge(wrapper, 0).text()).toBe('Fusionar 1 contacto')
   })
 })
+
+describe('DuplicatesDialog - two cards with the same UID', () => {
+  const at = (file: string): Contact => ({
+    ...contact('same', 'Ana'),
+    href: `https://cloud.example.com/carddav/u-1/book/${file}.vcf`
+  })
+  const sameUid = (): DuplicateGroup[] => [{ key: 'ana', contacts: [at('one'), at('two')] }]
+
+  it('deletes the other card when one group is merged', async () => {
+    const wrapper = mountWithGettext(DuplicatesDialog, { groups: sameUid() })
+    await groupMerge(wrapper, 0).trigger('click')
+    await confirm(wrapper).trigger('click')
+    await settle(wrapper)
+    expect(deleteContactEntry.mock.calls).toEqual([[at('two').href, at('two').etag]])
+  })
+
+  it('deletes the other card on Merge all', async () => {
+    const wrapper = mountWithGettext(DuplicatesDialog, { groups: sameUid() })
+    await confirm(wrapper).trigger('click')
+    await confirm(wrapper).trigger('click')
+    await settle(wrapper)
+    expect(deleteContactEntry.mock.calls).toEqual([[at('two').href, at('two').etag]])
+  })
+
+  it('ticks each card on its own', async () => {
+    const wrapper = mountWithGettext(DuplicatesDialog, { groups: sameUid() })
+    await untick(wrapper, 0)
+    const boxes = wrapper.findAll<HTMLInputElement>('.dup-table input[type="checkbox"]')
+    expect(boxes.map((b) => b.element.checked)).toEqual([false, true])
+  })
+})

@@ -53,7 +53,8 @@ export function mergeContacts(selected: Contact[]): Contact {
   const phones: ContactPhone[] = []
   for (const c of selected) {
     for (const p of c.phones) {
-      const key = p.value.replace(/\D/g, '')
+      // A value with no digits has nothing left to compare by but itself.
+      const key = p.value.replace(/\D/g, '') || p.value
       if (!phonesSeen.has(key)) {
         phonesSeen.add(key)
         phones.push(p)
