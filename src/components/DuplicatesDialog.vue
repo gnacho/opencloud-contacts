@@ -37,12 +37,12 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="contact in group.contacts" :key="contact.uid">
+                <tr v-for="contact in group.contacts" :key="idOf(contact)">
                   <td class="col-check">
                     <input
                       type="checkbox"
-                      :checked="isChecked(group.key, contact.uid)"
-                      @change="toggleCheck(group.key, contact.uid)"
+                      :checked="isChecked(group.key, idOf(contact))"
+                      @change="toggleCheck(group.key, idOf(contact))"
                     />
                   </td>
                   <td>{{ contact.displayName }}</td>
@@ -96,7 +96,7 @@
         <!-- Every scalar field of every source, so nothing is discarded
              without the user having seen it first (issue #5). -->
         <ul class="preview-sources">
-          <li v-for="c in previewSelected" :key="c.uid">
+          <li v-for="c in previewSelected" :key="idOf(c)">
             {{ c.displayName }}
             <ul class="source-fields">
               <li v-if="c.organization">{{ $gettext('Organisation') }}: {{ c.organization }}</li>
@@ -202,13 +202,17 @@ watch(
   { immediate: true }
 )
 
+// Two cards can share a UID, which is one of the ways a duplicate comes to be,
+// so a card is told apart by where it is stored.
+const idOf = (c: Contact) => c.href ?? c.uid
+
 // ---- Checkbox state ----
 const checkedByGroup = ref(new Map<string, Set<string>>())
 
 function initChecked() {
   const map = new Map<string, Set<string>>()
   for (const group of props.groups) {
-    map.set(group.key, new Set(group.contacts.map((c) => c.uid)))
+    map.set(group.key, new Set(group.contacts.map(idOf)))
   }
   checkedByGroup.value = map
 }
@@ -221,17 +225,17 @@ function initChecked() {
 initChecked()
 watch(() => props.groups, initChecked)
 
-function isChecked(groupKey: string, uid: string): boolean {
-  return checkedByGroup.value.get(groupKey)?.has(uid) ?? false
+function isChecked(groupKey: string, id: string): boolean {
+  return checkedByGroup.value.get(groupKey)?.has(id) ?? false
 }
 
-function toggleCheck(groupKey: string, uid: string) {
+function toggleCheck(groupKey: string, id: string) {
   const set = checkedByGroup.value.get(groupKey)
   if (!set) return
-  if (set.has(uid)) {
-    set.delete(uid)
+  if (set.has(id)) {
+    set.delete(id)
   } else {
-    set.add(uid)
+    set.add(id)
   }
   checkedByGroup.value = new Map(checkedByGroup.value)
 }
@@ -243,7 +247,7 @@ function checkedCount(groupKey: string): number {
 function checkedContacts(group: DuplicateGroup): Contact[] {
   const checked = checkedByGroup.value.get(group.key)
   if (!checked) return []
-  return group.contacts.filter((c) => checked.has(c.uid))
+  return group.contacts.filter((c) => checked.has(idOf(c)))
 }
 
 // ---- State machine ----
@@ -328,7 +332,7 @@ async function mergeAll() {
       changed = true
       await Promise.all(
         selected
-          .filter((c) => c.uid !== merged.uid && c.href)
+          .filter((c) => c.href !== merged.href && c.href)
           .map((c) => deleteContactEntry(c.href!, c.etag))
       )
       localGroups.value = localGroups.value.filter((g) => g.key !== group.key)
@@ -363,7 +367,7 @@ async function onConfirm() {
   let changed = false
   try {
     const merged = previewMerged.value
-    const toDelete = previewSelected.value.filter((c) => c.uid !== merged.uid)
+    const toDelete = previewSelected.value.filter((c) => c.href !== merged.href)
 
     // Update base contact with merged data
     if (!merged.href) throw new Error('Base contact has no href')
@@ -376,9 +380,9 @@ async function onConfirm() {
     )
 
     // Remove the merged group from the local list
-    const mergedUids = new Set(previewSelected.value.map((c) => c.uid))
+    const mergedIds = new Set(previewSelected.value.map(idOf))
     localGroups.value = localGroups.value.filter((g) => {
-      const overlap = g.contacts.some((c) => mergedUids.has(c.uid))
+      const overlap = g.contacts.some((c) => mergedIds.has(idOf(c)))
       return !overlap
     })
 
