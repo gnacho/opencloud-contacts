@@ -29,12 +29,52 @@ export function findDuplicates(contacts: Contact[]): DuplicateGroup[] {
     .sort((a, b) => a.key.localeCompare(b.key))
 }
 
+const GROUP = /^([A-Za-z0-9.-]+)\.(?=[A-Za-z0-9-]+[;:])/
+
+/**
+ * The contacts with their group prefixes told apart. Every Apple card numbers
+ * its groups from "item1", so put together as they are, the label of one card
+ * would land on the phone of another.
+ */
+function withOwnGroups(selected: Contact[]): Contact[] {
+  const taken = new Set<string>()
+  return selected.map((c) => {
+    const renamed = new Map<string, string>()
+    const own = (group: string): string => {
+      const key = group.toLowerCase()
+      let name = renamed.get(key)
+      if (!name) {
+        name = group
+        for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${group}-${n}`
+        renamed.set(key, name)
+      }
+      return name
+    }
+    const regroup = <T extends { group?: string }>(entries: T[]): T[] =>
+      entries.map((e) => (e.group ? { ...e, group: own(e.group) } : e))
+    const out = {
+      ...c,
+      emails: regroup(c.emails),
+      phones: regroup(c.phones),
+      addresses: regroup(c.addresses),
+      websites: c.websites && regroup(c.websites),
+      unrecognized: c.unrecognized?.map((line) =>
+        line.replace(GROUP, (_, group) => `${own(group)}.`)
+      )
+    }
+    for (const name of Object.values(c.propGroups ?? {})) own(name)
+    for (const name of renamed.values()) taken.add(name.toLowerCase())
+    return out
+  })
+}
+
 /**
  * Merge selected contacts into one. The first contact in the array is the
  * base: its uid, href and name fields are kept. Multi-value fields are
  * unioned and deduplicated; scalar fields take the first non-empty value.
  */
-export function mergeContacts(selected: Contact[]): Contact {
+export function mergeContacts(contacts: Contact[]): Contact {
+  const selected = withOwnGroups(contacts)
   const base = selected[0]
 
   const emailsSeen = new Set<string>()
@@ -86,19 +126,22 @@ export function mergeContacts(selected: Contact[]): Contact {
   //
   // Deduplicated by exact line rather than merged blindly. Two Apple-style
   // cards for the same person each carry `X-ABShowAs:COMPANY`, which would
-  // otherwise be written twice, and each carries its own `item1.X-ABLabel`,
-  // which survives here the way a single card's already does after a round
-  // trip: kept rather than deleted.
+  // otherwise be written twice. A line in a group is compared as its own card
+  // wrote it, and only dropped when the entry it belongs to was dropped too.
+  const groupsLeft = new Set(
+    [...emails, ...phones, ...addresses, ...websites].map((e) => e.group?.toLowerCase())
+  )
   const unrecognizedSeen = new Set<string>()
   const unrecognized: string[] = []
-  for (const c of selected) {
-    for (const line of c.unrecognized ?? []) {
-      if (!unrecognizedSeen.has(line)) {
-        unrecognizedSeen.add(line)
-        unrecognized.push(line)
-      }
-    }
-  }
+  selected.forEach((c, i) => {
+    c.unrecognized?.forEach((line, j) => {
+      const original = contacts[i].unrecognized![j]
+      const group = GROUP.exec(line)?.[1].toLowerCase()
+      if (unrecognizedSeen.has(original) && !(group && groupsLeft.has(group))) return
+      unrecognizedSeen.add(original)
+      unrecognized.push(line)
+    })
+  })
 
   // ORG is one value with components, so it is taken as a block from the first
   // card that carries any part of it. Resolving its three fields apart took the

@@ -221,7 +221,7 @@ describe('parseVCard - grouped properties', () => {
 
     expect(contact.emails.map((e) => e.value)).toEqual(['jane@example.com'])
     expect(contact.phones.map((p) => p.value)).toEqual(['+34 600 111 222', '+34 900 000 000'])
-    expect(contact.websites).toEqual([{ value: 'https://example.com' }])
+    expect(contact.websites).toMatchObject([{ value: 'https://example.com' }])
     expect(contact.addresses).toHaveLength(1)
     expect(contact.addresses[0].street).toBe('Main St 1')
     expect(contact.note).toBe('Met at the conference')
@@ -957,5 +957,39 @@ describe('parseVCard, the edges a sweep found unguarded', () => {
     // rewrite the user's own value on the way back out.
     const contact = parseVCard(card('TEL;X-ABLABEL=Casa de Ana:+34600'), 'u')
     expect(contact.phones?.[0]?.extraParams).toContain('X-ABLABEL=Casa de Ana')
+  })
+})
+
+describe('quoted-printable', () => {
+  const note = (...lines: string[]) =>
+    parseVCard(['BEGIN:VCARD', 'VERSION:2.1', 'FN:A', ...lines, 'END:VCARD'].join('\n'), 'u').note
+
+  it('joins a long value in a file with LF line ends', () => {
+    expect(
+      note(
+        'NOTE;ENCODING=QUOTED-PRINTABLE;CHARSET=UTF-8:Primera parte=',
+        '=20en la l=C3=ADnea: fin'
+      )
+    ).toBe('Primera parte en la línea: fin')
+  })
+
+  it('joins a next line that looks like a property', () => {
+    expect(note('NOTE;ENCODING=QUOTED-PRINTABLE:Hora=', 'fin: 10')).toBe('Horafin: 10')
+  })
+
+  it('reads the 2.1 form with no ENCODING= in front', () => {
+    expect(note('NOTE;QUOTED-PRINTABLE;CHARSET=UTF-8:l=C3=ADnea')).toBe('línea')
+  })
+
+  it.each([
+    ['ISO-8859-1', 'l=EDnea', 'línea'],
+    ['windows-1251', '=CF=F0=E8', 'При'],
+    ['Shift_JIS', '=93=FA', '日']
+  ])('reads the charset the card names, %s', (charset, value, text) => {
+    expect(note(`NOTE;ENCODING=QUOTED-PRINTABLE;CHARSET=${charset}:${value}`)).toBe(text)
+  })
+
+  it('does not fail on a charset nobody knows', () => {
+    expect(note('NOTE;ENCODING=QUOTED-PRINTABLE;CHARSET=x-none:a=20b')).toBe('a b')
   })
 })

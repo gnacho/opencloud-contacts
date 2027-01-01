@@ -55,6 +55,12 @@ function extraParamsFragment(extra?: string[]): string {
   return out.join('')
 }
 
+/** The group prefix of a line, limited to the characters a group can have. */
+function groupPrefix(group?: string): string {
+  const name = group?.replace(/[^A-Za-z0-9.-]/g, '')
+  return name ? `${name}.` : ''
+}
+
 /** Normalize dates to YYYYMMDD / --MMDD; anything else is written as escaped text. */
 function formatBirthday(bday: string): string {
   const full = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(bday)
@@ -108,7 +114,9 @@ function foldLine(line: string): string {
  * get rid of it from here.
  */
 export function withoutPhotos(contact: Contact): Contact {
-  const kept = (contact.unrecognized ?? []).filter((line) => !/^PHOTO[;:]/i.test(line))
+  const kept = (contact.unrecognized ?? []).filter(
+    (line) => !/^(?:[\w.-]+\.)?PHOTO[;:]/i.test(line)
+  )
   return {
     ...contact,
     photoUrl: undefined,
@@ -124,6 +132,8 @@ export function contactToVCard(contact: Contact): string {
   // dropped on save (#240). Same job extraParamsFragment does for the lists.
   const propParam = (prop: string) => extraParamsFragment(contact.propParams?.[prop])
 
+  const propGroup = (prop: string) => groupPrefix(contact.propGroups?.[prop])
+
   push(`FN${propParam('FN')}:${esc(contact.displayName)}`)
 
   push(
@@ -132,13 +142,13 @@ export function contactToVCard(contact: Contact): string {
 
   for (const email of contact.emails) {
     push(
-      `EMAIL${typeParam(email.type, email.pref)}${extraParamsFragment(email.extraParams)}:${esc(email.value)}`
+      `${groupPrefix(email.group)}EMAIL${typeParam(email.type, email.pref)}${extraParamsFragment(email.extraParams)}:${esc(email.value)}`
     )
   }
 
   for (const phone of contact.phones) {
     push(
-      `TEL${typeParam(phone.type, phone.pref)}${extraParamsFragment(phone.extraParams)}:${esc(phone.value)}`
+      `${groupPrefix(phone.group)}TEL${typeParam(phone.type, phone.pref)}${extraParamsFragment(phone.extraParams)}:${esc(phone.value)}`
     )
   }
 
@@ -149,14 +159,20 @@ export function contactToVCard(contact: Contact): string {
     const parts = [esc(contact.organization ?? '')]
     if (contact.department || contact.orgUnits?.length) parts.push(esc(contact.department ?? ''))
     for (const unit of contact.orgUnits ?? []) parts.push(esc(unit))
-    push(`ORG${propParam('ORG')}:${parts.join(';')}`)
+    push(`${propGroup('ORG')}ORG${propParam('ORG')}:${parts.join(';')}`)
   }
-  if (contact.title) push(`TITLE${propParam('TITLE')}:${esc(contact.title)}`)
-  if (contact.nickname) push(`NICKNAME${propParam('NICKNAME')}:${esc(contact.nickname)}`)
+  if (contact.title) push(`${propGroup('TITLE')}TITLE${propParam('TITLE')}:${esc(contact.title)}`)
+  if (contact.nickname) {
+    const names = contact.nickname
+      .split(',')
+      .map((n) => n.trim())
+      .filter(Boolean)
+    push(`${propGroup('NICKNAME')}NICKNAME${propParam('NICKNAME')}:${names.map(esc).join(',')}`)
+  }
 
   for (const addr of contact.addresses) {
     push(
-      `ADR${typeParam(addr.type, addr.pref)}${extraParamsFragment(addr.extraParams)}:${esc(addr.poBox ?? '')};${esc(addr.extended ?? '')};${esc(addr.street ?? '')};${esc(addr.city ?? '')};${esc(addr.region ?? '')};${esc(addr.postalCode ?? '')};${esc(addr.country ?? '')}`
+      `${groupPrefix(addr.group)}ADR${typeParam(addr.type, addr.pref)}${extraParamsFragment(addr.extraParams)}:${esc(addr.poBox ?? '')};${esc(addr.extended ?? '')};${esc(addr.street ?? '')};${esc(addr.city ?? '')};${esc(addr.region ?? '')};${esc(addr.postalCode ?? '')};${esc(addr.country ?? '')}`
     )
   }
 
@@ -167,7 +183,7 @@ export function contactToVCard(contact: Contact): string {
   for (const url of contact.websites ?? []) {
     if (url.value.trim()) {
       push(
-        `URL${typeParam(url.type, url.pref)}${extraParamsFragment(url.extraParams)}:${esc(url.value.trim())}`
+        `${groupPrefix(url.group)}URL${typeParam(url.type, url.pref)}${extraParamsFragment(url.extraParams)}:${esc(url.value.trim())}`
       )
     }
   }
@@ -198,24 +214,25 @@ export function contactToVCard(contact: Contact): string {
   // lines before base64-decoding, so chunk boundaries corrupt the binary data.
   // DAVx5 also sends PHOTO unfolded - matching that behaviour avoids the bug.
   // vCard 4.0 data URIs are not used because vobject splits on ',' and drops the payload.
-  if (contact.photoUrl?.match(/^data:image\/(\w+);base64,/)) {
-    const mimeMatch = contact.photoUrl.match(/^data:image\/(\w+);base64,(.+)$/)
-    if (mimeMatch) {
-      const mediaType = mimeMatch[1].toUpperCase()
-      const base64Data = mimeMatch[2]
-      out.push(`PHOTO;ENCODING=b;TYPE=${mediaType}:${base64Data}`)
-    }
+  const photo = /^data:image\/([\w.+-]+)(?:;[^;,]*)*;base64,(.+)$/.exec(contact.photoUrl ?? '')
+  if (photo) {
+    out.push(`PHOTO;ENCODING=b;TYPE=${photo[1].toUpperCase()}:${photo[2]}`)
+  } else if (contact.photoUrl?.startsWith('data:')) {
+    // Not base64, so there is no 3.0 inline form for it. Escaped, which the
+    // parser undoes.
+    out.push(`PHOTO;VALUE=uri:${esc(contact.photoUrl)}`)
   }
 
-  // Preserved lines come after the photo on purpose. A card can carry several
+  if (contact.note) push(`${propGroup('NOTE')}NOTE${propParam('NOTE')}:${esc(contact.note)}`)
+
+  // Preserved lines come after the photo, and after every field, on purpose. A card can carry several
   // PHOTO properties and the parser keeps the first one it can read, so a
   // preserved second photo written above this one would become the first on
-  // the next read and the contact would change face on every save.
+  // the next read and the contact would change face on every save. The same
+  // goes for a second note or title.
   // Properties the parser does not model ride along verbatim (already-folded
   // lines are refolded), so saving cannot erase them from the server.
   for (const line of contact.unrecognized ?? []) push(line)
-
-  if (contact.note) push(`NOTE${propParam('NOTE')}:${esc(contact.note)}`)
 
   out.push('END:VCARD')
   return out.join('\r\n')
