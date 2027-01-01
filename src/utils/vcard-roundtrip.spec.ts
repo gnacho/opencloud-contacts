@@ -802,3 +802,99 @@ describe('parameters on URL entries (#268)', () => {
     expect(twice).toBe(once)
   })
 })
+
+describe('what another client wrote and this app does not edit', () => {
+  const wrap = (...lines: string[]) =>
+    card('BEGIN:VCARD', 'VERSION:3.0', 'UID:u', 'FN:Ana', ...lines, 'END:VCARD')
+  const save = (raw: string) => contactToVCard(parseVCard(raw, 'u'))
+  const unfolded = (raw: string) => raw.replace(/\r\n /g, '').split('\r\n')
+
+  it.each([
+    ['NOTE', 'note'],
+    ['TITLE', 'title'],
+    ['ORG', 'organization'],
+    ['NICKNAME', 'nickname']
+  ] as const)('keeps a second %s, and shows the same one after every save', (prop, field) => {
+    const raw = wrap(`${prop}:one`, `${prop};LANGUAGE=es:two`)
+    const once = save(raw)
+    const twice = save(once)
+    for (const out of [once, twice]) {
+      expect(unfolded(out)).toEqual(
+        expect.arrayContaining([`${prop}:one`, `${prop};LANGUAGE=es:two`])
+      )
+      expect(parseVCard(out, 'u')[field]).toBe('one')
+    }
+  })
+
+  it('joins the categories of several lines', () => {
+    expect(parseVCard(wrap('CATEGORIES:a,b', 'CATEGORIES:b,c'), 'u').categories).toEqual([
+      'a',
+      'b',
+      'c'
+    ])
+  })
+
+  it('keeps a list of nicknames a list', () => {
+    const raw = wrap('NICKNAME:Anita,Nita')
+    expect(parseVCard(raw, 'u').nickname).toBe('Anita, Nita')
+    expect(unfolded(save(raw))).toContain('NICKNAME:Anita,Nita')
+  })
+
+  it.each([
+    ['PHOTO;ENCODING=b;TYPE=image/png:AAAA', 'data:image/png;base64,AAAA'],
+    [
+      'PHOTO;ENCODING=b;TYPE="X-EVOLUTION-UNKNOWN":AAAA',
+      'data:image/x-evolution-unknown;base64,AAAA'
+    ],
+    ['PHOTO;VALUE=uri:data:image/svg+xml;base64,AAAA', 'data:image/svg+xml;base64,AAAA'],
+    [
+      'PHOTO;VALUE=uri:data:image/jpeg;charset=utf-8;base64,AAAA',
+      'data:image/jpeg;charset=utf-8;base64,AAAA'
+    ],
+    ['PHOTO;VALUE=uri:data:image/svg+xml,%3Csvg/%3E', 'data:image/svg+xml,%3Csvg/%3E']
+  ])('keeps the photo in %s', (line, url) => {
+    const first = parseVCard(wrap(line), 'u')
+    expect(first.photoUrl).toBe(url)
+    expect(parseVCard(contactToVCard(first), 'u').photoUrl).toBe(url.replace(';charset=utf-8', ''))
+  })
+
+  it('removes a grouped photo along with the rest', () => {
+    const contact = parseVCard(
+      wrap('PHOTO;ENCODING=b;TYPE=PNG:AAAA', 'item2.PHOTO;ENCODING=b;TYPE=PNG:BBBB'),
+      'u'
+    )
+    expect(contactToVCard(withoutPhotos(contact))).not.toContain('PHOTO')
+  })
+
+  it('reads a quoted parameter with separators in it', () => {
+    const line = 'ADR;TYPE=HOME;LABEL="Piso 3: izq; Madrid":;;Calle Mayor 1;Madrid;;28001;ES'
+    const [address] = parseVCard(wrap(line), 'u').addresses
+    expect(address).toMatchObject({ street: 'Calle Mayor 1', postalCode: '28001', country: 'ES' })
+    expect(unfolded(save(wrap(line)))).toContain(line)
+  })
+
+  it('still reads a line with a quote that never closes', () => {
+    expect(parseVCard(wrap('TEL;X-A="b:123'), 'u').phones[0].value).toBe('123')
+  })
+
+  it('keeps an equals sign a line was folded after', () => {
+    const raw = wrap('URL:https://example.org/view?document=', ' abcdef12345&lang=es')
+    expect(parseVCard(raw, 'u').websites?.[0].value).toBe(
+      'https://example.org/view?document=abcdef12345&lang=es'
+    )
+  })
+
+  it('keeps a label attached to its own entry', () => {
+    const lines = [
+      'item1.EMAIL:a@example.org',
+      'item1.X-ABLabel:Club',
+      'item2.TEL:123',
+      'item2.X-ABLabel:Boat',
+      'item3.URL:https://example.org',
+      'item4.ADR:;;Street 1;Town;;;',
+      'item5.NOTE:n',
+      'item5.X-ABLabel:About'
+    ]
+    expect(unfolded(save(wrap(...lines)))).toEqual(expect.arrayContaining(lines))
+  })
+})

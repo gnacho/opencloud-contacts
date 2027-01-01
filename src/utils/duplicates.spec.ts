@@ -80,12 +80,11 @@ describe('mergeContacts - a merge must not drop what a save may not drop (issue 
     ])
 
     // Deduplicated by exact line: the repeated property collapses, and the two
-    // labels stay, because a label that no longer points anywhere is the state
-    // a single card is already left in after a round trip - kept, not deleted.
+    // labels stay, each in the group of its own card.
     expect(merged.unrecognized).toEqual([
       'item1.X-ABLabel:work',
       'X-ABShowAs:COMPANY',
-      'item1.X-ABLabel:home'
+      'item1-2.X-ABLabel:home'
     ])
   })
 
@@ -163,5 +162,26 @@ describe('mergeContacts - a website keeps its own type and parameters (#268)', (
       { value: 'https://ana.example', type: 'HOME', extraParams: ['X-KEEP=1'] },
       { value: 'https://work.example', type: 'WORK' }
     ])
+  })
+})
+
+describe('mergeContacts - Apple labels', () => {
+  const apple = (uid: string, phone: string, label: string) =>
+    make({
+      uid,
+      phones: [{ value: phone, group: 'item1' }],
+      unrecognized: [`item1.X-ABLabel:${label}`]
+    })
+
+  it('leaves each label on the phone of its own card', () => {
+    const merged = mergeContacts([apple('a', '111', 'Boat'), apple('b', '222', 'Club')])
+    expect(merged.phones.map((p) => p.group)).toEqual(['item1', 'item1-2'])
+    expect(merged.unrecognized).toEqual(['item1.X-ABLabel:Boat', 'item1-2.X-ABLabel:Club'])
+  })
+
+  it('keeps one label when both cards hold the same phone', () => {
+    const merged = mergeContacts([apple('a', '111', 'Boat'), apple('b', '111', 'Boat')])
+    expect(merged.phones).toHaveLength(1)
+    expect(merged.unrecognized).toEqual(['item1.X-ABLabel:Boat'])
   })
 })

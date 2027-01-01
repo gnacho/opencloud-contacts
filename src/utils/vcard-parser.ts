@@ -6,26 +6,33 @@ import type {
   ContactWebsite
 } from '../types/contact'
 
+const QUOTED_PRINTABLE_LINE = /^[^:]*;(?:ENCODING=)?"?QUOTED-PRINTABLE"?[;:]/i
+
 /**
- * Unfolds vCard lines: continuation lines start with a space or tab.
- * QUOTED-PRINTABLE soft-breaks (=\r\n) are stripped when NOT followed by a
- * new property line, to avoid merging base64 padding "=" at line-end with the
- * next property (e.g. END:VCARD) and corrupting binary values like PHOTO.
+ * Splits a card into its logical lines: a continuation line starts with a space
+ * or tab, and a quoted-printable value goes on after a trailing "=" (RFC 2045
+ * §6.7). That second rule is for the lines that say they are quoted-printable:
+ * anywhere else the "=" belongs to the value, as base64 padding or as part of a
+ * URL that was folded right after it.
  */
-function unfold(raw: string): string {
-  return (
-    raw
-      // QP soft-break (RFC 2045 §6.7): strip =\r\n only when NOT followed by a new
-      // property line (PROPNAME: or PROPNAME;). Without this guard, base64 padding
-      // "=" at the end of a PHOTO line would cause the following END:VCARD to be
-      // merged into the base64 value, corrupting the photo. Property names are
-      // matched in any case and with an optional group prefix, because iOS and
-      // DAVx5 write "item1.X-ABLABEL" and a photo followed by one of those used
-      // to swallow it.
-      .replace(/=\r\n[ \t]?(?![A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)?[;:])/g, '')
-      .replace(/\r\n[ \t]/g, '') // standard vCard fold
-      .replace(/\n[ \t]/g, '')
-  ) // LF-only fold
+function unfold(raw: string): string[] {
+  const lines: string[] = []
+  for (const line of raw.split(/\r?\n/)) {
+    const last = lines.length - 1
+    const previous = lines[last] ?? ''
+    if (
+      previous.endsWith('=') &&
+      QUOTED_PRINTABLE_LINE.test(previous) &&
+      !/^END:VCARD/i.test(line)
+    ) {
+      lines[last] = previous.slice(0, -1) + line.replace(/^[ \t]/, '')
+    } else if (last >= 0 && /^[ \t]/.test(line)) {
+      lines[last] = previous + line.slice(1)
+    } else {
+      lines.push(line)
+    }
+  }
+  return lines
 }
 
 /**
@@ -73,27 +80,59 @@ function splitStructured(value: string): string[] {
   return splitOnUnescaped(value, ';')
 }
 
+/** Split on a delimiter outside double quotes (RFC 6350 §3.3). */
+function splitOnUnquoted(text: string, delimiter: string): string[] {
+  const parts = ['']
+  let quoted = false
+  for (const ch of text) {
+    if (ch === '"') quoted = !quoted
+    if (ch === delimiter && !quoted) parts.push('')
+    else parts[parts.length - 1] += ch
+  }
+  return parts
+}
+
+/** Where the value starts: the first ':' that is not inside a quoted parameter. */
+function valueColon(line: string): number {
+  let quoted = false
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '"') quoted = !quoted
+    else if (line[i] === ':' && !quoted) return i
+  }
+  // A quote that never closes: better the first ':' than no value at all.
+  return line.indexOf(':')
+}
+
+interface ParsedLine {
+  name: string
+  group?: string
+  params: Record<string, string>
+  value: string
+}
+
 /**
  * Splits a vCard property line into name+params and value.
  * Example: "EMAIL;TYPE=INTERNET,WORK:foo@bar.com"
  *   → { name: "EMAIL", params: { TYPE: "INTERNET,WORK" }, value: "foo@bar.com" }
  */
-function parseLine(line: string): { name: string; params: Record<string, string>; value: string } {
-  const colonIdx = line.indexOf(':')
+function parseLine(line: string): ParsedLine {
+  const colonIdx = valueColon(line)
   if (colonIdx === -1) return { name: line, params: {}, value: '' }
 
   const namePart = line.substring(0, colonIdx)
   const value = line.substring(colonIdx + 1)
 
-  const segments = namePart.split(';')
+  const segments = splitOnUnquoted(namePart, ';')
   // RFC 6350 §3.3 allows a group prefix ("item1.TEL", "AppleMail.EMAIL"): it is
   // part of the property name, not of the value. Apple clients use one group per
   // data line. Without stripping it, "ITEM1.TEL" matches no case below and the
   // line is dropped - and because the field never reaches the contact, saving
-  // afterwards erases it from the server as well.
+  // afterwards erases it from the server as well. It is returned apart because
+  // it is what ties "item1.X-ABLabel" to its entry.
   const rawName = segments[0]
   const lastDot = rawName.lastIndexOf('.')
   const name = (lastDot === -1 ? rawName : rawName.substring(lastDot + 1)).toUpperCase()
+  const group = lastDot > 0 ? rawName.substring(0, lastDot) : undefined
   const params: Record<string, string> = {}
 
   for (let i = 1; i < segments.length; i++) {
@@ -103,7 +142,9 @@ function parseLine(line: string): { name: string; params: Record<string, string>
       params[segments[i].toUpperCase()] = ''
     } else {
       const key = segments[i].substring(0, eqIdx).toUpperCase()
-      const value = segments[i].substring(eqIdx + 1)
+      // The quotes are how the value was written, and the builder adds them back
+      // when it needs them.
+      const value = segments[i].substring(eqIdx + 1).replace(/"/g, '')
       // Repeated parameters are a list, not an overwrite: "TEL;type=CELL;type=pref"
       // must keep BOTH values (vCard 4.0 §5.4 allows comma-separated parameter
       // values). Keeping only the last one used to turn "CELL,pref" into "pref",
@@ -112,7 +153,7 @@ function parseLine(line: string): { name: string; params: Record<string, string>
     }
   }
 
-  return { name, params, value }
+  return { name, group, params, value }
 }
 
 /**
@@ -312,6 +353,24 @@ function decodeQuotedPrintable(input: string): string {
 }
 
 /**
+ * Text from the bytes quoted-printable spelled out. With no CHARSET they are
+ * read as UTF-8, and when they are not valid in their charset, or the charset is
+ * not one the browser knows, they are left one character per byte.
+ */
+function decodeBytes(binary: string, charset = 'utf-8'): string {
+  if (/[^\x00-\xff]/.test(binary)) return binary
+  try {
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0))
+    return new TextDecoder(charset, { fatal: true }).decode(bytes)
+  } catch {
+    return binary
+  }
+}
+
+/** Properties a card can repeat and this app models as one field. */
+const SINGLE_FIELDS: ReadonlySet<string> = new Set(['ORG', 'TITLE', 'NOTE', 'NICKNAME'])
+
+/**
  * Decodes base64 photo data into a data URI.
  */
 function decodeBase64Photo(data: string, mimeType = 'image/jpeg'): string {
@@ -323,8 +382,7 @@ function decodeBase64Photo(data: string, mimeType = 'image/jpeg'): string {
  * Parses a single vCard block (BEGIN:VCARD … END:VCARD) into a Contact object.
  */
 export function parseVCard(raw: string, uid: string): Contact {
-  const unfolded = unfold(raw)
-  const lines = unfolded.split(/\r?\n/).filter((l) => l.trim())
+  const lines = unfold(raw).filter((l) => l.trim())
 
   const contact: Contact = {
     uid,
@@ -335,22 +393,29 @@ export function parseVCard(raw: string, uid: string): Contact {
     raw
   }
 
+  const seen = new Set<string>()
   for (const line of lines) {
     if (line.startsWith('BEGIN:') || line.startsWith('END:')) continue
 
-    const { name, params, value } = parseLine(line)
+    const { name, group, params, value } = parseLine(line)
 
-    const encoding = params['ENCODING']?.toUpperCase()
+    const encoding =
+      'QUOTED-PRINTABLE' in params ? 'QUOTED-PRINTABLE' : params['ENCODING']?.toUpperCase()
     let decoded = value
     if (encoding === 'QUOTED-PRINTABLE') {
-      decoded = decodeQuotedPrintable(value)
-      if (params['CHARSET']?.toUpperCase() === 'UTF-8') {
-        try {
-          const bytes = Uint8Array.from(decoded, (c) => c.charCodeAt(0))
-          decoded = new TextDecoder().decode(bytes)
-        } catch {
-          /* keep as-is */
-        }
+      decoded = decodeBytes(decodeQuotedPrintable(value), params['CHARSET'])
+    }
+
+    if (SINGLE_FIELDS.has(name)) {
+      // This app shows one of each. The others are kept as they came, or a save
+      // would delete them.
+      if (seen.has(name)) {
+        contact.unrecognized = [...(contact.unrecognized ?? []), line]
+        continue
+      }
+      if (decoded.replace(/[;,\s]/g, '')) {
+        seen.add(name)
+        if (group) contact.propGroups = { ...contact.propGroups, [name]: group }
       }
     }
 
@@ -404,7 +469,12 @@ export function parseVCard(raw: string, uid: string): Contact {
         break
 
       case 'NICKNAME':
-        contact.nickname = unescapeVCard(decoded).trim() || undefined
+        // A comma-separated list (RFC 6350 §6.2.3), edited as one field.
+        contact.nickname =
+          splitOnUnescaped(decoded, ',')
+            .map((n) => unescapeVCard(n).trim())
+            .filter(Boolean)
+            .join(', ') || undefined
         keepParams(contact, 'NICKNAME', params)
         break
 
@@ -417,7 +487,7 @@ export function parseVCard(raw: string, uid: string): Contact {
         const cats = splitOnUnescaped(decoded, ',')
           .map((c) => unescapeVCard(c).trim())
           .filter(Boolean)
-        if (cats.length) contact.categories = cats
+        if (cats.length) contact.categories = [...new Set([...(contact.categories ?? []), ...cats])]
         keepParams(contact, 'CATEGORIES', params)
         break
       }
@@ -432,6 +502,7 @@ export function parseVCard(raw: string, uid: string): Contact {
         if (isPreferred(params)) site.pref = true
         const extraUrl = unknownParams(params)
         if (extraUrl) site.extraParams = extraUrl
+        if (group) site.group = group
         if (site.value) {
           if (!contact.websites) contact.websites = []
           contact.websites.push(site)
@@ -447,6 +518,7 @@ export function parseVCard(raw: string, uid: string): Contact {
         if (isPreferred(params)) email.pref = true
         const extraEmail = unknownParams(params)
         if (extraEmail) email.extraParams = extraEmail
+        if (group) email.group = group
         if (email.value) contact.emails.push(email)
         break
       }
@@ -462,6 +534,7 @@ export function parseVCard(raw: string, uid: string): Contact {
         if (isPreferred(params)) phone.pref = true
         const extraPhone = unknownParams(params)
         if (extraPhone) phone.extraParams = extraPhone
+        if (group) phone.group = group
         if (phone.value) contact.phones.push(phone)
         break
       }
@@ -489,6 +562,7 @@ export function parseVCard(raw: string, uid: string): Contact {
             ([k, v]) => k !== 'type' && k !== 'pref' && k !== 'extraParams' && v
           )
         ) {
+          if (group) address.group = group
           contact.addresses.push(address)
         }
         break
@@ -512,7 +586,9 @@ export function parseVCard(raw: string, uid: string): Contact {
         const valueType = params['VALUE']?.toUpperCase()
         if (encoding === 'B' || encoding === 'BASE64') {
           // Inline base64 - vCard 3.0 standard (ENCODING=b or ENCODING=BASE64)
-          const mediaType = (params['TYPE']?.split(/[,;]/)[0] ?? 'jpeg').toLowerCase()
+          const mediaType = (params['TYPE']?.split(/[,;]/)[0] ?? 'jpeg')
+            .toLowerCase()
+            .replace(/^image\//, '')
           contact.photoUrl = decodeBase64Photo(decoded, `image/${mediaType}`)
         } else if (decoded.trim().startsWith('data:')) {
           // Inline data URI - vCard 4.0 (DAVx5, modern clients).

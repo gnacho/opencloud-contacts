@@ -7,6 +7,8 @@ export interface ContactEmail {
   /** Parameters this app does not model, kept verbatim so saving does not
    *  erase them (for example LABEL=, MEDIATYPE=, ALTID=, X-SKYPE). */
   extraParams?: string[]
+  /** Group prefix ("item1" in `item1.TEL`), which ties other lines to this one. */
+  group?: string
 }
 
 export interface ContactPhone {
@@ -16,6 +18,8 @@ export interface ContactPhone {
   /** Parameters this app does not model, kept verbatim so saving does not
    *  erase them (for example LABEL=, MEDIATYPE=, ALTID=, X-SKYPE). */
   extraParams?: string[]
+  /** Group prefix ("item1" in `item1.TEL`), which ties other lines to this one. */
+  group?: string
 }
 
 export interface ContactAddress {
@@ -31,6 +35,8 @@ export interface ContactAddress {
   /** Parameters this app does not model, kept verbatim so saving does not
    *  erase them (for example LABEL=, MEDIATYPE=, ALTID=, X-SKYPE). */
   extraParams?: string[]
+  /** Group prefix ("item1" in `item1.TEL`), which ties other lines to this one. */
+  group?: string
 }
 
 export interface ContactWebsite {
@@ -40,6 +46,8 @@ export interface ContactWebsite {
   /** Parameters this app does not model, kept verbatim so saving does not
    *  erase them (for example MEDIATYPE=, ALTID=, X-SKYPE). */
   extraParams?: string[]
+  /** Group prefix ("item1" in `item1.TEL`), which ties other lines to this one. */
+  group?: string
 }
 
 /** A CardDAV address book collection: its collection URL and display name. */
@@ -59,6 +67,8 @@ export interface Contact {
    * parser keeps one value per card for each of these.
    */
   propParams?: Record<string, string[]>
+  /** Group prefixes of those same properties, by property name. */
+  propGroups?: Record<string, string>
   /** Unique identifier – the vCard UID or the href path from CardDAV */
   uid: string
   /** Full CardDAV URL – used for PUT/DELETE */
