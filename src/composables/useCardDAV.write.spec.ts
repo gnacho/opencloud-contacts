@@ -7,11 +7,13 @@
 // What is covered here is not the happy path - a reply that carries a fresh,
 // strong ETag needs no help - but what the app does when the reply is less
 // than ideal, which is where #171 lived.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+
+let accountName: string | undefined
 
 vi.mock('@opencloud-eu/web-pkg', () => ({
   useAuthStore: () => ({ accessToken: 'bearer-token' }),
-  useUserStore: () => ({ user: { id: 'u-1' } })
+  useUserStore: () => ({ user: { id: 'u-1', onPremisesSamAccountName: accountName } })
 }))
 vi.mock('./useContactStore', () => ({
   useContactStore: () => ({ setContacts: () => {} })
@@ -453,4 +455,17 @@ it('deletes a card whose name has an ampersand', async () => {
   expect(seen.filter((s) => s.method === 'DELETE').map((s) => s.path)).toEqual([
     '/carddav/u-1/b1/a&b.vcf'
   ])
+})
+
+it('signs in a user whose name has characters outside Latin-1', async () => {
+  accountName = 'Łukasz'
+  onTestFinished(() => {
+    accountName = undefined
+  })
+  const { fetchMock, seen } = harness()
+  globalThis.fetch = fetchMock
+  await useCardDAV().deleteAllContacts()
+  const sent = seen.find((s) => s.method === 'DELETE')!.headers.Authorization
+  const bytes = Uint8Array.from(atob(sent.replace('Basic ', '')), (c) => c.charCodeAt(0))
+  expect(new TextDecoder().decode(bytes)).toBe('Łukasz:app-tok')
 })
