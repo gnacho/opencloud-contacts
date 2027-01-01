@@ -225,14 +225,14 @@ describe('useCardDAV.moveContactsBatch', () => {
   })
 
   it('keeps the uid in one path segment when it holds a slash', async () => {
-    // UIDs out of an imported file are arbitrary text. Unencoded, this one
+    // UIDs out of an imported file are arbitrary text. Left as it is, this one
     // writes the card into a collection that does not exist.
     const calls = stubFetch()
     const { moveContactsBatch } = useCardDAV()
 
     await moveContactsBatch([{ href: `${WORK}x.vcf`, uid: 'a/b', vcard: RAW }], HOME)
 
-    expect(dav(calls).find((c) => c.method === 'PUT')!.url).toBe(`${HOME}a%2Fb.vcf`)
+    expect(dav(calls).find((c) => c.method === 'PUT')!.url).toBe(`${HOME}a_b.vcf`)
   })
 
   it('answers in the order it was asked, whatever order the requests finish in', async () => {

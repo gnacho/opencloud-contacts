@@ -1,10 +1,11 @@
 /**
  * URL of a contact resource inside an address book. The name is
  * percent-encoded so it always stays one path segment of the book: a UID
- * from an imported file may hold '/', '?' or '#'.
+ * from an imported file may hold '/', '?' or '#'. Slashes are replaced, since
+ * servers and `isSafeCardDAVPath` refuse an encoded one.
  */
 export function contactHref(bookUrl: string, uid: string): string {
-  return `${bookUrl.replace(/\/$/, '')}/${encodeURIComponent(uid)}.vcf`
+  return `${bookUrl.replace(/\/$/, '')}/${encodeURIComponent(uid.replace(/[/\\]/g, '_'))}.vcf`
 }
 
 /**

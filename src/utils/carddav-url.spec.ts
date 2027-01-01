@@ -10,8 +10,9 @@ describe('contactHref', () => {
   const book = 'https://cloud.example/carddav/u1/def-addressbook/'
   it('appends the UID as one .vcf segment', () =>
     expect(contactHref(book, 'abc')).toBe(`${book}abc.vcf`))
-  it.each(['../../x', 'a/b', 'x?y=1', 'x#frag'])('keeps %s inside the book', (uid) => {
+  it.each(['../../x', 'a/b', 'a\\b', 'x?y=1', 'x#frag'])('keeps %s inside the book', (uid) => {
     const url = new URL(contactHref(book, uid))
+    expect(isSafeCardDAVPath(url.pathname)).toBe(true)
     expect(url.href.startsWith(book)).toBe(true)
     expect(url.search).toBe('')
     expect(url.hash).toBe('')

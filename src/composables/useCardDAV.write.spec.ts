@@ -445,3 +445,12 @@ it('has stopped deleting by the time it returns', async () => {
 
   expect(seen.filter((s) => s.method === 'DELETE').length).toBe(atReturn)
 })
+
+it('deletes a card whose name has an ampersand', async () => {
+  const { fetchMock, seen } = harness({ itemHrefs: ['/carddav/u-1/b1/a&amp;b.vcf'] })
+  globalThis.fetch = fetchMock
+  await useCardDAV().deleteAllContacts()
+  expect(seen.filter((s) => s.method === 'DELETE').map((s) => s.path)).toEqual([
+    '/carddav/u-1/b1/a&b.vcf'
+  ])
+})
