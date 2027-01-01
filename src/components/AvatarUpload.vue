@@ -88,8 +88,8 @@ function onFile(event: Event) {
     img.onload = () => {
       const MAX = 256
       const scale = Math.min(1, MAX / Math.max(img.width, img.height))
-      const w = Math.round(img.width * scale)
-      const h = Math.round(img.height * scale)
+      const w = Math.max(1, Math.round(img.width * scale))
+      const h = Math.max(1, Math.round(img.height * scale))
       const canvas = document.createElement('canvas')
       canvas.width = w
       canvas.height = h
