@@ -916,6 +916,23 @@ describe('usePRM, replies that land after the user moved on', () => {
     expect(prm.notes.value.map((n) => n.title)).toEqual(['B note'])
   })
 
+  it('does not show the gifts of the previous contact', async () => {
+    const { impl, held } = holding({ contact: 'uid-A', path: 'gifts' })
+    vi.stubGlobal('fetch', impl)
+
+    const prm = usePRM()
+    await prm.load(HREF, 'uid-A')
+    const first = prm.loadBelongings()
+    await until(() => held.length === 1)
+    await prm.load(HREF_B, 'uid-B')
+
+    held[0](reply(200, [{ id: 1, name: 'A kite' }]))
+    await first
+
+    expect(prm.gifts.value).toEqual([])
+    expect(prm.belongingsLoaded.value).toBe(false)
+  })
+
   it('does not append a stale timeline page to another contact, nor take its cursor', async () => {
     const { impl, held } = holding(
       { contact: 'nobody', path: 'nothing' },

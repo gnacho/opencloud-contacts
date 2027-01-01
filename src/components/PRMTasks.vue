@@ -88,7 +88,7 @@ import { ref, reactive, computed } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { useConfirm } from '../composables/useConfirm'
 import ConfirmDialog from './ConfirmDialog.vue'
-import { formatInstant, dateInputToUnix, unixToDateInput, daysUntil } from '../utils/prm-format'
+import { formatInstant, dateInputToUnix, unixToDateInput, daysUntilDue } from '../utils/prm-format'
 import type { PRMTask, TaskInput } from '../types/prm'
 
 const props = defineProps<{ tasks: PRMTask[]; busy?: boolean }>()
@@ -126,12 +126,12 @@ const done = computed(() =>
 
 function isOverdue(task: PRMTask): boolean {
   if (!task.due_at) return false
-  return daysUntil(task.due_at, Math.floor(Date.now() / 1000)) < 0
+  return daysUntilDue(task.due_at, Math.floor(Date.now() / 1000)) < 0
 }
 
 function dueLabel(task: PRMTask): string {
   if (!task.due_at) return ''
-  const days = daysUntil(task.due_at, Math.floor(Date.now() / 1000))
+  const days = daysUntilDue(task.due_at, Math.floor(Date.now() / 1000))
   if (days === 0) return $gettext('today')
   if (days === 1) return $gettext('tomorrow')
   if (days < 0) return $ngettext('1 day overdue', '%{n} days overdue', -days, { n: -days })

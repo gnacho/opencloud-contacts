@@ -58,6 +58,10 @@ export function useJournal() {
 
   let book = ''
 
+  // Counts reloads, so a slow answer to an earlier filter is not shown under the
+  // one picked after it.
+  let latest = 0
+
   async function guard<T>(op: () => Promise<T>): Promise<T | undefined> {
     try {
       const out = await op()
@@ -110,6 +114,7 @@ export function useJournal() {
 
   async function reload(): Promise<void> {
     if (!book) return
+    const mine = ++latest
     loading.value = true
     error.value = null
     try {
@@ -118,29 +123,31 @@ export function useJournal() {
           api().listJournal(book, { ...filter.value, limit: PAGE, offset: 0 }),
           api().journalPeriods(book)
         ])
+        if (mine !== latest) return
         entries.value = list
         periods.value = years
         hasMore.value = list.length === PAGE
       })
     } finally {
-      loading.value = false
+      if (mine === latest) loading.value = false
     }
   }
 
   /** Append the next page of the current filter. */
   async function loadMore(): Promise<void> {
     if (!book || loading.value || !hasMore.value) return
+    const mine = latest
     loading.value = true
     try {
       const out = await guard(() =>
         api().listJournal(book, { ...filter.value, limit: PAGE, offset: entries.value.length })
       )
-      if (out) {
+      if (out && mine === latest) {
         entries.value = [...entries.value, ...out]
         hasMore.value = out.length === PAGE
       }
     } finally {
-      loading.value = false
+      if (mine === latest) loading.value = false
     }
   }
 

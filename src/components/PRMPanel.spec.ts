@@ -314,6 +314,17 @@ describe('PRMPanel', () => {
     expect(prm.loadGraph).toHaveBeenCalledOnce()
   })
 
+  it('fetches what the open tab shows again when the contact changes', async () => {
+    const prm = fakePRM()
+    state.prm = prm
+    const wrapper = mountPanel()
+    await wrapper.findAll('.prm-tab')[2].trigger('click')
+
+    await wrapper.setProps({ uid: 'uid-other' })
+
+    expect(prm.loadGraph).toHaveBeenCalledTimes(2)
+  })
+
   it('fetches the life events when their tab is first opened, and not again', async () => {
     const prm = fakePRM()
     state.prm = prm

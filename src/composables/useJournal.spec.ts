@@ -399,3 +399,24 @@ describe('useJournal, a write is judged by the write', () => {
     expect(j.available.value).toBe(false)
   })
 })
+
+it('shows the last filter asked for, whatever order the answers come in', async () => {
+  const slow: Array<() => void> = []
+  vi.stubGlobal('fetch', ((url: string) => {
+    const u = new URL(url)
+    const year = u.searchParams.get('year')
+    const body = u.pathname.endsWith('/journal') && year ? [entry(Number(year))] : []
+    const answer = new Response(JSON.stringify(body), { status: 200 })
+    if (year !== '2024') return Promise.resolve(answer)
+    return new Promise((resolve) => slow.push(() => resolve(answer)))
+  }) as unknown as typeof fetch)
+
+  const journal = useJournal()
+  await journal.open(BOOK)
+  const first = journal.applyFilter({ year: 2024 })
+  await journal.applyFilter({ year: 2025 })
+  slow.forEach((go) => go())
+  await first
+
+  expect(journal.entries.value.map((e) => e.id)).toEqual([2025])
+})

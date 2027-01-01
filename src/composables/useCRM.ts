@@ -105,7 +105,8 @@ export function useCRM() {
       .summary(book)
       .then(() => reportCRMAvailability(true))
       .catch((err: unknown) => {
-        if (err instanceof PRMUnavailableError) reportCRMAvailability(false)
+        if (err instanceof PRMUnavailableError && err.reason === 'module')
+          reportCRMAvailability(false)
       })
       .finally(() => {
         probing = null

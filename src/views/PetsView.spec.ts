@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { mountWithGettext } from '../test-utils/mount'
+import type { PRMPet } from '../types/prm'
 import { PRMUnavailableError } from '../utils/prm-client'
 
 /**
@@ -39,7 +40,7 @@ vi.mock('../composables/useCRMBook', () => ({
     book: ref('/carddav/u-1/contacts/'),
     books: ref([{ href: '/carddav/u-1/contacts/', displayName: 'Contacts' }]),
     peopleList: ref([{ uid: 'ana-1', displayName: 'Ana' }]),
-    people: ref([]),
+    people: ref(new Map([['ana-1', 'Ana']])),
     nameOf: (uid: string) => uid,
     ready: () => Promise.resolve(),
     call,
@@ -129,5 +130,22 @@ describe('PetsView - a save that does not go through (issue #227)', () => {
 
     expect(wrapper.text()).toContain('The relationship features are off.')
     expect(wrapper.find('form.pets-form').exists()).toBe(false)
+  })
+})
+
+describe('PetsView - age', () => {
+  it('does not count a birthday still to come this year', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 0, 10) })
+    const pet: Partial<PRMPet> = {
+      id: 1,
+      name: 'Laika',
+      species: 'dog',
+      born: { year: 2020, month: 12, day: 1 },
+      died: null
+    }
+    call.mockResolvedValueOnce([['ana-1'], []]).mockResolvedValueOnce([[pet]])
+    const wrapper = await mountPage()
+    expect(wrapper.text()).toContain('Born in 2020 · 5 years')
+    vi.useRealTimers()
   })
 })

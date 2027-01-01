@@ -128,3 +128,11 @@ describe('moneyToInput', () => {
     expect(moneyToInput(undefined, 'EUR')).toBe('')
   })
 })
+
+describe('parseMoney with several grouping separators', () => {
+  it('reads a repeated separator as grouping', () => {
+    expect(parseMoney('1.234.567', 'EUR')).toBe(123456700)
+    expect(parseMoney('1,234,567', 'EUR')).toBe(123456700)
+    expect(parseMoney('1.234.567,89', 'EUR')).toBe(123456789)
+  })
+})

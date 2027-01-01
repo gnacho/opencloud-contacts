@@ -503,19 +503,20 @@ export function usePRM() {
     if (!book || !contact) return
     belongingsLoading.value = true
     try {
-      await guard(async () => {
-        const [g, d, b, p] = await Promise.all([
+      // Stored after the guard, which answers nothing once another contact is in
+      // view.
+      const out = await guard(() =>
+        Promise.all([
           api().listGifts(book, contact),
           api().listDebts(book, contact),
           api().debtBalances(book, contact),
           api().listPets(book, contact)
         ])
-        gifts.value = g
-        debts.value = d
-        debtBalances.value = b
-        pets.value = p
+      )
+      if (out) {
+        ;[gifts.value, debts.value, debtBalances.value, pets.value] = out
         belongingsLoaded.value = true
-      })
+      }
     } finally {
       belongingsLoading.value = false
     }

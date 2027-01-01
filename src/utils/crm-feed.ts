@@ -9,7 +9,7 @@
  */
 
 import type { Translate } from './relationship-labels'
-import { daysUntil } from './prm-format'
+import { daysUntil, daysUntilDue } from './prm-format'
 import type {
   BookSummary,
   Frequency,
@@ -157,7 +157,7 @@ export function attentionItems(
   }
   for (const t of tasks) {
     if (t.completed_at || t.due_at === null) continue
-    const days = daysUntil(t.due_at, now)
+    const days = daysUntilDue(t.due_at, now)
     if (days <= 2) out.push({ kind: 'task', sort: days, task: t, days })
   }
   for (const s of stale) {

@@ -280,3 +280,22 @@ describe('PRMActivities, a write that did not get through', () => {
     expect((wrapper.find('.prm-grow').element as HTMLInputElement).value).toBe('')
   })
 })
+
+describe('PRMActivities time of day', () => {
+  const edit = async (date?: string) => {
+    const wrapper = mountWithGettext(PRMActivities, { ...base, activities: [activity()] })
+    await wrapper.find('[aria-label="Edit"]').trigger('click')
+    await wrapper.find('.prm-grow').setValue('cena')
+    if (date) await wrapper.find('input[type="date"]').setValue(date)
+    await wrapper.find('form').trigger('submit')
+    return edited()
+  }
+
+  it('keeps the time when only the text is edited', async () => {
+    expect((await edit()).happened_at).toBe(1700000000)
+  })
+
+  it('takes the new day when the date is edited', async () => {
+    expect((await edit('2023-12-01')).happened_at).toBe(new Date(2023, 11, 1).getTime() / 1000)
+  })
+})
