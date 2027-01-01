@@ -6,6 +6,11 @@ import type { Translate } from './relationship-labels'
  * Thunderbird CSV import (German + English column headers)
  */
 
+interface TypedValue {
+  value: string
+  type?: string
+}
+
 export interface CsvContact {
   firstName: string
   lastName: string
@@ -47,7 +52,11 @@ export interface CsvContact {
   categories?: string[]
   /** Extension column "Weitere Telefonnummern"/"Other Phones": JSON array of
    * phones whose type has no Thunderbird column (VOICE, …) */
-  extraPhones?: { value: string; type?: string }[]
+  extraPhones?: TypedValue[]
+  /** Extension columns "Weitere E-Mail-Adressen"/"Other Emails" and "Weitere
+   * Webseiten"/"Other Web Pages": the entries after the second of each. */
+  extraEmails?: TypedValue[]
+  extraWebsites?: TypedValue[]
   /** Extension column "Weitere Adressen"/"Other Addresses": JSON array of the
    * contact's addresses, complete. Present only when the standard columns
    * cannot carry them whole - a post office box, a unit, or more addresses
@@ -155,6 +164,10 @@ const COLUMN_MAP: Record<string, keyof CsvContact> = {
   Categories: 'categories',
   'Weitere Telefonnummern': 'extraPhones',
   'Other Phones': 'extraPhones',
+  'Weitere E-Mail-Adressen': 'extraEmails',
+  'Other Emails': 'extraEmails',
+  'Weitere Webseiten': 'extraWebsites',
+  'Other Web Pages': 'extraWebsites',
   'Weitere Adressen': 'otherAddresses',
   'Other Addresses': 'otherAddresses',
   // English
@@ -356,9 +369,10 @@ export function parseThunderbirdCSV(csvText: string): CsvContact[] {
     if (Array.isArray(categories)) {
       c.categories = categories.filter((x): x is string => typeof x === 'string')
     }
-    const extraPhones = parseJsonCell<unknown>(cols[fieldIndex.get('extraPhones') ?? -1])
-    if (Array.isArray(extraPhones)) {
-      c.extraPhones = extraPhones
+    for (const key of ['extraPhones', 'extraEmails', 'extraWebsites'] as const) {
+      const entries = parseJsonCell<unknown>(cols[fieldIndex.get(key) ?? -1])
+      if (!Array.isArray(entries)) continue
+      c[key] = entries
         .filter(
           (p): p is { value: string; type?: unknown } =>
             typeof p === 'object' &&
@@ -483,14 +497,18 @@ export function csvContactToVCard(
   if (c.fax) push(`TEL;TYPE=FAX:${escapeVCard(c.fax)}`)
   if (c.pager) push(`TEL;TYPE=PAGER:${escapeVCard(c.pager)}`)
 
-  // Phones of types without a Thunderbird column (VOICE, …), carried in the
-  // "Weitere Telefonnummern" extension column. The type is sanitised like the
-  // vCard builder does, so a crafted value cannot inject a property line.
-  for (const p of c.extraPhones ?? []) {
-    if (!p.value) continue
-    const type = p.type?.replace(/[^A-Za-z0-9,_-]/g, '') ?? ''
-    push(`TEL${type ? `;TYPE=${type}` : ''}:${escapeVCard(p.value)}`)
+  // Entries without a Thunderbird column, carried in the extension ones. The
+  // type is sanitised like the vCard builder does, so a crafted value cannot
+  // inject a property line.
+  const pushTyped = (prop: string, entries: TypedValue[] = []) => {
+    for (const p of entries) {
+      if (!p.value) continue
+      const type = p.type?.replace(/[^A-Za-z0-9,_-]/g, '') ?? ''
+      push(`${prop}${type ? `;TYPE=${type}` : ''}:${escapeVCard(p.value)}`)
+    }
   }
+  pushTyped('EMAIL', c.extraEmails)
+  pushTyped('TEL', c.extraPhones)
 
   if (c.organization || c.department) {
     push(`ORG:${escapeVCard(c.organization)};${escapeVCard(c.department)}`)
@@ -558,6 +576,7 @@ export function csvContactToVCard(
 
   if (c.website1) push(`URL:${escapeVCard(c.website1)}`)
   if (c.website2) push(`URL:${escapeVCard(c.website2)}`)
+  pushTyped('URL', c.extraWebsites)
 
   if (c.custom1) push(`X-CUSTOM1:${escapeVCard(c.custom1)}`)
   if (c.custom2) push(`X-CUSTOM2:${escapeVCard(c.custom2)}`)

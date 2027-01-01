@@ -283,3 +283,31 @@ describe('addresses the Thunderbird columns cannot carry (issue #220)', () => {
     expect(adrOf(csv)).toEqual(['ADR:;;Calle Mayor 1;;;;'])
   })
 })
+
+describe('more emails and websites than the columns hold', () => {
+  it('come back from an import with their type', () => {
+    const csv = exportContactsToCSV([
+      makeContact({
+        emails: [
+          { value: 'a@example.org' },
+          { value: 'b@example.org' },
+          { value: 'c@example.org', type: 'WORK' }
+        ],
+        websites: [
+          { value: 'https://1.example' },
+          { value: 'https://2.example' },
+          { value: 'https://3.example' }
+        ]
+      })
+    ])
+    const { vcard } = csvContactToVCard(parseThunderbirdCSV(csv)[0], undefined, (s) => s)
+    expect(vcard.split('\r\n').filter((l) => /^(EMAIL|URL)/.test(l))).toEqual([
+      'EMAIL;TYPE=INTERNET:a@example.org',
+      'EMAIL;TYPE=INTERNET:b@example.org',
+      'EMAIL;TYPE=WORK:c@example.org',
+      'URL:https://1.example',
+      'URL:https://2.example',
+      'URL:https://3.example'
+    ])
+  })
+})

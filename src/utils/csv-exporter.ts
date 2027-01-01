@@ -1,11 +1,10 @@
 /**
  * Exports contacts as a Thunderbird-compatible CSV file.
  * Column order and headers match the German Thunderbird export format
- * so the file can be re-imported without field mapping issues. Two extension
- * columns ("Gruppen", "Weitere Telefonnummern") are appended after the
+ * so the file can be re-imported without field mapping issues. Extension
+ * columns ("Gruppen" and the "Weitere ..." ones) are appended after the
  * Thunderbird set: Thunderbird ignores them, and this app's importer maps
- * them back, so categories and phone types without a Thunderbird column
- * survive a round-trip. The photo is not exportable to CSV (no column can
+ * them back, so what has no Thunderbird column survives a round-trip. The photo is not exportable to CSV (no column can
  * carry binary data sanely); the vCard remains the lossless format.
  *
  * The header strings are a FILE FORMAT, not UI: Thunderbird keys on these
@@ -59,6 +58,8 @@ const HEADERS = [
   'Notizen',
   'Gruppen',
   'Weitere Telefonnummern',
+  'Weitere E-Mail-Adressen',
+  'Weitere Webseiten',
   'Weitere Adressen'
 ]
 
@@ -193,9 +194,11 @@ function contactToRow(c: Contact): string[] {
   const mobile = phoneByType(c.phones, usedPhones, 'CELL', 'MOBILE')
   // Phones without a Thunderbird column (VOICE, …) ride in the extension
   // column so a round-trip does not drop them.
-  const extraPhones = c.phones
-    .filter((_, i) => !usedPhones.has(i))
-    .map((p) => ({ value: p.value, ...(p.type ? { type: p.type } : {}) }))
+  const typed = (p: { value: string; type?: string }) => ({
+    value: p.value,
+    ...(p.type ? { type: p.type } : {})
+  })
+  const extraPhones = c.phones.filter((_, i) => !usedPhones.has(i)).map(typed)
 
   const standardCells = [
     c.firstName ?? '',
@@ -243,6 +246,8 @@ function contactToRow(c: Contact): string[] {
     ...standardCells.map(csvField),
     csvJsonField(c.categories ?? []),
     csvJsonField(extraPhones),
+    csvJsonField(c.emails.slice(2).map(typed)),
+    csvJsonField((c.websites ?? []).slice(2).map(typed)),
     // All of them or none: when the columns cannot carry an address whole,
     // this cell is the complete set and the importer reads it instead of the
     // columns, so there is never half an address in each place. A plain
