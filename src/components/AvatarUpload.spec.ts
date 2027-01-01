@@ -201,6 +201,25 @@ describe('AvatarUpload', () => {
     expect(drawnAs).toEqual({ w: 64, h: 48 })
   })
 
+  it.each([
+    [
+      { width: 3000, height: 2 },
+      { w: 256, h: 1 }
+    ],
+    [
+      { width: 2, height: 3000 },
+      { w: 1, h: 256 }
+    ]
+  ])('keeps at least one pixel of a very thin picture (%o)', async (size, drawn) => {
+    // A canvas with no width or height encodes to "data:,", which is no picture.
+    naturalSize = size
+    const wrapper = mountAvatar()
+
+    await pick(wrapper, 'image/jpeg')
+
+    expect(drawnAs).toEqual(drawn)
+  })
+
   it('keeps a PNG a PNG, so transparency does not become a black box', async () => {
     const wrapper = mountAvatar()
 
