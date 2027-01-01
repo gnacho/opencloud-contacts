@@ -258,7 +258,9 @@ export function useCardDAV() {
   }
 
   function basicAuthHeader(token: string): string {
-    return `Basic ${btoa(`${getUsername()}:${token}`)}`
+    // btoa takes one byte per character, and a user name can hold any.
+    const bytes = new TextEncoder().encode(`${getUsername()}:${token}`)
+    return `Basic ${btoa(String.fromCharCode(...bytes))}`
   }
 
   /**
@@ -575,7 +577,7 @@ export function useCardDAV() {
       const hrefRegex = /<[^:>]*:?href[^>]*>([\s\S]*?)<\/[^:>]*:?href>/gi
       let m: RegExpExecArray | null
       while ((m = hrefRegex.exec(xml)) !== null) {
-        const href = m[1].trim()
+        const href = decodeXmlEntities(m[1].trim())
         if (href.endsWith('/')) continue
         const path = href.startsWith('http') ? new URL(href).pathname : href
         if (path === bookPath) continue
